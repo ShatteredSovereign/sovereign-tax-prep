@@ -12,3 +12,4 @@ export {
   executeOverridesCommand,
   executeWorksheetCommand,
 } from './worksheet-command.ts';
+export { executePackageCommand } from './package-command.ts';
