@@ -83,7 +83,8 @@ function extractExpectedDigest(obj: Record<string, unknown>): string {
 }
 
 /** Verify the RFC 8785 SHA-256 seal in constant time; throws on any mismatch. */
-export function verifySealStrict(obj: Record<string, unknown>): string {
+export function verifySealStrict(input: unknown): string {
+  const obj = requireRecord(input, 'Tax handoff payload must be a JSON object');
   const expectedHex = extractExpectedDigest(obj);
   const body = Object.fromEntries(Object.entries(obj).filter(([key]) => key !== 'integrity'));
   const actualHex = sha256Hex(canonicalizeRfc8785(body));
