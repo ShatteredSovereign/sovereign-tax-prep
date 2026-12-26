@@ -1,0 +1,293 @@
+/**
+ * Federal Individual (Form 1040) & Business (1120-S, 1065, 1120) Input/Output Models.
+ */
+import type { Cents } from '../core/money.ts';
+import type { FilingStatus, FormPackMeta, TaxYear } from '../tax-packs/types.ts';
+
+/** Type `FilingMode`. */
+export type FilingMode = 'diy' | 'cpa';
+
+/** Type `SelfSelectPinSignature`. */
+export interface SelfSelectPinSignature {
+  readonly method: 'self-select-pin';
+  readonly taxpayerPin: string; // 5-digit non-zero PIN
+  readonly spousePin?: string;
+  readonly taxpayerDob: string; // YYYY-MM-DD
+  readonly spouseDob?: string;
+  readonly priorYearAgiCents?: Cents;
+  readonly priorYearPin?: string;
+  readonly identityProtectionPin?: string; // 6-digit IRS IP PIN
+}
+
+/** Type `PaidPreparerCredentials`. */
+export interface PaidPreparerCredentials {
+  readonly method: 'practitioner-pin';
+  readonly ptin: string; // P + 8 digits
+  readonly efin: string; // 6 digits
+  readonly firmName: string;
+  readonly firmEin: string;
+  readonly preparerName: string;
+  readonly firmPhone: string;
+  readonly firmAddress: string;
+  readonly practitionerPin: string; // 5-digit PIN
+  readonly selfEmployed?: boolean;
+}
+
+/** Type `TaxpayerIdentity`. */
+export interface TaxpayerIdentity {
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly ssn: string;
+  readonly dob: string;
+  readonly age65OrOlder?: boolean;
+  readonly blind?: boolean;
+  readonly streetAddress: string;
+  readonly city: string;
+  readonly state: string;
+  readonly zip: string;
+}
+
+/** Type `DependentInput`. */
+export interface DependentInput {
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly ssn: string;
+  readonly relationship: string;
+  readonly ageAtYearEnd: number;
+  readonly qualifyingChildForCtc: boolean;
+  readonly qualifyingChildForEitc?: boolean;
+}
+
+/** Type `W2Input`. */
+export interface W2Input {
+  readonly employerName: string;
+  readonly employerEin: string;
+  readonly wagesCents: Cents;
+  readonly federalWithheldCents: Cents;
+  readonly socialSecurityWagesCents: Cents;
+  readonly medicareWagesCents: Cents;
+  readonly stateCode?: string;
+  readonly stateWagesCents?: Cents;
+  readonly stateWithheldCents?: Cents;
+}
+
+/** Type `Form1099Int`. */
+export interface Form1099Int {
+  readonly payerName: string;
+  readonly taxableInterestCents: Cents;
+  readonly taxExemptInterestCents?: Cents;
+  readonly federalWithheldCents?: Cents;
+}
+
+/** Type `Form1099Div`. */
+export interface Form1099Div {
+  readonly payerName: string;
+  readonly ordinaryDividendsCents: Cents;
+  readonly qualifiedDividendsCents: Cents;
+  readonly capitalGainDistributionsCents?: Cents;
+  readonly federalWithheldCents?: Cents;
+}
+
+/** Type `Form1099B`. */
+export interface Form1099B {
+  readonly description: string;
+  readonly dateAcquired: string;
+  readonly dateSold: string;
+  readonly proceedsCents: Cents;
+  readonly costBasisCents: Cents;
+  readonly adjustmentCents?: Cents;
+  readonly term: 'short' | 'long';
+  readonly basisReportedToIrs: boolean;
+}
+
+/** Type `Form1099Nec`. */
+export interface Form1099Nec {
+  readonly payerName: string;
+  readonly nonemployeeCompensationCents: Cents;
+  readonly federalWithheldCents?: Cents;
+}
+
+/** Type `Form1099R`. */
+export interface Form1099R {
+  readonly payerName: string;
+  readonly grossDistributionCents: Cents;
+  readonly taxableAmountCents: Cents;
+  readonly isIraDistribution?: boolean;
+  readonly federalWithheldCents?: Cents;
+}
+
+/** Type `ScheduleK1Input`. */
+export interface ScheduleK1Input {
+  readonly entityName: string;
+  readonly entityEin: string;
+  readonly entityType: '1120-S' | '1065' | '1041';
+  readonly ordinaryBusinessIncomeCents: Cents;
+  readonly netRentalIncomeCents?: Cents;
+  readonly interestIncomeCents?: Cents;
+  readonly qualifiedDividendsCents?: Cents;
+  readonly qbiEligibleCents?: Cents;
+  readonly selfEmploymentEarningsCents?: Cents;
+}
+
+/** Type `Form5498Input`. */
+export interface Form5498Input {
+  readonly trusteeName: string;
+  readonly traditionalIraContributionCents: Cents;
+  readonly rothIraContributionCents?: Cents;
+  readonly yearEndFairMarketValueCents?: Cents;
+}
+
+/** Form 4562 depreciation summary bolted in from sovereign-fixed-assets. */
+export interface FixedAssetDepreciationInput {
+  readonly assetDescription: string;
+  readonly section179Cents: Cents;
+  readonly bonusDepreciationCents: Cents;
+  readonly macrsDepreciationCents: Cents;
+  readonly activity: 'schedule-c' | 'schedule-e';
+}
+
+/** Type `ScheduleCInput`. */
+export interface ScheduleCInput {
+  readonly businessName: string;
+  readonly principalBusinessCode: string;
+  readonly grossReceiptsCents: Cents;
+  readonly returnsAndAllowancesCents?: Cents;
+  readonly costOfGoodsSoldCents?: Cents;
+  readonly operatingExpensesCents: Cents;
+  readonly isSstb?: boolean;
+}
+
+/** Type `ScheduleEPropertyInput`. */
+export interface ScheduleEPropertyInput {
+  readonly propertyAddress: string;
+  readonly rentsReceivedCents: Cents;
+  readonly expensesCents: Cents;
+}
+
+/** Type `ScheduleAInput`. */
+export interface ScheduleAInput {
+  readonly medicalExpensesCents?: Cents;
+  readonly stateAndLocalTaxesCents?: Cents;
+  readonly mortgageInterestCents?: Cents;
+  readonly charitableContributionsCents?: Cents;
+}
+
+/** Type `Form8606Input`. */
+export interface Form8606Input {
+  readonly priorYearBasisCents: Cents;
+  readonly currentYearNondeductibleContributionCents: Cents;
+  readonly totalTraditionalIraDistributionsCents: Cents;
+  readonly yearEndTraditionalIraValueCents: Cents;
+}
+
+/** Type `PriorYearSalyInfo`. */
+export interface PriorYearSalyInfo {
+  readonly priorYearAgiCents?: Cents;
+  readonly shortTermCapitalLossCarryforwardCents?: Cents;
+  readonly longTermCapitalLossCarryforwardCents?: Cents;
+  readonly qbiLossCarryforwardCents?: Cents;
+  readonly iraBasisCarryforwardCents?: Cents;
+}
+
+/** Type `Form1040Input`. */
+export interface Form1040Input {
+  readonly taxYear: TaxYear;
+  readonly filingStatus: FilingStatus;
+  readonly filingMode: FilingMode;
+  readonly selfSelectPin?: SelfSelectPinSignature;
+  readonly paidPreparer?: PaidPreparerCredentials;
+  readonly taxpayer: TaxpayerIdentity;
+  readonly spouse?: TaxpayerIdentity;
+  readonly dependents?: readonly DependentInput[];
+  readonly w2s?: readonly W2Input[];
+  readonly forms1099Int?: readonly Form1099Int[];
+  readonly forms1099Div?: readonly Form1099Div[];
+  readonly forms1099B?: readonly Form1099B[];
+  readonly forms1099Nec?: readonly Form1099Nec[];
+  readonly forms1099R?: readonly Form1099R[];
+  readonly scheduleK1s?: readonly ScheduleK1Input[];
+  readonly forms5498?: readonly Form5498Input[];
+  readonly fixedAssets?: readonly FixedAssetDepreciationInput[];
+  readonly scheduleC?: readonly ScheduleCInput[];
+  readonly scheduleEProperties?: readonly ScheduleEPropertyInput[];
+  readonly scheduleA?: ScheduleAInput;
+  readonly form8606?: Form8606Input;
+  readonly otherAdjustmentsToIncomeCents?: Cents;
+  readonly estimatedTaxPaymentsCents?: Cents;
+  readonly retirementSaverContributionsCents?: Cents;
+  readonly priorYearSaly?: PriorYearSalyInfo;
+}
+
+/** Type `CalculationTraceEntry`. */
+export interface CalculationTraceEntry {
+  readonly form: string;
+  readonly line: string;
+  readonly label: string;
+  readonly amountCents: Cents;
+  readonly irsCitation: string;
+  readonly formula?: string;
+}
+
+/** Type `TaxDiagnostic`. */
+export interface TaxDiagnostic {
+  readonly severity: 'info' | 'warning' | 'error';
+  readonly code: string;
+  readonly message: string;
+}
+
+/** Type `SalyCarryforwards`. */
+export interface SalyCarryforwards {
+  readonly shortTermCapitalLossCents: Cents;
+  readonly longTermCapitalLossCents: Cents;
+  readonly qbiLossCents: Cents;
+  readonly iraBasisCents: Cents;
+}
+
+/** Type `Form1040Result`. */
+export interface Form1040Result {
+  readonly taxYear: TaxYear;
+  readonly packMeta: FormPackMeta;
+  readonly filingStatus: FilingStatus;
+  readonly filingMode: FilingMode;
+  readonly wagesCents: Cents;
+  readonly taxableInterestCents: Cents;
+  readonly taxExemptInterestCents: Cents;
+  readonly ordinaryDividendsCents: Cents;
+  readonly qualifiedDividendsCents: Cents;
+  readonly iraDistributionsTaxableCents: Cents;
+  readonly capitalGainOrLossCents: Cents;
+  readonly scheduleCNetProfitCents: Cents;
+  readonly scheduleENetIncomeCents: Cents;
+  readonly schedule1AdditionalIncomeCents: Cents;
+  readonly totalIncomeCents: Cents;
+  readonly deductibleHalfSeTaxCents: Cents;
+  readonly schedule1AdjustmentsCents: Cents;
+  readonly agiCents: Cents;
+  readonly standardDeductionCents: Cents;
+  readonly itemizedDeductionCents: Cents;
+  readonly deductionUsed: 'standard' | 'itemized';
+  readonly deductionAmountCents: Cents;
+  readonly qbiDeductionCents: Cents;
+  readonly taxableIncomeCents: Cents;
+  readonly regularAndLtcgTaxCents: Cents;
+  readonly selfEmploymentTaxCents: Cents;
+  readonly niitCents: Cents;
+  readonly additionalMedicareTaxCents: Cents;
+  readonly schedule2OtherTaxesCents: Cents;
+  readonly totalTaxBeforeCreditsCents: Cents;
+  readonly childTaxCreditNonrefundableCents: Cents;
+  readonly saversCreditCents: Cents;
+  readonly schedule3NonrefundableCreditsCents: Cents;
+  readonly totalTaxCents: Cents;
+  readonly federalWithholdingCents: Cents;
+  readonly estimatedPaymentsCents: Cents;
+  readonly additionalChildTaxCreditCents: Cents;
+  readonly eitcCents: Cents;
+  readonly totalPaymentsCents: Cents;
+  readonly refundCents: Cents;
+  readonly amountOwedCents: Cents;
+  readonly form4562TotalDepreciationCents: Cents;
+  readonly salyCarryforwards: SalyCarryforwards;
+  readonly trace: readonly CalculationTraceEntry[];
+  readonly diagnostics: readonly TaxDiagnostic[];
+}

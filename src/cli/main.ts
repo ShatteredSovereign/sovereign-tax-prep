@@ -1,0 +1,117 @@
+/**
+ * Standalone CLI (stax / sovereign-tax-prep).
+ */
+import { checkTermsStatus, recordTermsAcceptance } from '../compliance/terms.ts';
+import { TAX_PREP_MODULE_MANIFEST } from '../module/contract.ts';
+import { listAllStates, listImplementedStateCodes } from '../states/catalog.ts';
+import { listFederalTaxPacks } from '../tax-packs/registry.ts';
+import { startLocalUiServer } from '../ui/server.ts';
+import { formatInteractiveHelpFooter } from './help-links.ts';
+import { executeReturnCommand, getFlagValue } from './return-commands.ts';
+import {
+  PACKAGE_NAME,
+  PACKAGE_VERSION,
+  REPO_URL,
+  detectInstallMode,
+  formatManualUpdateGuidance,
+  getBuildAgeHint,
+} from './update-notice.ts';
+
+/** Standard CLI I/O streams and TTY interactivity flag. */
+export interface CliIo {
+  readonly stdout: (text: string) => void;
+  readonly stderr: (text: string) => void;
+  readonly interactive?: boolean;
+  readonly argv1?: string;
+}
+
+function defaultIo(): CliIo {
+  return {
+    stdout: (t) => { process.stdout.write(`${t}\n`); },
+    stderr: (t) => { process.stderr.write(`${t}\n`); },
+    interactive: false,
+    argv1: '',
+  };
+}
+
+function renderHelp(interactive: boolean): string {
+  return [
+    `${PACKAGE_NAME} (stax) v${PACKAGE_VERSION}`,
+    'Standalone & bolted-in US federal (1040/1120-S/1065/1120) & 50-state tax prep CLI.',
+    '',
+    'Commands:',
+    '  compute <input.json> [--state LA] [--json]   Compute Form 1040 (+ optional state)',
+    '  mef <input.json> --software-id <8d> [--json] Generate & validate IRS MeF XML',
+    '  client-copy <input.json> [--state LA]        Generate Client Copy JSON summary',
+    '  accountant-copy <input.json>                 Generate Accountant/Preparer Copy',
+    '  states [--json]                              List all 50 states + DC (Waves 1-3)',
+    '  packs [--json]                               List federal tax packs (2024/2025/2026)',
+    '  manifest [--json]                            Print sovereign.module.v1 manifest',
+    '  terms --data-dir <dir> [--accept Name]       Check or record Terms clickwrap',
+    '  ui --data-dir <dir> [--port 4173]            Start local Web UI on 127.0.0.1',
+    '  check-update                                 Show zero-telemetry manual update guide',
+    '  feedback                                     Print feedback & bug report link',
+    formatInteractiveHelpFooter(interactive),
+  ].join('\n');
+}
+
+const DEFAULT_UI_PORT = 4173;
+
+type CmdHandler = (args: readonly string[], io: CliIo) => Promise<number>;
+
+const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
+  ['--version', (_a, io) => { io.stdout(PACKAGE_VERSION); return Promise.resolve(0); }],
+  ['-v', (_a, io) => { io.stdout(PACKAGE_VERSION); return Promise.resolve(0); }],
+  ['--help', (_a, io) => { io.stdout(renderHelp(Boolean(io.interactive))); return Promise.resolve(0); }],
+  ['-h', (_a, io) => { io.stdout(renderHelp(Boolean(io.interactive))); return Promise.resolve(0); }],
+  ['help', (_a, io) => { io.stdout(renderHelp(Boolean(io.interactive))); return Promise.resolve(0); }],
+  ['states', (_a, io) => {
+    io.stdout(JSON.stringify({ implementedWave1: listImplementedStateCodes(), totalJurisdictions: listAllStates().length, catalog: listAllStates() }, null, 2));
+    return Promise.resolve(0);
+  }],
+  ['packs', (_a, io) => { io.stdout(JSON.stringify(listFederalTaxPacks(), null, 2)); return Promise.resolve(0); }],
+  ['manifest', (_a, io) => { io.stdout(JSON.stringify(TAX_PREP_MODULE_MANIFEST, null, 2)); return Promise.resolve(0); }],
+  ['check-update', (_a, io) => { io.stdout(formatManualUpdateGuidance(detectInstallMode(io.argv1 ?? ''))); return Promise.resolve(0); }],
+  ['feedback', (_a, io) => { io.stdout(`Report bugs or share feedback: ${REPO_URL}/issues/new`); return Promise.resolve(0); }],
+  ['terms', (args, io) => {
+    const dir = getFlagValue(args, '--data-dir') ?? '.';
+    const acceptName = getFlagValue(args, '--accept');
+    const out = acceptName ? recordTermsAcceptance(dir, { acceptedBy: acceptName, accepted: true }) : checkTermsStatus(dir);
+    io.stdout(JSON.stringify(out, null, 2));
+    return Promise.resolve(0);
+  }],
+  ['compute', (args, io) => { io.stdout(executeReturnCommand('compute', args)); return Promise.resolve(0); }],
+  ['client-copy', (args, io) => { io.stdout(executeReturnCommand('client-copy', args)); return Promise.resolve(0); }],
+  ['accountant-copy', (args, io) => { io.stdout(executeReturnCommand('accountant-copy', args)); return Promise.resolve(0); }],
+  ['mef', (args, io) => { io.stdout(executeReturnCommand('mef', args)); return Promise.resolve(0); }],
+  ['ui', async (args, io) => {
+    const dir = getFlagValue(args, '--data-dir') ?? './sovereign-tax-data';
+    const port = Number(getFlagValue(args, '--port') ?? DEFAULT_UI_PORT);
+    const started = await startLocalUiServer({ dataDir: dir, port });
+    io.stdout(`Sovereign Tax Prep Web UI listening at ${started.url}`);
+    return 0;
+  }],
+]);
+
+function maybeEmitAgeHint(argv: readonly string[], io: CliIo): void {
+  if (!io.interactive || argv.includes('--json')) return;
+  const hint = getBuildAgeHint();
+  if (hint) io.stderr(hint);
+}
+
+/** Run the standalone stax CLI with the given argument vector and I/O streams. */
+export async function runCli(argv: readonly string[], io: CliIo = defaultIo()): Promise<number> {
+  maybeEmitAgeHint(argv, io);
+  const cmd = argv[0] ?? '--help';
+  const handler = COMMANDS.get(cmd);
+  if (!handler) {
+    io.stderr(`Unknown command: ${cmd}. Run "stax --help" for usage.`);
+    return 1;
+  }
+  try {
+    return await handler(argv, io);
+  } catch (err: unknown) {
+    io.stderr(err instanceof Error ? err.message : String(err));
+    return 1;
+  }
+}

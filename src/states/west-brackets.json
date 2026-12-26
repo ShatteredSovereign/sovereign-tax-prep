@@ -1,0 +1,54 @@
+{
+  "akCorp": [
+    {
+      "upToDollars": 25000,
+      "rateBps": 0
+    },
+    {
+      "upToDollars": 49000,
+      "rateBps": 200
+    },
+    {
+      "upToDollars": 74000,
+      "rateBps": 300
+    },
+    {
+      "upToDollars": 99000,
+      "rateBps": 400
+    },
+    {
+      "upToDollars": 124000,
+      "rateBps": 500
+    },
+    {
+      "upToDollars": 148000,
+      "rateBps": 600
+    },
+    {
+      "upToDollars": 173000,
+      "rateBps": 700
+    },
+    {
+      "upToDollars": 198000,
+      "rateBps": 800
+    },
+    {
+      "upToDollars": 222000,
+      "rateBps": 900
+    },
+    {
+      "upToDollars": null,
+      "rateBps": 940
+    }
+  ],
+  "sdBank": [
+    {
+      "upToDollars": 400000000,
+      "rateBps": 600
+    },
+    {
+      "upToDollars": null,
+      "rateBps": 500
+    }
+  ]
+}

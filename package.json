@@ -1,0 +1,78 @@
+{
+  "name": "sovereign-tax-prep",
+  "version": "0.1.0",
+  "description": "Zero-dependency standalone & bolted-in TypeScript US federal (1040/1120-S/1065/1120) and 50-state tax preparation engine with IRS Software Developer MeF XML, native Pub 1345 Form 8879 e-sign, Client/Accountant copies, CLI, and local Web UI for Grok Build and Node.js.",
+  "license": "MIT",
+  "author": "Tyler Tolbert <Infinite Systems LLC>",
+  "homepage": "https://github.com/ShatteredSovereign/sovereign-tax-prep",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ShatteredSovereign/sovereign-tax-prep.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ShatteredSovereign/sovereign-tax-prep/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "sovereign-tax-prep": "./dist/cli/bin.js",
+    "stax": "./dist/cli/bin.js"
+  },
+  "files": [
+    "dist",
+    "media/icon.png",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "sideEffects": false,
+  "keywords": [
+    "tax",
+    "tax-prep",
+    "form-1040",
+    "irs-mef",
+    "efile",
+    "form-8879",
+    "esign",
+    "louisiana-it-540",
+    "state-tax",
+    "1120-s",
+    "1065",
+    "1120",
+    "cpa",
+    "accounting",
+    "deterministic",
+    "zero-dependency",
+    "grok build",
+    "cursor",
+    "typescript",
+    "cli"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
+    "test:coverage": "node -e \"require('fs').mkdirSync('coverage',{recursive:true})\" && node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=90 --test-coverage-branches=90 --test-coverage-functions=90 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\" && node scripts/lcov-to-summary.mjs",
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json",
+    "smoke": "node scripts/smoke.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
+    "verify": "npm run typecheck && npm run lint && npm run test:coverage && npm run build && npm run smoke",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.75.0"
+  }
+}

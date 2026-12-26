@@ -1,0 +1,115 @@
+{
+  "meta": {
+    "taxYear": 2024,
+    "status": "FINAL",
+    "sourceAuthority": "IRS Rev. Proc. 2023-34 & 2024 Form 1040 Instructions",
+    "sourceUrl": "https://www.irs.gov/pub/irs-drop/rp-23-34.pdf",
+    "revisionDate": "2024-12-31",
+    "notes": "Final statutory 2024 federal brackets, deductions, LTCG/QDIV, SE, QBI, CTC, EITC, and Saver Credit tables."
+  },
+  "stdSingle": 14600,
+  "stdMfj": 29200,
+  "stdHoh": 21900,
+  "addUnmarried": 1950,
+  "addMarried": 1550,
+  "ordSingle": [
+    11600,
+    47150,
+    100525,
+    191950,
+    243725,
+    609350
+  ],
+  "ordMfj": [
+    23200,
+    94300,
+    201050,
+    383900,
+    487450,
+    731200
+  ],
+  "ordMfs": [
+    11600,
+    47150,
+    100525,
+    191950,
+    243725,
+    365600
+  ],
+  "ordHoh": [
+    16550,
+    63100,
+    100500,
+    191950,
+    243700,
+    609350
+  ],
+  "ltcgSingle": [
+    47025,
+    518900
+  ],
+  "ltcgMfj": [
+    94050,
+    583750
+  ],
+  "ltcgMfs": [
+    47025,
+    291850
+  ],
+  "ltcgHoh": [
+    63000,
+    551350
+  ],
+  "ssWageBase": 168600,
+  "qbiSingle": 191950,
+  "qbiMfj": 383900,
+  "eitcRows": [
+    [
+      632,
+      765,
+      765,
+      10330,
+      17250,
+      11600
+    ],
+    [
+      4213,
+      3400,
+      1598,
+      22720,
+      29640,
+      11600
+    ],
+    [
+      6960,
+      4000,
+      2106,
+      22720,
+      29640,
+      11600
+    ],
+    [
+      7830,
+      4500,
+      2106,
+      22720,
+      29640,
+      11600
+    ]
+  ],
+  "saversSingle": [
+    23000,
+    25000,
+    38250
+  ],
+  "saversHoh": [
+    34500,
+    37500,
+    57375
+  ],
+  "saversMfj": [
+    46000,
+    50000,
+    76500
+  ]
+}
