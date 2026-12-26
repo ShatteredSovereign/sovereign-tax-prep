@@ -106,6 +106,27 @@ export function readSafeTextOrNull(filePath: string, maxBytes = DEFAULT_MAX_FILE
   }
 }
 
+/** Read raw file bytes safely, rejecting symlinks, non-regular files, and files over maxBytes (FM-031). */
+export function readSafeBytesOrNull(filePath: string, maxBytes = DEFAULT_MAX_FILE_BYTES): Uint8Array | null {
+  assertNotSymlink(filePath);
+  const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW || 0);
+  let fd: number;
+  try {
+    fd = openSync(filePath, flags);
+  } catch (err: unknown) {
+    if (isEnoent(err)) return null;
+    throw err;
+  }
+  try {
+    const st = fstatSync(fd);
+    if (!st.isFile()) fail('UNSAFE_PATH', `Expected regular file: ${filePath}`);
+    if (st.size > maxBytes) fail('INVALID_INPUT', `File exceeds maxBytes (${maxBytes}): ${filePath}`);
+    return new Uint8Array(readFileSync(fd));
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /** Read and parse a JSON file safely, returning null if it does not exist. */
 export function readJsonFileOrNull(filePath: string): unknown {
   const raw = readSafeTextOrNull(filePath);

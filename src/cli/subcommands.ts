@@ -3,3 +3,5 @@ export { executeComplianceCommand } from './compliance-command.ts';
 export { executeImportHandoffCommand } from './handoff-command.ts';
 export { executeReturnCommand, getFlagValue } from './return-commands.ts';
 export { executeIt540BCommand, executeMefEnvelopeCommand, executeSignCommand } from './signing-command.ts';
+export { executeDeadlinesCommand } from './deadlines-command.ts';
+export { executeEsignCommand } from './esign-command.ts';

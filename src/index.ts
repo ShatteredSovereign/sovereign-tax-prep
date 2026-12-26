@@ -9,7 +9,7 @@ export {
 export { sanitizeText, neutralizeSpreadsheetCell, assertSafeJsonObject } from './core/sanitizer.ts';
 export {
   assertNotSymlink, assertContainedPath, ensureSafeDir, writeTextAtomic,
-  writeJsonAtomic, readSafeTextOrNull, readJsonFileOrNull,
+  writeJsonAtomic, readSafeTextOrNull, readSafeBytesOrNull, readJsonFileOrNull,
 } from './storage/fs-atomic.ts';
 export {
   SOVEREIGN_MODULE_CONTRACT, TAX_PREP_CONTRACT_TAG, TAX_PREP_MODULE_ID,
@@ -45,7 +45,7 @@ export {
 export { LOUISIANA_STATE_PLUGIN } from './states/louisiana.ts';
 export { STATE_CATALOG, registerStatePlugin, getStatePlugin, listImplementedStateCodes, listAllStates } from './states/catalog.ts';
 export {
-  IRS_KBA_MAX_ATTEMPTS, createEsignPacket, signInPersonWithPhotoId, runRemoteKbaAttempt, verifyEsignPacket,
+  IRS_KBA_MAX_ATTEMPTS, createEsignPacket, signInPersonWithPhotoId, runRemoteKbaAttempt,
 } from './esign/engine.ts';
 export type {
   AuthorizationFormType, SignerVerificationMethod, EsignPacketStatus, InPersonPhotoIdRecord,
@@ -180,3 +180,64 @@ export {
   type MefEnvelopeInput,
   type MefEnvelopeResult,
 } from './mef/envelope.ts';
+export {
+  CLIENT_ESIGN_PACKET_SCHEMA,
+  createClientEsignPacket,
+  evaluateEfileSignaturePreflight,
+  hashDocumentBytes,
+  recordClientSignature,
+  revokeClientEsignPacket,
+  verifyClientEsignPacket,
+  verifyEsignPacket,
+  type ClientEsignDocumentKind,
+  type ClientEsignPacket,
+  type ClientEsignRevocation,
+  type ClientEsignVerification,
+  type ClientIdentityMethod,
+  type ClientSignatureCertificate,
+  type ClientSignerRole,
+  type ClientSignerSlot,
+  type CreateClientEsignPacketInput,
+  type EfileSignaturePreflightInput,
+  type EfileSignaturePreflightResult,
+  type PractitionerPinFields,
+  type RecordClientSignatureInput,
+  type VerifyClientEsignOptions,
+} from './esign/packet-api.ts';
+export {
+  DEADLINE_RETURN_TYPES,
+  DEFAULT_DOCUMENT_LABELS,
+  STAGE_TRANSITIONS,
+  addChecklistItem,
+  adjustForWeekendsAndHolidays,
+  assertTaxYear,
+  blockerCount,
+  buildDeadlineBoard,
+  createEngagement,
+  daysBetween,
+  generateExtensionDraft,
+  markExtended,
+  missingDocumentSummary,
+  observedEmancipationDay,
+  parseIsoDate,
+  partnerReviewQueue,
+  riskBuckets,
+  setDocumentStatus,
+  statutoryDeadline,
+  transitionStage,
+  type BoardRow,
+  type ChecklistItem,
+  type CreateEngagementInput,
+  type DeadlineEngagement,
+  type DeadlineJurisdiction,
+  type DeadlineReturnType,
+  type DocumentStatus,
+  type ExtensionDraft,
+  type ExtensionDraftInput,
+  type ExtensionForm,
+  type ExtensionPayload,
+  type OwnershipChain,
+  type RiskBuckets,
+  type StatutoryDeadline,
+  type WorkflowStage,
+} from './deadlines/index.ts';
