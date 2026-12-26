@@ -51,7 +51,7 @@ function requireTaxYear(obj: JsonObj, key: string, ctx: string): number {
   return val;
 }
 
-function requireFilingStatus(obj: JsonObj, key: string, ctx: string): FilingStatus {
+function requireFilingStatus(obj: JsonObj, key: string, ctx: string): string {
   const val = obj[key];
   if (typeof val !== 'string' || !VALID_FILING_STATUSES.has(val)) {
     fail(
@@ -59,7 +59,7 @@ function requireFilingStatus(obj: JsonObj, key: string, ctx: string): FilingStat
       `Missing or invalid required "${ctx}.${key}": expected one of single|mfj|mfs|hoh|qss, received ${String(val)}.`,
     );
   }
-  return val as FilingStatus;
+  return val;
 }
 
 function requireSafeInt(obj: JsonObj, key: string, ctx: string, nonNegative: boolean): number {
@@ -72,7 +72,7 @@ function requireSafeInt(obj: JsonObj, key: string, ctx: string, nonNegative: boo
   return val;
 }
 
-function requireNonEmptyCentsArray(obj: JsonObj, key: string, ctx: string): readonly number[] {
+function requireNonEmptyCentsArray(obj: JsonObj, key: string, ctx: string): void {
   const val = obj[key];
   if (!Array.isArray(val) || val.length === 0) {
     fail('INVALID_INPUT', `Missing or invalid required "${ctx}.${key}": expected non-empty array of non-negative integer cents.`);
@@ -83,7 +83,6 @@ function requireNonEmptyCentsArray(obj: JsonObj, key: string, ctx: string): read
       fail('INVALID_INPUT', `Invalid "${ctx}.${key}[${String(i)}]": expected non-negative finite safe integer cents, received ${String(item)}.`);
     }
   }
-  return val as number[];
 }
 
 function validateForm1040Baseline(raw: unknown, ctx: string): void {
@@ -94,7 +93,7 @@ function validateForm1040Baseline(raw: unknown, ctx: string): void {
 }
 
 /** Validate QuarterlyEstimatesInput fail-closed before computing safe harbor or due dates. */
-export function validateQuarterlyEstimatesInput(raw: unknown): QuarterlyEstimatesInput {
+export function validateQuarterlyEstimatesInput(raw: unknown): asserts raw is QuarterlyEstimatesInput {
   const hint = 'Expected top-level keys: { taxYear, filingStatus, priorYearAgiCents, priorYearTaxCents, currentYearProjectedTaxCents }.';
   const obj = requireRecord(raw, 'estimates input', hint);
   requireTaxYear(obj, 'taxYear', 'estimates');
@@ -102,11 +101,10 @@ export function validateQuarterlyEstimatesInput(raw: unknown): QuarterlyEstimate
   requireSafeInt(obj, 'priorYearAgiCents', 'estimates', false);
   requireSafeInt(obj, 'priorYearTaxCents', 'estimates', true);
   requireSafeInt(obj, 'currentYearProjectedTaxCents', 'estimates', true);
-  return obj as unknown as QuarterlyEstimatesInput;
 }
 
 /** Validate CompareScenariosInput for "stax plan scenarios". */
-export function validateCompareScenariosInput(raw: unknown): CompareScenariosInput {
+export function validateCompareScenariosInput(raw: unknown): asserts raw is CompareScenariosInput {
   const hint = 'Expected top-level keys: { baseline: Form1040Input, scenarios: [{ id, name, input: Form1040Input }] }.';
   const obj = requireRecord(raw, 'plan scenarios input', hint);
   validateForm1040Baseline(obj['baseline'], 'scenarios.baseline');
@@ -120,38 +118,34 @@ export function validateCompareScenariosInput(raw: unknown): CompareScenariosInp
     requireNonEmptyString(sc, 'name', `scenarios[${String(i)}]`);
     validateForm1040Baseline(sc['input'], `scenarios[${String(i)}].input`);
   }
-  return obj as unknown as CompareScenariosInput;
 }
 
 /** Validate BusinessExitInput for "stax plan exit". */
-export function validateBusinessExitInput(raw: unknown): BusinessExitInput {
+export function validateBusinessExitInput(raw: unknown): asserts raw is BusinessExitInput {
   const hint = 'Expected top-level keys: { baseline: Form1040Input, salePricesCents: number[], stockBasisCents: number }.';
   const obj = requireRecord(raw, 'plan exit input', hint);
   validateForm1040Baseline(obj['baseline'], 'exit.baseline');
   requireNonEmptyCentsArray(obj, 'salePricesCents', 'exit');
   requireSafeInt(obj, 'stockBasisCents', 'exit', true);
-  return obj as unknown as BusinessExitInput;
 }
 
 /** Validate RothConversionInput for "stax plan roth". */
-export function validateRothConversionInput(raw: unknown): RothConversionInput {
+export function validateRothConversionInput(raw: unknown): asserts raw is RothConversionInput {
   const hint = 'Expected top-level keys: { baseline: Form1040Input, customAmountsCents?: number[], targetBracketRatesBps?: number[] }.';
   const obj = requireRecord(raw, 'plan roth input', hint);
   validateForm1040Baseline(obj['baseline'], 'roth.baseline');
   if (obj['customAmountsCents'] !== undefined) {
     requireNonEmptyCentsArray(obj, 'customAmountsCents', 'roth');
   }
-  return obj as unknown as RothConversionInput;
 }
 
 /** Validate EntityComparisonInput for "stax plan entity". */
-export function validateEntityComparisonInput(raw: unknown): EntityComparisonInput {
+export function validateEntityComparisonInput(raw: unknown): asserts raw is EntityComparisonInput {
   const hint = 'Expected top-level keys: { baseline: Form1040Input, netBusinessProfitCents: number, candidateSalariesCents: number[] }.';
   const obj = requireRecord(raw, 'plan entity input', hint);
   validateForm1040Baseline(obj['baseline'], 'entity.baseline');
   requireSafeInt(obj, 'netBusinessProfitCents', 'entity', false);
   requireNonEmptyCentsArray(obj, 'candidateSalariesCents', 'entity');
-  return obj as unknown as EntityComparisonInput;
 }
 
 function validateFlowThroughOwner(raw: unknown, index: number, hint: string): void {
@@ -182,7 +176,7 @@ function validateFlowThroughEntity(raw: unknown, hint: string): void {
 }
 
 /** Validate EntityFlowThroughInput for "stax plan flow-through". */
-export function validateEntityFlowThroughInput(raw: unknown): EntityFlowThroughInput {
+export function validateEntityFlowThroughInput(raw: unknown): asserts raw is EntityFlowThroughInput {
   const hint = 'Expected top-level keys: { entity: LinkedEntityProfile, owners: LinkedOwnerProfile[], scenarios: EntityWhatIfScenario[] }.';
   const obj = requireRecord(raw, 'plan flow-through input', hint);
   validateFlowThroughEntity(obj['entity'], hint);
@@ -200,5 +194,4 @@ export function validateEntityFlowThroughInput(raw: unknown): EntityFlowThroughI
     requireNonEmptyString(sc, 'id', `flow-through.scenarios[${String(i)}]`);
     requireNonEmptyString(sc, 'name', `flow-through.scenarios[${String(i)}]`);
   }
-  return obj as unknown as EntityFlowThroughInput;
 }

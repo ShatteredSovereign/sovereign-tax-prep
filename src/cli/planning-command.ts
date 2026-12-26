@@ -59,19 +59,22 @@ function maybeWriteHtml(args: readonly string[], title: string, matrix: Scenario
 
 function runStandardPlanSubcommand(sub: string, args: readonly string[], parsed: unknown, io: PlanningCliIo): boolean {
   if (sub === 'scenarios') {
-    const matrix = compareTaxScenarios(validateCompareScenariosInput(parsed));
+    validateCompareScenariosInput(parsed);
+    const matrix = compareTaxScenarios(parsed);
     maybeWriteHtml(args, 'Multi-Scenario Tax Projection', matrix);
     io.stdout(JSON.stringify(matrix, null, 2));
     return true;
   }
   if (sub === 'exit') {
-    const result = buildBusinessExitScenarios(validateBusinessExitInput(parsed));
+    validateBusinessExitInput(parsed);
+    const result = buildBusinessExitScenarios(parsed);
     maybeWriteHtml(args, 'Business Exit & Sale Tax Analysis', result.matrix);
     io.stdout(JSON.stringify(result, null, 2));
     return true;
   }
   if (sub === 'roth') {
-    const result = buildRothConversionScenarios(validateRothConversionInput(parsed));
+    validateRothConversionInput(parsed);
+    const result = buildRothConversionScenarios(parsed);
     maybeWriteHtml(args, 'Roth IRA Conversion Ladder Analysis', result.matrix);
     io.stdout(JSON.stringify(result, null, 2));
     return true;
@@ -81,7 +84,8 @@ function runStandardPlanSubcommand(sub: string, args: readonly string[], parsed:
 
 /** Execute "stax estimates <input.json>". */
 export function executeEstimatesCommand(args: readonly string[], io: PlanningCliIo): number {
-  const input = validateQuarterlyEstimatesInput(loadJson(args[1]));
+  const input = loadJson(args[1]);
+  validateQuarterlyEstimatesInput(input);
   io.stdout(JSON.stringify(computeQuarterlyEstimates(input), null, 2));
   return 0;
 }
@@ -96,13 +100,15 @@ export function executePlanCommand(args: readonly string[], io: PlanningCliIo): 
   const parsed = loadJson(args[2]);
   if (runStandardPlanSubcommand(sub, args, parsed, io)) return 0;
   if (sub === 'entity') {
-    const result = buildEntityComparisonScenarios(validateEntityComparisonInput(parsed));
+    validateEntityComparisonInput(parsed);
+    const result = buildEntityComparisonScenarios(parsed);
     maybeWriteHtml(args, 'Entity Choice & S-Corp Compensation Analysis', result.matrix);
     io.stdout(JSON.stringify(result, null, 2));
     return 0;
   }
   if (sub === 'flow-through') {
-    const result = runEntityFlowThroughPlanning(validateEntityFlowThroughInput(parsed));
+    validateEntityFlowThroughInput(parsed);
+    const result = runEntityFlowThroughPlanning(parsed);
     const outPath = getFlagValue(args, '--html');
     if (outPath) writeTextAtomic(outPath, renderFlowThroughReportHtml(result));
     io.stdout(JSON.stringify(result, null, 2));
