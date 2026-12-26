@@ -29,7 +29,11 @@
     "dist",
     "media/icon.png",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "!**/*.map",
+    "!**/*.tsbuildinfo"
   ],
   "engines": {
     "node": ">=24.0.0"

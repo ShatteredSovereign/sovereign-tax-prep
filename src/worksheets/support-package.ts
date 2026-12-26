@@ -2,9 +2,13 @@
  * Opt-in, zero-PII "Send Override to Support" / "Copy Override Support Package" generator.
  * Zero automatic telemetry, zero outbound network calls, strict PII redaction.
  */
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { PACKAGE_NAME, PACKAGE_VERSION } from '../cli/update-notice.ts';
 import { formatUsd } from '../core/money.ts';
 import { sanitizeText } from '../core/sanitizer.ts';
+import { resolveBuildSha } from '../support/build-sha.ts';
+import { findPackageFacts } from '../support/package-facts.ts';
 import type {
   CalculationWorksheet,
   OverrideSupportPackage,
@@ -14,6 +18,15 @@ import type {
 } from './types.ts';
 
 const SUPPORT_EMAIL = 'support@infinitesystems.org';
+const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Same short build SHA that `stax support-info` reports: an explicit valid SHA, else the
+ * checkout HEAD, else `"unknown"`. Never the old hardcoded `local` placeholder.
+ */
+function supportPackageBuildSha(explicit: string | undefined): string {
+  return resolveBuildSha(explicit, findPackageFacts(MODULE_DIR).root);
+}
 const MAX_MAILTO_BODY_CHARS = 1800;
 
 const SSN_DASH_RE = /\b\d{3}[-\s]\d{2}[-\s]\d{4}\b/g;
@@ -137,7 +150,7 @@ export function buildOverrideSupportPackage(
   const header: ZeroPiiSupportHeader = {
     app: PACKAGE_NAME,
     version: PACKAGE_VERSION,
-    buildSha: sanitizeText(options.buildSha ?? 'local') || 'local',
+    buildSha: supportPackageBuildSha(options.buildSha),
     taxPackVersion: options.bundle.taxPackVersion,
     osPlatform: process.platform,
     nodeVersion: process.version,
