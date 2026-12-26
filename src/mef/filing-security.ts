@@ -70,15 +70,22 @@ const RESERVED_IPV4_CIDRS: readonly (readonly [number, number])[] = [
   [0xe0000000, 0xe0000000], // 224.0.0.0/3 multicast + reserved
 ];
 
+const IPV4_OCTET_COUNT = 4;
+const MAX_IPV4_OCTET = 255;
+const BITS_PER_OCTET = 8;
+const BITS_PER_HEX_GROUP = 16;
+const HEX_GROUP_MASK = 0xffff;
+const IPV6_GROUP_COUNT = 8;
+
 function parseIpv4Uint32(ip: string): number | null {
   const parts = ip.split('.');
-  if (parts.length !== 4) return null;
+  if (parts.length !== IPV4_OCTET_COUNT) return null;
   let value = 0;
   for (const part of parts) {
     if (!/^[0-9]{1,3}$/.test(part)) return null;
     const octet = Number(part);
-    if (octet > 255) return null;
-    value = ((value << 8) | octet) >>> 0;
+    if (octet > MAX_IPV4_OCTET) return null;
+    value = ((value << BITS_PER_OCTET) | octet) >>> 0;
   }
   return value;
 }
@@ -93,13 +100,13 @@ function replaceIpv4TailInIpv6(lower: string): string | null {
   const lastColon = lower.lastIndexOf(':');
   const addr = parseIpv4Uint32(lower.slice(lastColon + 1));
   if (addr === null) return null;
-  const hi = ((addr >>> 16) & 0xffff).toString(16);
-  const lo = (addr & 0xffff).toString(16);
+  const hi = ((addr >>> BITS_PER_HEX_GROUP) & HEX_GROUP_MASK).toString(BITS_PER_HEX_GROUP);
+  const lo = (addr & HEX_GROUP_MASK).toString(BITS_PER_HEX_GROUP);
   return `${lower.slice(0, lastColon)}:${hi}:${lo}`;
 }
 
 function parseHexGroups(rawGroups: readonly string[]): readonly number[] | null {
-  const groups = rawGroups.map((g) => (/^[0-9a-f]{1,4}$/.test(g) ? Number.parseInt(g, 16) : -1));
+  const groups = rawGroups.map((g) => (/^[0-9a-f]{1,4}$/.test(g) ? Number.parseInt(g, BITS_PER_HEX_GROUP) : -1));
   return groups.some((n) => n < 0) ? null : groups;
 }
 
@@ -110,7 +117,7 @@ function expandIpv6Groups(ip: string): readonly number[] | null {
   if (halves.length > 2) return null;
   const left = halves[0] ? halves[0].split(':') : [];
   const right = halves[1] ? halves[1].split(':') : [];
-  const missing = 8 - (left.length + right.length);
+  const missing = IPV6_GROUP_COUNT - (left.length + right.length);
   if (halves.length === 1 ? missing !== 0 : missing < 1) return null;
   return parseHexGroups([...left, ...Array<string>(missing).fill('0'), ...right]);
 }
@@ -147,8 +154,13 @@ export function isPublicRoutableIp(ip: string): boolean {
   return false;
 }
 
+const DEVICE_ID_SHA1_LEN = 40;
+const DEVICE_ID_SHA256_LEN = 64;
+
 /** Validate an IRS Pub 1345 DeviceId (40 or 64 uppercase hex chars; SHA-256 recommended). */
 export function isValidPub1345DeviceId(deviceId: string): boolean {
+  const len = deviceId.length;
+  if (len !== DEVICE_ID_SHA1_LEN && len !== DEVICE_ID_SHA256_LEN) return false;
   return DEVICE_ID_UPPER_HEX_RE.test(deviceId);
 }
 

@@ -6,23 +6,24 @@
 import { join } from 'node:path';
 import { fail } from '../core/errors.ts';
 import type { Cents } from '../core/money.ts';
-import { parseMefAcknowledgementXml } from '../mef/acknowledgement.ts';
-import { runTy2026AtsHarness, type AtsSuiteFilter } from '../mef/ats-harness.ts';
-import { resolveOfficeIp } from '../mef/filing-security.ts';
 import {
+  IRS_1040_SCHEMA_VERSIONS,
   generateLouisianaIt540BMef,
   generateLouisianaIt540Mef,
-  type LouisianaIt540BEfileInput,
-  type LouisianaIt540EfileInput,
-} from '../mef/louisiana-efile.ts';
-import { inspectMefSubmissionZip } from '../mef/package-zip.ts';
-import { IRS_1040_SCHEMA_VERSIONS, type Irs1040SchemaVersion } from '../mef/schema-version.ts';
-import {
   generateTy2026Form1040Mef,
   generateTy2026Form4868Mef,
+  inspectMefSubmissionZip,
+  parseMefAcknowledgementXml,
+  resolveOfficeIp,
+  runTy2026AtsHarness,
   validateTy2026MefXmlString,
-} from '../mef/ty2026-generator.ts';
-import type { Ty2026Form1040MefInput, Ty2026Form4868MefInput } from '../mef/ty2026-types.ts';
+  type AtsSuiteFilter,
+  type Irs1040SchemaVersion,
+  type LouisianaIt540BEfileInput,
+  type LouisianaIt540EfileInput,
+  type Ty2026Form1040MefInput,
+  type Ty2026Form4868MefInput,
+} from '../mef/ty2026-index.ts';
 import {
   assertContainedPath,
   ensureSafeDir,
@@ -224,26 +225,27 @@ function handleValidate(argv: readonly string[], io: EfileCliIo): number {
   fail('INVALID_INPUT', `Unsupported --type "${kind}". Expected submission, zip, or ack.`);
 }
 
+function renderAtsText(report: ReturnType<typeof runTy2026AtsHarness>, io: EfileCliIo): void {
+  io.stdout(`TY 2026 ATS Harness (${report.suite}, ${report.schemaVersion}): ${report.passed}/${report.total} passed`);
+  for (const r of report.results) {
+    const tag = r.passed ? 'PASS' : 'FAIL';
+    io.stdout(`  [${tag}] ${r.id} (${r.formType} ${r.schemaVersion}) -> ${r.zipFileName}`);
+  }
+}
+
 function handleAts(argv: readonly string[], io: EfileCliIo): number {
   const suiteRaw = getFlagValue(argv, '--suite') ?? 'all';
   if (!ALLOWED_SUITES.has(suiteRaw)) {
     fail('INVALID_INPUT', `Unsupported --suite "${suiteRaw}". Allowed: all, irs, la.`);
   }
-  const schemaVersion = parseSchemaVersionFlag(argv);
   const scenarioId = getFlagValue(argv, '--scenario');
   const report = runTy2026AtsHarness({
     suite: suiteRaw as AtsSuiteFilter,
-    schemaVersion,
+    schemaVersion: parseSchemaVersionFlag(argv),
     ...(scenarioId ? { scenarioId } : {}),
   });
-  if (argv.includes('--json')) {
-    io.stdout(JSON.stringify(report, null, 2));
-  } else {
-    io.stdout(`TY 2026 ATS Harness (${report.suite}, ${report.schemaVersion}): ${report.passed}/${report.total} passed`);
-    for (const r of report.results) {
-      io.stdout(`  [${r.passed ? 'PASS' : 'FAIL'}] ${r.id} (${r.formType} ${r.schemaVersion}) -> ${r.zipFileName}`);
-    }
-  }
+  if (argv.includes('--json')) io.stdout(JSON.stringify(report, null, 2));
+  else renderAtsText(report, io);
   return report.allPassed ? 0 : 1;
 }
 

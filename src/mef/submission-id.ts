@@ -12,6 +12,13 @@ const SUBMISSION_ID_RE = /^([0-9]{6})([0-9]{4})([0-9]{3})([A-Z0-9]{7})$/;
 const MAX_DAILY_SEQUENCE = 36 ** 7 - 1;
 const MIN_PROCESSING_YEAR = 2024;
 const MAX_PROCESSING_YEAR = 2099;
+const MS_PER_DAY = 86_400_000;
+const DAYS_COMMON_YEAR = 365;
+const DAYS_LEAP_YEAR = 366;
+const BASE36_RADIX = 36;
+const LEAP_MOD_4 = 4;
+const LEAP_MOD_100 = 100;
+const LEAP_MOD_400 = 400;
 
 /** Parsed components of a 20-character MeF SubmissionId. */
 export interface ParsedSubmissionId {
@@ -32,7 +39,7 @@ export interface FormatSubmissionIdInput {
 
 /** Check whether a calendar year is a Gregorian leap year. */
 export function isLeapYear(year: number): boolean {
-  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return (year % LEAP_MOD_4 === 0 && year % LEAP_MOD_100 !== 0) || year % LEAP_MOD_400 === 0;
 }
 
 /** Compute the 1-based Julian day (1..366) for a UTC/calendar date string (YYYY-MM-DD) or Date. */
@@ -40,7 +47,7 @@ export function computeJulianDay(dateInput: string | Date): { year: number; juli
   const { year, month, day } = parseCalendarDate(dateInput);
   const start = Date.UTC(year, 0, 1);
   const current = Date.UTC(year, month - 1, day);
-  const julianDay = Math.floor((current - start) / 86_400_000) + 1;
+  const julianDay = Math.floor((current - start) / MS_PER_DAY) + 1;
   return { year, julianDay };
 }
 
@@ -73,11 +80,11 @@ export function formatSubmissionId(input: FormatSubmissionIdInput): string {
     fail('INVALID_INPUT', `EFIN must be 6 digits, got "${input.efin}".`);
   }
   assertIntegerInRange(input.processingYear, MIN_PROCESSING_YEAR, MAX_PROCESSING_YEAR, 'Processing year');
-  const maxDay = isLeapYear(input.processingYear) ? 366 : 365;
+  const maxDay = isLeapYear(input.processingYear) ? DAYS_LEAP_YEAR : DAYS_COMMON_YEAR;
   assertIntegerInRange(input.julianDay, 1, maxDay, `Julian day for ${input.processingYear}`);
   assertIntegerInRange(input.sequenceNumber, 1, MAX_DAILY_SEQUENCE, 'Sequence number');
   const dayStr = String(input.julianDay).padStart(3, '0');
-  const seqStr = input.sequenceNumber.toString(36).toUpperCase().padStart(7, '0');
+  const seqStr = input.sequenceNumber.toString(BASE36_RADIX).toUpperCase().padStart(7, '0');
   return `${input.efin}${input.processingYear}${dayStr}${seqStr}`;
 }
 
@@ -89,7 +96,7 @@ export function parseSubmissionId(submissionId: string): ParsedSubmissionId | nu
   const processingYear = Number(m[2]);
   const julianDay = Number(m[3]);
   const sequence = m[4] ?? '';
-  const maxDay = isLeapYear(processingYear) ? 366 : 365;
+  const maxDay = isLeapYear(processingYear) ? DAYS_LEAP_YEAR : DAYS_COMMON_YEAR;
   if (julianDay < 1 || julianDay > maxDay) return null;
   return { submissionId, efin, processingYear, julianDay, sequence };
 }

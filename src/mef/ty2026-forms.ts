@@ -1,32 +1,16 @@
 /**
- * Table-driven TY 2026 IRS MeF ReturnData document emitters (IRS1040, IRS4868, Schedules, and Forms).
- * Exact-cent inputs are converted deterministically to IRS whole-dollar XML amounts via toWholeDollars().
+ * Core TY 2026 IRS MeF Form 1040 ReturnData document emitters (IRS1040, W-2, 1099-R, Core Schedules).
  */
 import { toWholeDollars, type Cents } from '../core/money.ts';
 import type { Form1040Input, Form1040Result } from '../federal/types.ts';
-import type {
-  Form4868PaymentInput,
-  MefForm1062Input,
-  MefForm2441Input,
-  MefForm4835Input,
-  MefForm5695Input,
-  MefForm8283Input,
-  MefForm8863Input,
-  MefForm8888Allocation,
-  MefScheduleFInput,
-  MefScheduleHInput,
-  MefW2GInput,
-  Ty2026Form4868MefInput,
-  Ty2026SupplementalForms,
-} from './ty2026-types.ts';
+import { buildForm4868ReturnDataDocs, buildSupplementalDocs } from './ty2026-supplemental-forms.ts';
+import type { Ty2026SupplementalForms } from './ty2026-types.ts';
 import { xmlEl, xmlGroup, type XmlNode } from './xml-writer.ts';
 
+export { buildForm4868ReturnDataDocs };
+
 const FILING_STATUS_CD: ReadonlyMap<Form1040Input['filingStatus'], string> = new Map([
-  ['single', '1'],
-  ['mfj', '2'],
-  ['mfs', '3'],
-  ['hoh', '4'],
-  ['qss', '5'],
+  ['single', '1'], ['mfj', '2'], ['mfs', '3'], ['hoh', '4'], ['qss', '5'],
 ]);
 
 function digitsOnly(value: string): string {
@@ -65,11 +49,7 @@ export function buildIrs1040Doc(input: Form1040Input, result: Form1040Result): X
     amtEl('OverpaidAmt', result.refundCents),
     amtEl('OwedAmt', result.amountOwedCents),
   ];
-  return {
-    tag: 'IRS1040',
-    attrs: { documentId: 'IRS1040' },
-    children: children.filter((c): c is XmlNode => c !== null),
-  };
+  return { tag: 'IRS1040', attrs: { documentId: 'IRS1040' }, children: children.filter((c): c is XmlNode => c !== null) };
 }
 
 function buildW2Docs(input: Form1040Input): XmlNode[] {
@@ -83,20 +63,6 @@ function buildW2Docs(input: Form1040Input): XmlNode[] {
       amtEl('WithholdingAmt', w2.federalWithheldCents, true),
       amtEl('SocialSecurityWagesAmt', w2.socialSecurityWagesCents),
       amtEl('MedicareWagesAndTipsAmt', w2.medicareWagesCents),
-    ].filter((c): c is XmlNode => c !== null),
-  }));
-}
-
-function buildW2GDocs(list: readonly MefW2GInput[]): XmlNode[] {
-  return list.map((g, idx): XmlNode => ({
-    tag: 'IRSW2G',
-    attrs: { documentId: `IRSW2G-${idx + 1}` },
-    children: [
-      xmlEl('PayerEIN', digitsOnly(g.payerEin)),
-      xmlGroup('PayerName', [xmlEl('BusinessNameLine1Txt', g.payerName)]),
-      amtEl('GamblingWinGrossWinningsAmt', g.grossWinningsCents, true),
-      amtEl('FederalIncomeTaxWithheldAmt', g.federalWithheldCents),
-      xmlEl('GamblingWinWagerTypeCd', g.wagerTypeTxt),
     ].filter((c): c is XmlNode => c !== null),
   }));
 }
@@ -119,16 +85,13 @@ function sumW2gCents(sup?: Ty2026SupplementalForms): Cents {
 }
 
 function buildSchedule1Doc(result: Form1040Result, sup?: Ty2026SupplementalForms): XmlNode | null {
-  const w2gSum = sumW2gCents(sup);
-  const farmNet = sup?.scheduleF?.netFarmProfitCents;
-  const items = [
+  return xmlGroup('IRS1040Schedule1', [
     amtEl('BusinessIncomeLossAmt', result.scheduleCNetProfitCents),
     amtEl('RentalRealEstateIncomeLossAmt', result.scheduleENetIncomeCents),
-    amtEl('NetFarmProfitLossAmt', farmNet),
-    amtEl('OtherIncomeAmt', w2gSum),
+    amtEl('NetFarmProfitLossAmt', sup?.scheduleF?.netFarmProfitCents),
+    amtEl('OtherIncomeAmt', sumW2gCents(sup)),
     amtEl('TotalAdjustmentsAmt', result.schedule1AdjustmentsCents),
-  ];
-  return xmlGroup('IRS1040Schedule1', items, { documentId: 'IRS1040Schedule1' });
+  ], { documentId: 'IRS1040Schedule1' });
 }
 
 function buildSchedule2Doc(result: Form1040Result, sup?: Ty2026SupplementalForms): XmlNode | null {
@@ -161,6 +124,10 @@ function buildSchedule3Doc(result: Form1040Result, sup?: Ty2026SupplementalForms
   ], { documentId: 'IRS1040Schedule3' });
 }
 
+function singleAmtDoc(enabled: boolean, docTag: string, lineTag: string, cents: Cents): XmlNode | null {
+  return enabled ? xmlGroup(docTag, [amtEl(lineTag, cents, true)], { documentId: docTag }) : null;
+}
+
 function buildSchedule8812Doc(result: Form1040Result): XmlNode | null {
   if (result.childTaxCreditNonrefundableCents <= 0 && result.additionalChildTaxCreditCents <= 0) return null;
   return xmlGroup('IRS1040Schedule8812', [
@@ -169,16 +136,11 @@ function buildSchedule8812Doc(result: Form1040Result): XmlNode | null {
   ], { documentId: 'IRS1040Schedule8812' });
 }
 
-function singleAmtDoc(enabled: boolean, docTag: string, lineTag: string, cents: Cents): XmlNode | null {
-  if (!enabled) return null;
-  return xmlGroup(docTag, [amtEl(lineTag, cents, true)], { documentId: docTag });
-}
-
-function buildIncomeAndCreditSchedules(input: Form1040Input, result: Form1040Result): (XmlNode | null)[] {
-  const hasSchE = (input.scheduleEProperties?.length ?? 0) > 0 || (input.scheduleK1s?.length ?? 0) > 0;
+function buildIncomeSchedules(input: Form1040Input, result: Form1040Result): (XmlNode | null)[] {
+  const hasSchE = Boolean(input.scheduleEProperties?.length) || Boolean(input.scheduleK1s?.length);
   return [
     singleAmtDoc(result.deductionUsed === 'itemized', 'IRS1040ScheduleA', 'TotalItemizedDeductionsAmt', result.itemizedDeductionCents),
-    singleAmtDoc((input.scheduleC?.length ?? 0) > 0, 'IRS1040ScheduleC', 'NetProfitOrLossAmt', result.scheduleCNetProfitCents),
+    singleAmtDoc(Boolean(input.scheduleC?.length), 'IRS1040ScheduleC', 'NetProfitOrLossAmt', result.scheduleCNetProfitCents),
     singleAmtDoc(result.capitalGainOrLossCents !== 0, 'IRS1040ScheduleD', 'NetCapitalGainOrLossAmt', result.capitalGainOrLossCents),
     singleAmtDoc(hasSchE, 'IRS1040ScheduleE', 'TotalRentalRealEstateIncomeAmt', result.scheduleENetIncomeCents),
     singleAmtDoc(result.selfEmploymentTaxCents > 0, 'IRS1040ScheduleSE', 'SelfEmploymentTaxAmt', result.selfEmploymentTaxCents),
@@ -188,124 +150,17 @@ function buildIncomeAndCreditSchedules(input: Form1040Input, result: Form1040Res
 }
 
 function buildCoreSchedules(input: Form1040Input, result: Form1040Result, sup?: Ty2026SupplementalForms): XmlNode[] {
+  const sch3A = sup?.schedule3ACreditCents
+    ? xmlGroup('IRS1040Schedule3A', [amtEl('TotalSchedule3ACreditAmt', sup.schedule3ACreditCents, true)], { documentId: 'IRS1040Schedule3A' })
+    : null;
   const nodes: (XmlNode | null)[] = [
     buildSchedule1Doc(result, sup),
     buildSchedule2Doc(result, sup),
     buildSchedule3Doc(result, sup),
-    sup?.schedule3ACreditCents ? xmlGroup('IRS1040Schedule3A', [amtEl('TotalSchedule3ACreditAmt', sup.schedule3ACreditCents, true)], { documentId: 'IRS1040Schedule3A' }) : null,
-    ...buildIncomeAndCreditSchedules(input, result),
+    sch3A,
+    ...buildIncomeSchedules(input, result),
   ];
   return nodes.filter((n): n is XmlNode => n !== null);
-}
-
-function buildScheduleHDoc(h: MefScheduleHInput): XmlNode | null {
-  return xmlGroup('IRS1040ScheduleH', [
-    xmlEl('EmployerEIN', digitsOnly(h.employerEin)),
-    amtEl('TotalCashWagesAmt', h.totalCashWagesCents, true),
-    amtEl('TotalHouseholdEmploymentTaxAmt', h.householdEmploymentTaxCents, true),
-  ], { documentId: 'IRS1040ScheduleH' });
-}
-
-function buildScheduleFDoc(f: MefScheduleFInput): XmlNode | null {
-  return xmlGroup('IRS1040ScheduleF', [
-    xmlEl('PrincipalProductDesc', f.principalProductTxt),
-    amtEl('GrossFarmIncomeAmt', f.grossFarmIncomeCents, true),
-    amtEl('TotalFarmExpensesAmt', f.totalFarmExpensesCents, true),
-    amtEl('NetFarmProfitLossAmt', f.netFarmProfitCents, true),
-  ], { documentId: 'IRS1040ScheduleF' });
-}
-
-function buildForm5695Doc(f: MefForm5695Input): XmlNode | null {
-  return xmlGroup('IRS5695', [
-    amtEl('CarryforwardEnergyEffcntCrAmt', f.priorYearCarryforwardCents),
-    amtEl('QualifiedSolarElectricCostsAmt', f.currentYearQualifiedCostsCents),
-    amtEl('ResidentialCleanEnergyCrAmt', f.creditCents, true),
-  ], { documentId: 'IRS5695' });
-}
-
-function buildForm8283Docs(list: readonly MefForm8283Input[]): XmlNode[] {
-  return list.map((item, idx): XmlNode => ({
-    tag: 'IRS8283',
-    attrs: { documentId: `IRS8283-${idx + 1}` },
-    children: [
-      xmlEl('DoneeOrganizationNameTxt', item.doneeName),
-      xmlEl('DonatedPropertyDesc', item.propertyDescription),
-      amtEl('FairMarketValueAmt', item.fairMarketValueCents, true),
-    ].filter((c): c is XmlNode => c !== null),
-  }));
-}
-
-function buildForm4835Doc(f: MefForm4835Input): XmlNode | null {
-  return xmlGroup('IRS4835', [
-    amtEl('GrossFarmRentalIncomeAmt', f.grossFarmRentalIncomeCents, true),
-    amtEl('TotalFarmRentalExpensesAmt', f.totalExpensesCents, true),
-    amtEl('NetFarmRentalIncomeLossAmt', f.netFarmRentalIncomeCents, true),
-  ], { documentId: 'IRS4835' });
-}
-
-function buildForm2441Doc(f: MefForm2441Input): XmlNode | null {
-  return xmlGroup('IRS2441', [
-    xmlEl('CareProviderPersonNameTxt', f.careProviderName),
-    xmlEl('CareProviderTIN', digitsOnly(f.careProviderTin)),
-    amtEl('TotalQualifiedExpensesAmt', f.qualifiedExpensesCents, true),
-    amtEl('CreditForChildAndDepdCareAmt', f.creditCents, true),
-  ], { documentId: 'IRS2441' });
-}
-
-function buildForm8863Doc(f: MefForm8863Input): XmlNode | null {
-  return xmlGroup('IRS8863', [
-    xmlEl('EducationalInstitutionNameTxt', f.institutionName),
-    amtEl('QualifiedTuitionAndFeesAmt', f.qualifiedTuitionCents, true),
-    amtEl('RefundableAmerOppCreditAmt', f.refundableCreditCents),
-    amtEl('NonrefundableEducationCrAmt', f.nonrefundableCreditCents),
-  ], { documentId: 'IRS8863' });
-}
-
-function buildForm8888Doc(allocs: readonly MefForm8888Allocation[]): XmlNode | null {
-  const groups = allocs.map((a) =>
-    xmlGroup('DirectDepositInfoGrp', [
-      xmlEl('RoutingTransitNum', a.routingTransitNum),
-      xmlEl('BankAccountTypeCd', a.accountTypeCd),
-      xmlEl('DepositorAccountNum', a.bankAccountNum),
-      amtEl('DirectDepositRefundAmt', a.refundAmountCents, true),
-    ]),
-  );
-  return xmlGroup('IRS8888', groups, { documentId: 'IRS8888' });
-}
-
-function buildForm1062Doc(f: MefForm1062Input): XmlNode | null {
-  if (f.mode !== 'xml') return null;
-  return xmlGroup('IRS1062', [
-    xmlEl('Section1062ElectionDesc', f.electionDescription ?? 'Section 1062 Election'),
-    amtEl('DeferredGainAmt', f.deferredGainCents, true),
-  ], { documentId: 'IRS1062' });
-}
-
-function optionalDoc<T>(val: T | undefined, builder: (v: T) => XmlNode | null): XmlNode | null {
-  return val !== undefined ? builder(val) : null;
-}
-
-function buildSupplementalSingleDocs(sup: Ty2026SupplementalForms): (XmlNode | null)[] {
-  return [
-    optionalDoc(sup.scheduleH, buildScheduleHDoc),
-    optionalDoc(sup.scheduleF, buildScheduleFDoc),
-    optionalDoc(sup.form5695, buildForm5695Doc),
-    optionalDoc(sup.form4835, buildForm4835Doc),
-    optionalDoc(sup.form2441, buildForm2441Doc),
-    sup.form8862Required ? xmlGroup('IRS8862', [xmlEl('ClaimingEICAfterDisallowanceInd', 'true')], { documentId: 'IRS8862' }) : null,
-    optionalDoc(sup.form8863, buildForm8863Doc),
-    sup.form8888?.length ? buildForm8888Doc(sup.form8888) : null,
-    optionalDoc(sup.form1062, buildForm1062Doc),
-  ];
-}
-
-function buildSupplementalDocs(sup?: Ty2026SupplementalForms): XmlNode[] {
-  if (!sup) return [];
-  return [
-    ...buildW2GDocs(sup.w2gList ?? []),
-    ...buildForm8283Docs(sup.form8283 ?? []),
-    ...buildSupplementalSingleDocs(sup).filter((d): d is XmlNode => d !== null),
-  ];
 }
 
 /** Assemble all ReturnData document nodes for a TY 2026 Form 1040 submission. */
@@ -321,34 +176,4 @@ export function buildForm1040ReturnDataDocs(
     ...buildCoreSchedules(input, result, sup),
     ...buildSupplementalDocs(sup),
   ];
-}
-
-function buildIrsPaymentDoc(payment: Form4868PaymentInput): XmlNode {
-  return {
-    tag: 'IRSPayment',
-    attrs: { documentId: 'IRSPayment' },
-    children: [
-      xmlEl('RoutingTransitNum', payment.routingTransitNum),
-      xmlEl('BankAccountNum', payment.bankAccountNum),
-      xmlEl('BankAccountTypeCd', payment.accountTypeCd),
-      amtEl('PaymentAmt', payment.paymentAmountCents, true),
-      xmlEl('RequestedPaymentDt', payment.requestedPaymentDt),
-      xmlEl('TaxpayerDaytimePhoneNum', digitsOnly(payment.taxpayerDaytimePhoneNum)),
-    ].filter((c): c is XmlNode => c !== null),
-  };
-}
-
-/** Assemble ReturnData document nodes for a TY 2026 Form 4868 Extension submission (2026v4.0). */
-export function buildForm4868ReturnDataDocs(input: Ty2026Form4868MefInput): readonly XmlNode[] {
-  const form4868: XmlNode = {
-    tag: 'IRS4868',
-    attrs: { documentId: 'IRS4868' },
-    children: [
-      amtEl('TotalTaxLiabilityAmt', input.totalTaxLiabilityCents, true),
-      amtEl('TotalPaymentsAmt', input.totalPaymentsCents, true),
-      amtEl('BalanceDueAmt', input.balanceDueCents, true),
-      amtEl('TaxpayerPaymentAmt', input.payment?.paymentAmountCents),
-    ].filter((c): c is XmlNode => c !== null),
-  };
-  return input.payment ? [form4868, buildIrsPaymentDoc(input.payment)] : [form4868];
 }

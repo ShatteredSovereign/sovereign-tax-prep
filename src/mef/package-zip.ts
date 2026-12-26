@@ -19,6 +19,31 @@ const SAFE_PDF_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.pdf$/;
 const LOCAL_FILE_SIG = 0x04034b50;
 const CENTRAL_DIR_SIG = 0x02014b50;
 const EOCD_SIG = 0x06054b50;
+const CRC32_TABLE_SIZE = 256;
+const CRC32_BITS = 8;
+const ZIP_VERSION_20 = 20;
+const ZIP_LOCAL_HDR_LEN = 30;
+const ZIP_CENTRAL_HDR_LEN = 46;
+const ZIP_EOCD_LEN = 22;
+const OFF_LOCAL_VER = 4;
+const OFF_LOCAL_METHOD = 8;
+const OFF_LOCAL_CRC = 14;
+const OFF_LOCAL_COMP = 18;
+const OFF_LOCAL_UNCOMP = 22;
+const OFF_LOCAL_NAMELEN = 26;
+const OFF_LOCAL_EXTRALEN = 28;
+const OFF_CD_VER_MADE = 4;
+const OFF_CD_VER_NEED = 6;
+const OFF_CD_METHOD = 10;
+const OFF_CD_CRC = 16;
+const OFF_CD_COMP = 20;
+const OFF_CD_UNCOMP = 24;
+const OFF_CD_NAMELEN = 28;
+const OFF_CD_OFFSET = 42;
+const OFF_EOCD_DISK_CNT = 8;
+const OFF_EOCD_TOTAL_CNT = 10;
+const OFF_EOCD_CD_SIZE = 12;
+const OFF_EOCD_CD_OFF = 16;
 
 /** Binary PDF attachment included in attachment/<fileName>. */
 export interface MefBinaryAttachment {
@@ -63,10 +88,10 @@ export interface InspectedMefZip {
 }
 
 const CRC32_TABLE: Uint32Array = (() => {
-  const table = new Uint32Array(256);
-  for (let i = 0; i < 256; i += 1) {
+  const table = new Uint32Array(CRC32_TABLE_SIZE);
+  for (let i = 0; i < CRC32_TABLE_SIZE; i += 1) {
     let c = i;
-    for (let j = 0; j < 8; j += 1) {
+    for (let j = 0; j < CRC32_BITS; j += 1) {
       c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     }
     table[i] = c >>> 0;
@@ -132,43 +157,43 @@ function buildEntryList(input: MefZipPackageInput): readonly { name: string; dat
 }
 
 function writeLocalHeader(nameBytes: Uint8Array, dataLen: number, crc: number): Uint8Array {
-  const buf = new Uint8Array(30 + nameBytes.byteLength);
+  const buf = new Uint8Array(ZIP_LOCAL_HDR_LEN + nameBytes.byteLength);
   const view = new DataView(buf.buffer);
   view.setUint32(0, LOCAL_FILE_SIG, true);
-  view.setUint16(4, 20, true); // version needed 2.0
-  view.setUint16(8, 0, true); // stored (no compression)
-  view.setUint32(14, crc, true);
-  view.setUint32(18, dataLen, true);
-  view.setUint32(22, dataLen, true);
-  view.setUint16(26, nameBytes.byteLength, true);
-  buf.set(nameBytes, 30);
+  view.setUint16(OFF_LOCAL_VER, ZIP_VERSION_20, true);
+  view.setUint16(OFF_LOCAL_METHOD, 0, true);
+  view.setUint32(OFF_LOCAL_CRC, crc, true);
+  view.setUint32(OFF_LOCAL_COMP, dataLen, true);
+  view.setUint32(OFF_LOCAL_UNCOMP, dataLen, true);
+  view.setUint16(OFF_LOCAL_NAMELEN, nameBytes.byteLength, true);
+  buf.set(nameBytes, ZIP_LOCAL_HDR_LEN);
   return buf;
 }
 
 function writeCentralHeader(nameBytes: Uint8Array, dataLen: number, crc: number, offset: number): Uint8Array {
-  const buf = new Uint8Array(46 + nameBytes.byteLength);
+  const buf = new Uint8Array(ZIP_CENTRAL_HDR_LEN + nameBytes.byteLength);
   const view = new DataView(buf.buffer);
   view.setUint32(0, CENTRAL_DIR_SIG, true);
-  view.setUint16(4, 20, true);
-  view.setUint16(6, 20, true);
-  view.setUint16(10, 0, true);
-  view.setUint32(16, crc, true);
-  view.setUint32(20, dataLen, true);
-  view.setUint32(24, dataLen, true);
-  view.setUint16(28, nameBytes.byteLength, true);
-  view.setUint32(42, offset, true);
-  buf.set(nameBytes, 46);
+  view.setUint16(OFF_CD_VER_MADE, ZIP_VERSION_20, true);
+  view.setUint16(OFF_CD_VER_NEED, ZIP_VERSION_20, true);
+  view.setUint16(OFF_CD_METHOD, 0, true);
+  view.setUint32(OFF_CD_CRC, crc, true);
+  view.setUint32(OFF_CD_COMP, dataLen, true);
+  view.setUint32(OFF_CD_UNCOMP, dataLen, true);
+  view.setUint16(OFF_CD_NAMELEN, nameBytes.byteLength, true);
+  view.setUint32(OFF_CD_OFFSET, offset, true);
+  buf.set(nameBytes, ZIP_CENTRAL_HDR_LEN);
   return buf;
 }
 
 function writeEocd(entryCount: number, cdSize: number, cdOffset: number): Uint8Array {
-  const buf = new Uint8Array(22);
+  const buf = new Uint8Array(ZIP_EOCD_LEN);
   const view = new DataView(buf.buffer);
   view.setUint32(0, EOCD_SIG, true);
-  view.setUint16(8, entryCount, true);
-  view.setUint16(10, entryCount, true);
-  view.setUint32(12, cdSize, true);
-  view.setUint32(16, cdOffset, true);
+  view.setUint16(OFF_EOCD_DISK_CNT, entryCount, true);
+  view.setUint16(OFF_EOCD_TOTAL_CNT, entryCount, true);
+  view.setUint32(OFF_EOCD_CD_SIZE, cdSize, true);
+  view.setUint32(OFF_EOCD_CD_OFF, cdOffset, true);
   return buf;
 }
 
@@ -235,14 +260,14 @@ function readOneZipEntry(
   view: DataView,
   pos: number,
 ): { readonly entry?: InspectedZipEntry; readonly nextPos: number; readonly error?: string } {
-  if (pos + 30 > bytes.byteLength) return { nextPos: bytes.byteLength, error: 'Truncated ZIP local file header.' };
-  const crc = view.getUint32(pos + 14, true);
-  const size = view.getUint32(pos + 18, true);
-  const nameLen = view.getUint16(pos + 26, true);
-  const extraLen = view.getUint16(pos + 28, true);
-  const dataStart = pos + 30 + nameLen + extraLen;
+  if (pos + ZIP_LOCAL_HDR_LEN > bytes.byteLength) return { nextPos: bytes.byteLength, error: 'Truncated ZIP local file header.' };
+  const crc = view.getUint32(pos + OFF_LOCAL_CRC, true);
+  const size = view.getUint32(pos + OFF_LOCAL_COMP, true);
+  const nameLen = view.getUint16(pos + OFF_LOCAL_NAMELEN, true);
+  const extraLen = view.getUint16(pos + OFF_LOCAL_EXTRALEN, true);
+  const dataStart = pos + ZIP_LOCAL_HDR_LEN + nameLen + extraLen;
   if (dataStart + size > bytes.byteLength) return { nextPos: bytes.byteLength, error: 'Truncated ZIP entry payload.' };
-  const name = new TextDecoder().decode(bytes.subarray(pos + 30, pos + 30 + nameLen));
+  const name = new TextDecoder().decode(bytes.subarray(pos + ZIP_LOCAL_HDR_LEN, pos + ZIP_LOCAL_HDR_LEN + nameLen));
   const entryBytes = bytes.subarray(dataStart, dataStart + size);
   const crcValid = computeCrc32(entryBytes) === crc;
   return {
@@ -254,7 +279,7 @@ function readOneZipEntry(
 
 /** Inspect and validate a stored MeF submission ZIP archive (entries, CRC32, directory layout, XML declaration). */
 export function inspectMefSubmissionZip(bytes: Uint8Array): InspectedMefZip {
-  if (bytes.byteLength < 22 || bytes.byteLength > MAX_TOTAL_ZIP_BYTES) {
+  if (bytes.byteLength < ZIP_EOCD_LEN || bytes.byteLength > MAX_TOTAL_ZIP_BYTES) {
     return { valid: false, entries: [], errors: ['ZIP archive size is invalid or exceeds safety cap.'] };
   }
   const errors: string[] = [];
