@@ -7,9 +7,15 @@ import { listAllStates, listImplementedStateCodes } from '../states/catalog.ts';
 import { listFederalTaxPacks } from '../tax-packs/registry.ts';
 import { startLocalUiServer } from '../ui/server.ts';
 import { formatInteractiveHelpFooter } from './help-links.ts';
-import { executeComplianceCommand } from './compliance-command.ts';
-import { executeImportHandoffCommand } from './handoff-command.ts';
-import { executeReturnCommand, getFlagValue } from './return-commands.ts';
+import {
+  executeComplianceCommand,
+  executeImportHandoffCommand,
+  executeIt540BCommand,
+  executeMefEnvelopeCommand,
+  executeReturnCommand,
+  executeSignCommand,
+  getFlagValue,
+} from './subcommands.ts';
 import {
   PACKAGE_NAME,
   PACKAGE_VERSION,
@@ -43,8 +49,11 @@ function renderHelp(interactive: boolean): string {
     '',
     'Commands:',
     '  compute <input.json> [--state LA] [--json]   Compute Form 1040 (+ optional state)',
+    '  it540b <input.json> [--json]                 Compute Louisiana Form IT-540B (Nonresident/Part-Year)',
     '  import-handoff <file> [--state LA] [--json]  Verify & compute from sovereign.tax-handoff.v1',
     '  mef <input.json> --software-id <8d> [--json] Generate & validate IRS MeF XML',
+    '  mef-envelope <input.json> [--office-ip <ip>] Build deterministic IRS MeF XML envelope (ty2026)',
+    '  sign <sub> ...                               Portable Ed25519 preparer keygen/rotate/record/verify',
     '  client-copy <input.json> [--state LA]        Generate Client Copy JSON summary',
     '  accountant-copy <input.json>                 Generate Accountant/Preparer Copy',
     '  states [--json]                              List all 50 states + DC (Waves 1-3)',
@@ -85,6 +94,9 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
     return Promise.resolve(0);
   }],
   ['compliance', (args, io) => Promise.resolve(executeComplianceCommand(args, io))],
+  ['sign', (args, io) => Promise.resolve(executeSignCommand(args, io))],
+  ['it540b', (args, io) => { io.stdout(executeIt540BCommand(args)); return Promise.resolve(0); }],
+  ['mef-envelope', (args, io) => { io.stdout(executeMefEnvelopeCommand(args)); return Promise.resolve(0); }],
   ['compute', (args, io) => { io.stdout(executeReturnCommand('compute', args)); return Promise.resolve(0); }],
   ['import-handoff', (args, io) => { io.stdout(executeImportHandoffCommand(args)); return Promise.resolve(0); }],
   ['client-copy', (args, io) => { io.stdout(executeReturnCommand('client-copy', args)); return Promise.resolve(0); }],
