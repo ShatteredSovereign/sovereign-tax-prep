@@ -9,6 +9,7 @@ import { checkTermsStatus, recordTermsAcceptance } from '../compliance/terms.ts'
 import { dollars } from '../core/money.ts';
 import { assertSafeJsonObject } from '../core/sanitizer.ts';
 import { computeForm1040 } from '../federal/form1040.ts';
+import { computeReturnFromTaxHandoff } from '../handoff/import-tax-handoff.ts';
 import { TAX_PREP_MODULE_MANIFEST } from '../module/contract.ts';
 import { generateClientCopy } from '../reports/copies.ts';
 import { getStatePlugin, listAllStates } from '../states/catalog.ts';
@@ -88,6 +89,18 @@ async function handleQuickCompute(req: IncomingMessage, res: ServerResponse): Pr
   sendJson(res, HTTP_OK, { federal, state, clientCopy: generateClientCopy(federal, state) });
 }
 
+async function handleImportHandoff(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const body = await readBodyJson(req);
+  const rawHandoff = body['handoff'] ?? body['payload'] ?? body;
+  const stateCode = readStr(body, 'stateCode', 'LA').toUpperCase();
+  const filingStatus = readStr(body, 'filingStatus', 'single') as FilingStatus;
+  const bundle = computeReturnFromTaxHandoff(rawHandoff, { filingStatus, stateCode });
+  sendJson(res, HTTP_OK, {
+    ...bundle,
+    clientCopy: generateClientCopy(bundle.federal, bundle.state ?? undefined),
+  });
+}
+
 type RouteHandler = (req: IncomingMessage, res: ServerResponse, dataDir: string) => Promise<void>;
 
 const API_ROUTES: ReadonlyMap<string, RouteHandler> = new Map<string, RouteHandler>([
@@ -105,6 +118,7 @@ const API_ROUTES: ReadonlyMap<string, RouteHandler> = new Map<string, RouteHandl
     sendJson(res, HTTP_OK, record);
   }],
   ['POST /api/quick-compute', (req, res) => handleQuickCompute(req, res)],
+  ['POST /api/import-handoff', (req, res) => handleImportHandoff(req, res)],
 ]);
 
 function tryServeStatic(req: IncomingMessage, res: ServerResponse, iconBuf: Buffer | null): boolean {

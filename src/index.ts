@@ -62,3 +62,17 @@ export { generateClientCopy, generateAccountantCopy, type ClientCopyPacket, type
 export { renderPrintableReturnHtml } from './reports/printable.ts';
 export { startLocalUiServer, type StartedUiServer } from './ui/server.ts';
 export { runCli, type CliIo } from './cli/main.ts';
+
+export {
+  TAX_HANDOFF_SCHEMA_VERSION,
+  verifyTaxHandoffSeal,
+  importTaxHandoff,
+  computeReturnFromTaxHandoff,
+  type TaxHandoffTrialBalanceRow,
+  type TaxHandoffLineMapping,
+  type SealedTaxHandoffContract,
+  type TaxHandoffImportOptions,
+  type TaxHandoffScheduleCSummary,
+  type ImportedTaxHandoff,
+  type TaxHandoffReturnBundle,
+} from './handoff/import-tax-handoff.ts';
