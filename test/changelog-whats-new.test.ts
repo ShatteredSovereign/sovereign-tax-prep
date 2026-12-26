@@ -4,7 +4,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -295,9 +295,13 @@ describe('Changelog delta and What\'s New state', () => {
       writeFileSync(join(dir, 'pkg', 'CHANGELOG.md'), 'x'.repeat(1_048_577));
       assert.equal(readLocalChangelogMarkdown(join(dir, 'pkg', 'bin.js'), join(dir, 'pkg')), null);
       writeFileSync(join(dir, 'pkg', 'CHANGELOG.md'), '# Changelog\n');
-      chmodSync(join(dir, 'pkg', 'CHANGELOG.md'), 0);
+      const linkedTarget = join(dir, 'pkg', 'CHANGELOG.real.md');
+      writeFileSync(linkedTarget, '# linked changelog\n');
+      rmSync(join(dir, 'pkg', 'CHANGELOG.md'));
+      symlinkSync(linkedTarget, join(dir, 'pkg', 'CHANGELOG.md'));
       assert.equal(readLocalChangelogMarkdown(join(dir, 'pkg', 'bin.js'), join(dir, 'pkg')), null);
-      chmodSync(join(dir, 'pkg', 'CHANGELOG.md'), 0o600);
+      rmSync(join(dir, 'pkg', 'CHANGELOG.md'));
+      writeFileSync(join(dir, 'pkg', 'CHANGELOG.md'), '# Changelog\n');
       mkdirSync(join(dir, 'cwd-notes'));
       writeFileSync(join(dir, 'cwd-notes', 'CHANGELOG.md'), '# from cwd\n');
       assert.equal(readLocalChangelogMarkdown(join(dir, 'pkg', 'bin.js'), join(dir, 'cwd-notes')), '# Changelog\n');
