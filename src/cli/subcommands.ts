@@ -14,3 +14,4 @@ export {
 } from './worksheet-command.ts';
 export { executePackageCommand } from './package-command.ts';
 export { executeEstimatesCommand, executePlanCommand } from './planning-command.ts';
+export { executeEfileCommand } from './efile-command.ts';

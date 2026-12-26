@@ -170,3 +170,61 @@ export {
   type ProFormaK1Batch, type OwnerScenarioOutcome, type GroupScenarioTotals,
   type EntityScenarioOutcome, type EntityFlowThroughResult,
 } from './planning/index.ts';
+export {
+  IRS_1040_SCHEMA_VERSIONS, DEFAULT_IRS_1040_SCHEMA_VERSION, IRS_4868_SCHEMA_VERSION,
+  LA_STATE_SCHEMA_VERSION, IRS_MEF_NAMESPACE, resolveTy2026ReturnVersion,
+  type Irs1040SchemaVersion, type Irs4868SchemaVersion, type Ty2026FormFamily,
+} from './mef/schema-version.ts';
+export {
+  XML_DECLARATION, escapeXmlText, containsUnsafeXmlCharacters, xmlEl, xmlGroup, serializeXmlDocument,
+  type XmlNode,
+} from './mef/xml-writer.ts';
+export {
+  isPublicRoutableIp, isValidPub1345DeviceId, isValidSystemTimestamp, resolveOfficeIp,
+  validateFilingSecurity, buildFilingSecurityNode,
+  type MefDeviceTypeCd, type FilingSecuritySnapshot, type FilingSecurityInput,
+  type OfficeIpMode, type ResolveOfficeIpOptions, type ResolvedOfficeIp,
+} from './mef/filing-security.ts';
+export {
+  isLeapYear, computeJulianDay, formatSubmissionId, parseSubmissionId, allocateSubmissionId,
+  type ParsedSubmissionId, type FormatSubmissionIdInput,
+} from './mef/submission-id.ts';
+export {
+  deriveNameControl, validateIrsManifest, buildIrsSubmissionManifestXml,
+  validateStateManifest, buildStateSubmissionManifestXml,
+  type IrsSubmissionManifestInput, type StateSubmissionManifestInput,
+} from './mef/manifest.ts';
+export {
+  computeCrc32, buildMefSubmissionZip, inspectMefSubmissionZip,
+  type MefBinaryAttachment, type MefZipPackageInput, type MefZipPackageResult,
+  type InspectedZipEntry, type InspectedMefZip,
+} from './mef/package-zip.ts';
+export {
+  parseMefAcknowledgementXml,
+  type MefAcceptanceStatus, type MefAcknowledgementError,
+  type ParsedMefAcknowledgement, type ParseAcknowledgementOptions,
+} from './mef/acknowledgement.ts';
+export {
+  isValidAbaRoutingNumber, isAtsTestSsn, generateTy2026Form1040Mef,
+  generateTy2026Form4868Mef, validateTy2026MefXmlString,
+} from './mef/ty2026-generator.ts';
+export type {
+  MefW2GInput, MefForm5695Input, MefScheduleHInput, MefForm8283Input, MefScheduleFInput,
+  MefForm4835Input, MefForm2441Input, MefForm8863Input, MefForm8888Allocation, MefForm1062Input,
+  Ty2026SupplementalForms, Ty2026Form1040MefInput, Form4868PaymentInput,
+  Ty2026Form4868MefInput, Ty2026MefSubmissionResult,
+} from './mef/ty2026-types.ts';
+export {
+  generateLouisianaIt540Mef, generateLouisianaIt540BMef,
+  type LouisianaEfileFormType, type LouisianaIt540EfileInput,
+  type LouisianaIt540BEfileInput, type LouisianaEfileSubmissionResult,
+} from './mef/louisiana-efile.ts';
+export {
+  ATS_TEST_OFFICE_IP, ATS_TEST_DEVICE_ID, ATS_TEST_TIMESTAMP, ATS_TEST_SIG_DATE,
+  ATS_SOFTWARE_CONFIG, buildAtsFilingSecurity, buildIrsAtsForm1040Scenarios,
+  buildIrsAtsForm4868Scenario, buildLouisianaAtsScenarios,
+} from './mef/ats-scenarios.ts';
+export {
+  runTy2026AtsHarness,
+  type AtsSuiteFilter, type AtsScenarioRunResult, type AtsHarnessReport,
+} from './mef/ats-harness.ts';
