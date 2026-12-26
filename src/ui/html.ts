@@ -14,6 +14,7 @@ import { renderClientScript } from './client-script.ts';
 import { renderStylesheet } from './styles.ts';
 import { renderWorksheetsPanelHtml } from './worksheet-panel.ts';
 import type { EvaluatedEsignPacket, PacketStatusBadge, WorkspaceSnapshot } from './workspace-store.ts';
+import { renderWhatsNewBanner, type WhatsNewView } from './whats-new-panel.ts';
 
 const TOPBAR_EMBLEM_SIZE = 28;
 const SHA_PREVIEW_LEN = 16;
@@ -229,8 +230,13 @@ const MODALS_HTML = [
   '<div id="tutorial-body"></div></div></div>',
 ].join('');
 
+const HIDDEN_WHATS_NEW: WhatsNewView = { show: false, version: '0.1.0', text: '' };
+
 /** Render the standalone Flagship Local Web UI HTML document. */
-export function renderWebUiHtml(snapshot: WorkspaceSnapshot = EMPTY_SNAPSHOT): string {
+export function renderWebUiHtml(
+  snapshot: WorkspaceSnapshot = EMPTY_SNAPSHOT,
+  whatsNew: WhatsNewView = HIDDEN_WHATS_NEW,
+): string {
   const html = [
     '<!DOCTYPE html><html lang="en" data-theme="dark"><head><meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',
@@ -238,6 +244,7 @@ export function renderWebUiHtml(snapshot: WorkspaceSnapshot = EMPTY_SNAPSHOT): s
     `<title>Sovereign Tax Prep — CPA Workstation</title><style>${renderStylesheet()}</style></head><body>`,
     renderTopbar(),
     '<div class="shell">',
+    renderWhatsNewBanner(whatsNew),
     '<div id="terms-banner" class="banner"><span class="mono">Terms of Use: Local deterministic tax engine — preparer review required before filing.</span><div><input id="terms-name" placeholder="Your name" style="margin-right:6px;" /><button id="terms-accept-btn" class="btn-accent btn-sm" type="button">Accept Terms</button></div></div>',
     renderStats(snapshot),
     '<nav class="tabs" role="tablist">',

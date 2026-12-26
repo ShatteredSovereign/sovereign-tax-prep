@@ -3,14 +3,10 @@
  * Form 4562, Schedules A/B/C/D/E, Form 8995 (QBI), and State Individual Returns.
  */
 import { applyRateBps, clampMinZero, roundToDollarCents, sumCents, type Cents } from '../core/money.ts';
+import { form1040SeniorDeductionLine, form1040SeniorWorksheetId, schedule1ASeniorDeductionLine } from '../federal/schedules-credits.ts';
 import type { Form1040Input } from '../federal/types.ts';
-import type { FederalTaxPack } from '../tax-packs/types.ts';
-import type {
-  CalculationWorksheet,
-  GovernedOverride,
-  WorksheetRow,
-  WorksheetSourceRef,
-} from './types.ts';
+import type { FederalTaxPack, TaxYear } from '../tax-packs/types.ts';
+import type { CalculationWorksheet, GovernedOverride, WorksheetRow, WorksheetSourceRef } from './types.ts';
 
 const QBI_RATE_BPS = 2_000;
 const CENTS_PER_DOLLAR = 100;
@@ -264,20 +260,23 @@ export function buildScheduleAWorksheet(
   }, active);
 }
 
-/** Build Schedule 1-A Part V enhanced deduction for seniors worksheet (Form 1040 line 13b). */
+/** Build Schedule 1-A Part V enhanced deduction for seniors worksheet (year-gated Form 1040 line). */
 export function buildSeniorDeductionWorksheet(
   seniorDeductionCents: Cents,
+  taxYear: TaxYear,
   active: ReadonlyMap<string, GovernedOverride>,
 ): CalculationWorksheet {
+  const formLine = form1040SeniorDeductionLine(taxYear);
+  const scheduleLine = schedule1ASeniorDeductionLine(taxYear);
   return finalizeWorksheet({
-    worksheetId: '1040:L13b',
+    worksheetId: form1040SeniorWorksheetId(taxYear),
     formName: 'Schedule 1-A',
-    lineNumber: '37',
+    lineNumber: scheduleLine,
     lineLabel: 'Enhanced Deduction for Seniors',
-    ircCitation: 'IRC §151(d)(5)(C) / Schedule 1-A Part V / Form 1040 Line 13b',
+    ircCitation: `IRC §151(d)(5)(C) / Schedule 1-A Part V / Form 1040 Line ${formLine}`,
     dependsOn: ['1040:L11'],
     rows: [
-      makeWsRow(1, 'OBBBA Senior Deduction (age 65+, MAGI phaseout)', { label: 'Schedule 1-A Line 37', refType: 'tax-pack' }, ['SeniorDeduction(MAGI, FilingStatus, Age65)', seniorDeductionCents]),
+      makeWsRow(1, 'OBBBA Senior Deduction (age 65+, MAGI phaseout)', { label: `Schedule 1-A Line ${scheduleLine}`, refType: 'tax-pack' }, ['SeniorDeduction(MAGI, FilingStatus, Age65)', seniorDeductionCents]),
     ],
     computedTotalCents: seniorDeductionCents,
     totalExcelFormula: 'SUM(E7:E7)',
@@ -304,9 +303,11 @@ export function buildQbiWorksheet(
   const raw20 = applyRateBps(clampMinZero(netQbi), QBI_RATE_BPS);
   const taxableBeforeQbi = clampMinZero(wsAgi.finalReturnTotalCents - wsDed.finalReturnTotalCents - seniorDeductionCents);
   const cap20 = applyRateBps(taxableBeforeQbi, QBI_RATE_BPS);
+  const seniorLine = form1040SeniorDeductionLine(input.taxYear);
+  const seniorWsId = form1040SeniorWorksheetId(input.taxYear);
   const rows = [
     makeWsRow(1, '20% of QBI after 1/2 SE tax, SE health, and SE retirement (IRC §199A)', { label: 'Schedule C L31 & K-1 QBI', refType: 'worksheet', targetId: 'SchedC:L31' }, ['20% * MAX(0, SchedC + K1_QBI - HalfSe - SeHealth - SeRetire - PY_Loss)', raw20]),
-    makeWsRow(2, '20% of Taxable Income Before QBI Cap', { label: 'Form 1040 L11 - L12e - L13b', refType: 'worksheet', targetId: '1040:L11' }, ['20% * MAX(0, AGI - Deduction - SeniorDeduction)', cap20]),
+    makeWsRow(2, '20% of Taxable Income Before QBI Cap', { label: `Form 1040 L11 - L12e - L${seniorLine}`, refType: 'worksheet', targetId: '1040:L11' }, ['20% * MAX(0, AGI - Deduction - SeniorDeduction)', cap20]),
   ];
   return finalizeWorksheet({
     worksheetId: 'Form8995:L15',
@@ -314,7 +315,7 @@ export function buildQbiWorksheet(
     lineNumber: '15',
     lineLabel: 'Qualified Business Income Deduction (IRC §199A)',
     ircCitation: 'IRC §199A / Form 8995 Line 15',
-    dependsOn: ['SchedC:L31', '1040:L11', '1040:L12', '1040:L13b'],
+    dependsOn: ['SchedC:L31', '1040:L11', '1040:L12', seniorWsId],
     rows,
     computedTotalCents: roundToDollarCents(Math.min(raw20, cap20)),
     totalExcelFormula: 'MIN(E7,E8)',

@@ -52,7 +52,9 @@ describe('Standalone CLI (stax) & Local Web UI', () => {
       assert.equal(JSON.parse((await run(['states'])).stdout).totalJurisdictions, 51);
       assert.equal(JSON.parse((await run(['packs'])).stdout).length, 3);
       assert.equal(JSON.parse((await run(['manifest'])).stdout).moduleContractTag, 'sovereign.tax-prep.v1');
-      assert.equal((await run(['check-update'])).code, 0);
+      const update = await run(['check-update']);
+      assert.equal(update.code, 0);
+      assert.ok(update.stdout.includes("What's New") || update.stdout.includes('Zero-telemetry mode'));
       assert.equal((await run(['feedback'])).code, 0);
       assert.equal(JSON.parse((await run(['terms', '--data-dir', dir, '--accept', 'Tyler'])).stdout).acceptedBy, 'Tyler');
       assert.equal(JSON.parse((await run(['compute', inputPath, '--state', 'LA'])).stdout).state.formId, 'IT-540');

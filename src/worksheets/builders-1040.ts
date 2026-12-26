@@ -4,7 +4,7 @@
  */
 import { clampMinZero, sumCents, type Cents } from '../core/money.ts';
 import { computeForm1040 } from '../federal/form1040.ts';
-import { computeDeduction, computeSeniorDeduction } from '../federal/schedules-credits.ts';
+import { computeDeduction, computeSeniorDeduction, computeSeniorDeductionMagiCents, form1040SeniorDeductionLine, form1040SeniorWorksheetId } from '../federal/schedules-credits.ts';
 import { computeRegularAndLtcgTax } from '../federal/schedules-tax.ts';
 import type { Form1040Input, Form1040Result } from '../federal/types.ts';
 import { getFederalTaxPack, type FederalTaxPack } from '../tax-packs/registry.ts';
@@ -138,14 +138,13 @@ function buildDeductionAndTaxableWorksheets(params: {
     computedTotalCents: Math.max(dedCalc.standardDeductionCents, wsSchedA.finalReturnTotalCents),
     totalExcelFormula: 'MAX(E7,E8)',
   }, active);
-  const wsLine13b = buildSeniorDeductionWorksheet(
-    computeSeniorDeduction(input, wsLine11.finalReturnTotalCents, pack),
-    active,
-  );
+  const wsSenior = buildSeniorDeductionWorksheet(computeSeniorDeduction(input, computeSeniorDeductionMagiCents(input, wsLine11.finalReturnTotalCents), pack), input.taxYear, active);
+  const seniorLine = form1040SeniorDeductionLine(input.taxYear);
+  const seniorWsId = form1040SeniorWorksheetId(input.taxYear);
 
   const wsQbi = buildQbiWorksheet(input, {
     wsSchedC, wsAgi: wsLine11, wsDed: wsLine12, qbiReductionCents: qbiReductionCents(input, halfSeTaxCents),
-    seniorDeductionCents: wsLine13b.finalReturnTotalCents,
+    seniorDeductionCents: wsSenior.finalReturnTotalCents,
   }, active);
   const wsLine15 = finalizeWorksheet({
     worksheetId: '1040:L15',
@@ -153,18 +152,18 @@ function buildDeductionAndTaxableWorksheets(params: {
     lineNumber: '15',
     lineLabel: 'Taxable Income',
     ircCitation: 'IRC §63(a) / Form 1040 Line 15',
-    dependsOn: ['1040:L11', '1040:L12', '1040:L13b', 'Form8995:L15'],
+    dependsOn: ['1040:L11', '1040:L12', seniorWsId, 'Form8995:L15'],
     rows: [
       makeWsRow(1, 'Adjusted Gross Income (Line 11)', { label: 'Form 1040 Line 11', refType: 'worksheet', targetId: '1040:L11' }, ['1040!L11', wsLine11.finalReturnTotalCents]),
       makeWsRow(2, 'Less: Standard or Itemized Deduction (Line 12)', { label: 'Form 1040 Line 12', refType: 'worksheet', targetId: '1040:L12' }, ['-1040!L12', -wsLine12.finalReturnTotalCents]),
-      makeWsRow(3, 'Less: Enhanced Deduction for Seniors (Line 13b)', { label: 'Form 1040 Line 13b / Schedule 1-A Line 37', refType: 'worksheet', targetId: '1040:L13b' }, ['-1040!L13b', -wsLine13b.finalReturnTotalCents]),
+      makeWsRow(3, `Less: Enhanced Deduction for Seniors (Line ${seniorLine})`, { label: `Form 1040 Line ${seniorLine} / Schedule 1-A`, refType: 'worksheet', targetId: seniorWsId }, [`-1040!L${seniorLine}`, -wsSenior.finalReturnTotalCents]),
       makeWsRow(4, 'Less: QBI Deduction (Form 8995 Line 15)', { label: 'Form 8995 Line 15', refType: 'worksheet', targetId: 'Form8995:L15' }, ['-Form8995!L15', -wsQbi.finalReturnTotalCents]),
     ],
-    computedTotalCents: clampMinZero(wsLine11.finalReturnTotalCents - wsLine12.finalReturnTotalCents - wsLine13b.finalReturnTotalCents - wsQbi.finalReturnTotalCents),
+    computedTotalCents: clampMinZero(wsLine11.finalReturnTotalCents - wsLine12.finalReturnTotalCents - wsSenior.finalReturnTotalCents - wsQbi.finalReturnTotalCents),
     totalExcelFormula: 'MAX(0,SUM(E7:E10))',
   }, active);
 
-  return { wsSchedA, wsLine12, wsLine13b, wsQbi, wsLine15 };
+  return { wsSchedA, wsLine12, wsLine13b: wsSenior, wsQbi, wsLine15 };
 }
 
 function buildTaxWorksheets(params: {

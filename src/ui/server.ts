@@ -11,6 +11,8 @@ import { complianceRoutes } from './compliance-routes.ts';
 import { coreRoutes } from './compute-routes.ts';
 import { renderWebUiHtml } from './html.ts';
 import { worksheetRoutes } from './worksheet-routes.ts';
+import { whatsNewRoutes } from './whats-new-routes.ts';
+import { buildWhatsNewView } from './whats-new-panel.ts';
 import { workspaceRoutes } from './workspace-routes.ts';
 import { buildWorkspaceSnapshot } from './workspace-store.ts';
 
@@ -122,6 +124,7 @@ const API_ROUTES: ReadonlyMap<string, RouteHandler> = new Map<string, RouteHandl
   ...complianceRoutes(ROUTE_DEPS),
   ...workspaceRoutes(ROUTE_DEPS),
   ...worksheetRoutes(ROUTE_DEPS),
+  ...whatsNewRoutes(ROUTE_DEPS),
 ]);
 
 /** Route key without the query string, so query-bearing GET routes match their registered path. */
@@ -132,7 +135,7 @@ function routeKey(req: IncomingMessage): string {
 
 function serveRootHtml(res: ServerResponse, dataDir: string): void {
   try {
-    const html = renderWebUiHtml(buildWorkspaceSnapshot(dataDir));
+    const html = renderWebUiHtml(buildWorkspaceSnapshot(dataDir), buildWhatsNewView(dataDir));
     setSecurityHeaders(res);
     res.writeHead(HTTP_OK, { 'content-type': 'text/html; charset=utf-8' });
     res.end(html);

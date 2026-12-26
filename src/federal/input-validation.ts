@@ -79,6 +79,9 @@ function assertPaymentFields(input: Form1040Input): void {
   assertOptionalNonNegativeCents(input.selfEmployedHealthInsuranceCents, 'selfEmployedHealthInsuranceCents');
   assertOptionalNonNegativeCents(input.selfEmployedRetirementPlanCents, 'selfEmployedRetirementPlanCents');
   assertOptionalNonNegativeCents(input.otherAdjustmentsToIncomeCents, 'otherAdjustmentsToIncomeCents');
+  assertOptionalNonNegativeCents(input.foreignEarnedIncomeExclusionCents, 'foreignEarnedIncomeExclusionCents');
+  assertOptionalNonNegativeCents(input.section931ExclusionCents, 'section931ExclusionCents');
+  assertOptionalNonNegativeCents(input.section933ExclusionCents, 'section933ExclusionCents');
 }
 
 function assertOptionalArray(value: unknown, field: string): void {

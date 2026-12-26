@@ -38,7 +38,7 @@ const TABS_AND_FILTERS_JS = `
     document.querySelectorAll('.tab').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-tab') === name);
     });
-    ['deadlines', 'esign', 'compute', 'compliance'].forEach(function (id) {
+    ['deadlines', 'esign', 'compute', 'worksheets', 'compliance'].forEach(function (id) {
       var el = document.getElementById('panel-' + id);
       if (el) el.classList.toggle('hidden', id !== name);
     });
@@ -67,6 +67,17 @@ const TABS_AND_FILTERS_JS = `
     var el = document.getElementById(id);
     if (el) el.addEventListener('change', applyBoardFilters);
   });
+  var whatsNewDismiss = document.getElementById('whats-new-dismiss');
+  if (whatsNewDismiss) {
+    whatsNewDismiss.addEventListener('click', function () {
+      fetch('/api/whats-new/dismiss', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+        .then(function () {
+          var banner = document.getElementById('whats-new-banner');
+          if (banner) banner.remove();
+        })
+        .catch(function () {});
+    });
+  }
   var esignFilter = document.getElementById('filter-esign-status');
   if (esignFilter) {
     esignFilter.addEventListener('change', function () {

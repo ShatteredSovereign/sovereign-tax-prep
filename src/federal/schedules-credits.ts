@@ -7,7 +7,7 @@
  * - Retirement Savings Contributions Credit (Form 8880 Saver's Credit)
  */
 import { applyRateBps, clampMinZero, dollars, type Cents } from '../core/money.ts';
-import type { FederalTaxPack } from '../tax-packs/types.ts';
+import type { FederalTaxPack, TaxYear } from '../tax-packs/types.ts';
 import type { DependentInput, Form1040Input } from './types.ts';
 const CTC_QUALIFYING_AGE_LIMIT = 17;
 const CTC_PHASEOUT_STEP_DOLLARS = 1_000;
@@ -67,6 +67,35 @@ export function computeDeduction(input: Form1040Input, agiCents: Cents, pack: Fe
   };
 }
 
+/** Form 1040 line identifier used for QBI or Schedule 1-A additional deductions. */
+export type Form1040DeductionLine = '13a' | '13b';
+
+const TY2026_LINE_FLIP_YEAR = 2026;
+
+/**
+ * Form 1040 line that reports the OBBBA / Schedule 1-A senior deduction.
+ * TY2025 keeps the senior deduction on line 13b. TY2026 reports Schedule 1-A
+ * additional deductions on line 13a and QBI on line 13b.
+ */
+export function form1040SeniorDeductionLine(taxYear: TaxYear): Form1040DeductionLine {
+  return taxYear >= TY2026_LINE_FLIP_YEAR ? '13a' : '13b';
+}
+
+/** Form 1040 line that reports the Form 8995 / IRC §199A QBI deduction. */
+export function form1040QbiDeductionLine(taxYear: TaxYear): Form1040DeductionLine {
+  return taxYear >= TY2026_LINE_FLIP_YEAR ? '13b' : '13a';
+}
+
+/** Glass-Box worksheet id for the senior deduction on the year-specific Form 1040 line. */
+export function form1040SeniorWorksheetId(taxYear: TaxYear): string {
+  return `1040:L${form1040SeniorDeductionLine(taxYear)}`;
+}
+
+/** Schedule 1-A line that carries the enhanced deduction for seniors. */
+export function schedule1ASeniorDeductionLine(taxYear: TaxYear): string {
+  return taxYear >= TY2026_LINE_FLIP_YEAR ? '43' : '37';
+}
+
 function countQualifiedSeniors(input: Form1040Input): number {
   if (input.filingStatus === 'mfs') return 0;
   let count = input.taxpayer.age65OrOlder ? 1 : 0;
@@ -81,9 +110,20 @@ function phasedSeniorAmountPerPerson(magiCents: Cents, filingStatus: Form1040Inp
 }
 
 /**
+ * Schedule 1-A MAGI for the senior deduction: AGI plus §§911/931/933 exclusions.
+ * Omitted exclusion fields default to $0 so existing AGI-only returns stay unchanged.
+ */
+export function computeSeniorDeductionMagiCents(input: Form1040Input, agiCents: Cents): Cents {
+  return agiCents
+    + clampMinZero(input.foreignEarnedIncomeExclusionCents ?? 0)
+    + clampMinZero(input.section931ExclusionCents ?? 0)
+    + clampMinZero(input.section933ExclusionCents ?? 0);
+}
+
+/**
  * OBBBA enhanced deduction for seniors (IRC §151(d)(5)(C), Schedule 1-A Part V).
  * $6,000 per qualified individual, reduced by 6% of MAGI over $75,000 ($150,000 MFJ).
- * Married taxpayers must file jointly. MAGI is AGI in this engine (no §§911/931/933 exclusions modeled).
+ * Married taxpayers must file jointly. MAGI is AGI plus §§911/931/933 add-backs.
  */
 export function computeSeniorDeduction(input: Form1040Input, magiCents: Cents, pack: FederalTaxPack): Cents {
   if (pack.seniorDeductionPerPersonCents <= 0) return 0;
