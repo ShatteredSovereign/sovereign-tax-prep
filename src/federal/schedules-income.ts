@@ -18,6 +18,7 @@ export interface ScheduleBResult {
   readonly ordinaryDividendsCents: Cents;
   readonly qualifiedDividendsCents: Cents;
   readonly capitalGainDistributionsCents: Cents;
+  readonly foreignTaxPaidCents: Cents;
 }
 
 /** Type `ScheduleCResult`. */
@@ -82,12 +83,14 @@ export function computeScheduleB(input: Form1040Input): ScheduleBResult {
     sumCents(divs.map((d) => d.qualifiedDividendsCents)) +
     sumCents(k1s.map((k) => k.qualifiedDividendsCents ?? 0));
   const capitalGainDistributionsCents = sumCents(divs.map((d) => d.capitalGainDistributionsCents ?? 0));
+  const foreignTaxPaidCents = sumCents(divs.map((d) => d.foreignTaxPaidCents ?? 0));
   return {
     taxableInterestCents,
     taxExemptInterestCents,
     ordinaryDividendsCents,
     qualifiedDividendsCents,
     capitalGainDistributionsCents,
+    foreignTaxPaidCents,
   };
 }
 

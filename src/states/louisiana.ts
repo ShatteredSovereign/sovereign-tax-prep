@@ -1,13 +1,15 @@
 /**
  * Wave 1 Louisiana State Tax Plugin (sovereign.state-tax.v1):
  * - IT-540 Individual Income Tax:
- *   * 2024: Multi-bracket (1.85% / 3.50% / 4.25%) with $4,500/$9,000 combined exemption+deduction + $1,000/dep.
+ *   * 2024: Official LDR IT-540 Tax Table (La. R.S. 47:32 & 47:294) — 1.85% / 3.50% / 4.25%
+ *     with bottom-up combined exemption+standard deduction ($4,500/$9,000 + $1,000/dep),
+ *     $250 tax-table steps through $51,000 ($101,000 MFJ/QSS), plus 4.25% of excess.
  *   * 2025: Act 11 reform — flat 3.0% rate with $12,500 Single / $25,000 MFJ standard deduction.
  *   * 2026: Draft Act 11 flat 3.0% pack.
  * - CIFT-620 Corporate Income & Franchise Tax (2024 tiered; 2025 Act 6 flat 5.5%; 2026 franchise tax repeal).
  * - IT-565 Partnership Return.
  */
-import { applyRateBps, clampMinZero, computeBracketTax, dollars, type Cents } from '../core/money.ts';
+import { applyRateBps, clampMinZero, computeBracketTax, dollars, roundToDollarCents, type Cents, type RateBracket } from '../core/money.ts';
 import type { StateBusinessInput, StateBusinessResult, StateIndividualInput, StateIndividualResult, StateTaxPlugin } from './types.ts';
 import { STATE_TAX_CONTRACT } from './types.ts';
 
@@ -20,6 +22,10 @@ const LA_2024_EXEMPT_SINGLE = 4_500;
 const LA_2024_EXEMPT_DEP = 1_000;
 const LA_2024_BRACKET_1 = 12_500;
 const LA_2024_BRACKET_2 = 50_000;
+const LA_2024_TABLE_CAP_SINGLE = 51_000;
+const LA_2024_TABLE_CAP_JOINT = 101_000;
+const LA_2024_TABLE_STEP = 250;
+const LA_2024_TABLE_HALF_STEP = 125;
 const LA_2024_RATE_1_BPS = 185;
 const LA_2024_RATE_2_BPS = 350;
 const LA_2024_RATE_3_BPS = 425;
@@ -36,6 +42,40 @@ const LA_FRANCHISE_EXEMPT = 300_000;
 const LA_FRANCHISE_RATE_NUM = 275;
 const LA_FRANCHISE_RATE_DEN = 100_000;
 
+function la2024Brackets(mult: number): readonly RateBracket[] {
+  return [
+    { upToCents: dollars(LA_2024_BRACKET_1 * mult), rateBps: LA_2024_RATE_1_BPS },
+    { upToCents: dollars(LA_2024_BRACKET_2 * mult), rateBps: LA_2024_RATE_2_BPS },
+    { upToCents: null, rateBps: LA_2024_RATE_3_BPS },
+  ];
+}
+
+/**
+ * Under La. R.S. 47:32 & 47:294, the combined personal exemption & standard deduction
+ * reduces the bottom bracket(s) first (1.85%, then 3.50% if exemption exceeds bracket 1).
+ */
+function computeLa2024PointTax(incomeCents: Cents, exemptionCents: Cents, mult: number): Cents {
+  if (incomeCents <= exemptionCents) return 0;
+  const brackets = la2024Brackets(mult);
+  const grossTax = computeBracketTax(incomeCents, brackets);
+  const exemptionCredit = computeBracketTax(exemptionCents, brackets);
+  return roundToDollarCents(clampMinZero(grossTax - exemptionCredit));
+}
+
+function computeLa2024TableTax(stateAgiCents: Cents, deduction: Cents, isJoint: boolean): Cents {
+  if (stateAgiCents <= deduction) return 0;
+  const mult = isJoint ? 2 : 1;
+  const tableCap = dollars(isJoint ? LA_2024_TABLE_CAP_JOINT : LA_2024_TABLE_CAP_SINGLE);
+  const halfStepCents = dollars(LA_2024_TABLE_HALF_STEP);
+  if (stateAgiCents > tableCap) {
+    const baseAtCap = computeLa2024PointTax(tableCap - halfStepCents, deduction, mult);
+    const excessTax = roundToDollarCents(applyRateBps(stateAgiCents - tableCap, LA_2024_RATE_3_BPS));
+    return baseAtCap + excessTax;
+  }
+  const stepCents = dollars(LA_2024_TABLE_STEP);
+  const midpoint = Math.floor(stateAgiCents / stepCents) * stepCents + halfStepCents;
+  return computeLa2024PointTax(midpoint, deduction, mult);
+}
 
 function computeLa2024Individual(input: StateIndividualInput, stateAgiCents: Cents): {
   deduction: Cents;
@@ -48,17 +88,12 @@ function computeLa2024Individual(input: StateIndividualInput, stateAgiCents: Cen
   const depExemption = (input.dependentsCount ?? 0) * dollars(LA_2024_EXEMPT_DEP);
   const deduction = combinedExemption + depExemption;
   const taxable = clampMinZero(stateAgiCents - deduction);
-  const mult = isJoint ? 2 : 1;
-  const tax = computeBracketTax(taxable, [
-    { upToCents: dollars(LA_2024_BRACKET_1 * mult), rateBps: LA_2024_RATE_1_BPS },
-    { upToCents: dollars(LA_2024_BRACKET_2 * mult), rateBps: LA_2024_RATE_2_BPS },
-    { upToCents: null, rateBps: LA_2024_RATE_3_BPS },
-  ]);
+  const tax = computeLa2024TableTax(stateAgiCents, deduction, isJoint);
   return {
     deduction,
     taxable,
     tax,
-    note: '2024 LA IT-540 multi-bracket (1.85% / 3.50% / 4.25%) with combined personal exemption & standard deduction.',
+    note: '2024 LA IT-540 official LDR Tax Table (1.85% / 3.50% / 4.25%, bottom-up combined exemption, $250 steps + 4.25% excess over $51k/$101k).',
   };
 }
 
