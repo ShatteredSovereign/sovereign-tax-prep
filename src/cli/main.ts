@@ -65,7 +65,7 @@ function renderHelp(interactive: boolean): string {
     '  deadlines <sub> ...                           Busy-season deadline board, review queue, risk buckets, extensions',
     '  esign <sub> ...                                Zero-SaaS client e-signature packets (8879, engagement letters)',
     '  compliance <sub> ...                         Engagement letters, 7216 consents, GLBA, consent gate',
-    '  ui --data-dir <dir> [--port 4173]            Start local Web UI on 127.0.0.1',
+    '  ui --data-dir <dir> [--port 4173] [--host 127.0.0.1]  Start loopback-only Flagship Web UI',
     '  check-update                                 Show zero-telemetry manual update guide',
     '  feedback                                     Print feedback & bug report link',
     formatInteractiveHelpFooter(interactive),
@@ -111,7 +111,15 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
   ['ui', async (args, io) => {
     const dir = getFlagValue(args, '--data-dir') ?? './sovereign-tax-data';
     const port = Number(getFlagValue(args, '--port') ?? DEFAULT_UI_PORT);
-    const started = await startLocalUiServer({ dataDir: dir, port });
+    const host = getFlagValue(args, '--host') ?? '127.0.0.1';
+    const started = await startLocalUiServer({ dataDir: dir, port, host });
+    const onStop = (): void => { void started.close(); };
+    process.once('SIGINT', onStop);
+    process.once('SIGTERM', onStop);
+    started.server.once('close', () => {
+      process.off('SIGINT', onStop);
+      process.off('SIGTERM', onStop);
+    });
     io.stdout(`Sovereign Tax Prep Web UI listening at ${started.url}`);
     return 0;
   }],
