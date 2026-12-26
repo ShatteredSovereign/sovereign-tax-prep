@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildFederalTaxPackFromJson } from '../src/tax-packs/builder.ts';
 import {
   computeForm1040,
   computeForm1065,
@@ -108,6 +109,18 @@ describe('Adversarial, fault-injection & full branch coverage', () => {
     assert.ok(getStatePlugin('FL').computeBusiness({ taxYear: 2025, entityType: 'bank', grossReceiptsCents: dollars(500_000), netIncomeCents: dollars(150_000) }).incomeOrExciseTaxCents > 0);
     assert.ok(getStatePlugin('WA').computeIndividual({ taxYear: 2025, filingStatus: 'single', federal: fed2026, stateLongTermCapGainsCents: dollars(300_000), stateEstimatedPaymentsCents: dollars(5_000) }).refundCents > 0);
     assert.equal(getStatePlugin('TN').computeIndividual({ taxYear: 2025, filingStatus: 'single', federal: fed2026, stateWithheldCents: dollars(100) }).refundCents, dollars(100));
+    assert.ok(getStatePlugin('TX').computeBusiness({ taxYear: 2025, entityType: 'llc', grossReceiptsCents: dollars(100), netIncomeCents: 0, estimatedPaymentsCents: dollars(50) }).refundCents === dollars(50));
+    assert.equal(getStatePlugin('WA').computeIndividual({ taxYear: 2025, filingStatus: 'single', federal: fed2026 }).stateTaxCents, 0);
+    const draftFromJson = buildFederalTaxPackFromJson({
+      meta: { taxYear: 2026, status: 'DRAFT', sourceAuthority: 'IRS', sourceUrl: 'https://irs.gov', revisionDate: '2026-01-01', notes: 'test' },
+      stdSingle: 15000, stdMfj: 30000, stdHoh: 22500, addUnmarried: 2000, addMarried: 1600,
+      ordSingle: [10000], ordMfj: [20000], ordMfs: [10000], ordHoh: [15000],
+      ltcgSingle: [45000], ltcgMfj: [90000], ltcgMfs: [45000], ltcgHoh: [60000],
+      ssWageBase: 180000, qbiSingle: 197300, qbiMfj: 394600,
+      eitcRows: [[]], saversSingle: [], saversHoh: [], saversMfj: [],
+    });
+    assert.equal(draftFromJson.meta.status, 'DRAFT');
+    assert.equal(draftFromJson.meta.taxYear, 2026);
   });
 
   it('covers Client/Accountant copies & Printable HTML for balance-due, even, CPA mode, and federal-only returns', () => {
