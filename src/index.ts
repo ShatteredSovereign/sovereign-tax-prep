@@ -60,7 +60,33 @@ export type {
 } from './mef/types.ts';
 export { generateClientCopy, generateAccountantCopy, type ClientCopyPacket, type AccountantCopyPacket } from './reports/copies.ts';
 export { renderPrintableReturnHtml } from './reports/printable.ts';
-export { startLocalUiServer, type StartedUiServer } from './ui/server.ts';
+export {
+  assertLoopbackHost,
+  startLocalUiServer,
+  type StartLocalUiOptions,
+  type StartedUiServer,
+} from './ui/server.ts';
+export {
+  SOVEREIGN_DARK_TOKENS,
+  SOVEREIGN_LIGHT_TOKENS,
+  TAX_PREP_TUTORIAL_STEPS,
+  escapeHtml,
+  renderSovereignEmblemSvg,
+  type TaxPrepTutorialStep,
+} from './ui/brand.ts';
+export { renderWebUiHtml } from './ui/html.ts';
+export {
+  buildWorkspaceSnapshot,
+  loadEngagements,
+  loadStoredEsignPackets,
+  saveEngagements,
+  saveStoredEsignPackets,
+  type EvaluatedEsignPacket,
+  type PacketStatusBadge,
+  type StoredEsignPacket,
+  type WorkspaceSnapshot,
+  type WorkspaceSnapshotOptions,
+} from './ui/workspace-store.ts';
 export { runCli, type CliIo } from './cli/main.ts';
 
 export {

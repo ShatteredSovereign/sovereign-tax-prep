@@ -1,165 +1,254 @@
 /**
- * Standalone Local Web UI HTML (Obsidian / Deep-Purple / Gold / Emerald palette + 4-pointed Sovereign Crown).
+ * Server-rendered Flagship HTML for Sovereign Tax Prep (Dark Obsidian + Crisp Paper-Light).
+ * All untrusted client names, document labels, partner IDs, and packet notes are HTML-escaped.
  */
-import { PACKAGE_VERSION } from '../cli/update-notice.ts';
-import { BUNDLED_TERMS_TEXT, TERMS_VERSION } from '../compliance/terms.ts';
-import { escapeXml } from '../mef/generator.ts';
+import type { BoardRow } from '../deadlines/index.ts';
+import {
+  TAX_PREP_TUTORIAL_STEPS,
+  escapeHtml,
+  renderSovereignEmblemSvg,
+} from './brand.ts';
+import { renderClientScript } from './client-script.ts';
+import { renderStylesheet } from './styles.ts';
+import type { EvaluatedEsignPacket, PacketStatusBadge, WorkspaceSnapshot } from './workspace-store.ts';
 
-const UI_CSS = [
-  ':root { --bg:#0b0a10; --surface:#141221; --surface-2:#1d1930; --border:#2f284d; --purple:#7c3aed; --gold:#d4af37; --emerald:#10b981; --text:#f3f1f8; --muted:#a69ec0; }',
-  '* { box-sizing:border-box; }',
-  'body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }',
-  'header { display:flex; align-items:center; justify-content:space-between; padding:14px 24px; background:var(--surface); border-bottom:1px solid var(--border); }',
-  '.brand { display:flex; align-items:center; gap:12px; } .brand img { width:32px; height:32px; border-radius:6px; }',
-  '.brand h1 { margin:0; font-size:18px; color:var(--gold); letter-spacing:0.4px; }',
-  '.badge { font-size:11px; padding:3px 8px; border-radius:999px; background:rgba(16,185,129,0.15); color:var(--emerald); border:1px solid rgba(16,185,129,0.35); }',
-  'main { max-width:1120px; margin:24px auto; padding:0 20px; display:grid; gap:20px; }',
-  '.card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:18px 20px; }',
-  '.card h2 { margin:0 0 12px 0; font-size:15px; color:var(--gold); }',
-  '.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }',
-  'label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }',
-  'input,select { background:var(--surface-2); border:1px solid var(--border); color:var(--text); padding:8px 10px; border-radius:6px; font-size:14px; }',
-  'button { background:linear-gradient(135deg,var(--purple),#5b21b6); color:#fff; border:1px solid var(--gold); padding:9px 16px; border-radius:6px; font-weight:600; cursor:pointer; }',
-  'pre { background:#09080f; border:1px solid var(--border); padding:12px; border-radius:6px; overflow-x:auto; font-size:12px; color:#d8d2ec; }',
-  '.muted { color:var(--muted); font-size:12px; }',
-].join('\n');
+const TOPBAR_EMBLEM_SIZE = 28;
+const SHA_PREVIEW_LEN = 16;
 
-const UI_SCRIPT = `
-document.getElementById('acceptTermsBtn').addEventListener('click', async () => {
-  const acceptedBy = document.getElementById('acceptedBy').value || 'Local User';
-  const res = await fetch('/api/terms/accept', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acceptedBy, accepted: true }) });
-  const data = await res.json();
-  document.getElementById('termsStatus').textContent = res.ok ? 'Accepted (' + data.termsVersion + ')' : data.error;
-});
-document.getElementById('computeBtn').addEventListener('click', async () => {
-  const payload = {
-    taxYear: Number(document.getElementById('taxYear').value),
-    filingMode: document.getElementById('filingMode').value,
-    filingStatus: document.getElementById('filingStatus').value,
-    stateCode: document.getElementById('stateCode').value,
-    wagesDollars: Number(document.getElementById('wages').value),
-    fedWithheldDollars: Number(document.getElementById('fedWithheld').value),
-    stateWithheldDollars: Number(document.getElementById('stateWithheld').value),
-  };
-  const res = await fetch('/api/quick-compute', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-  document.getElementById('output').textContent = JSON.stringify(await res.json(), null, 2);
-});
-`;
+const EMPTY_SNAPSHOT: WorkspaceSnapshot = {
+  asOf: '2026-04-06',
+  withinDays: 14,
+  board: [],
+  buckets: { asOf: '2026-04-06', withinDays: 14, overdue: [], dueSoon: [], later: [], completed: [] },
+  reviewQueue: [],
+  missingSummary: { engagementsWithBlockers: 0, totalBlockers: 0, rows: [] },
+  esignPackets: [],
+};
 
-/** Operation `renderWebUiHtml`. */
-export function renderWebUiHtml(): string {
-  return `<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Sovereign Tax Prep — Standalone &amp; Suite Module</title><style>${UI_CSS}</style></head>
-<body>
-<header>
-  <div class="brand">
-    <img src="/icon.png" alt="Sovereign 4-pointed Crown Emblem" />
-    <div><h1>Sovereign Tax Prep</h1><div class="muted">v${PACKAGE_VERSION} · Standalone &amp; sovereign.module.v1 · Zero Telemetry</div></div>
-  </div>
-  <span class="badge">Phase 1 IRS Software Developer (Local Only)</span>
-</header>
-<main>
-  <section class="card" id="terms-card">
-    <h2>Terms of Use Clickwrap (Version ${escapeXml(TERMS_VERSION)})</h2>
-    <pre>${escapeXml(BUNDLED_TERMS_TEXT)}</pre>
-    <div style="display:flex;gap:10px;align-items:center;margin-top:10px;">
-      <input id="acceptedBy" placeholder="Your Full Name / CPA Name" />
-      <button id="acceptTermsBtn" type="button">I Accept Terms &amp; Unlock</button>
-      <span id="termsStatus" class="muted"></span>
-    </div>
-  </section>
-  <section class="card">
-    <h2>Quick Federal Form 1040 + Wave 1 State Calculator</h2>
-    <div class="grid">
-      <label>Tax Year<select id="taxYear"><option value="2025">2025 (FINAL)</option><option value="2024">2024 (FINAL)</option><option value="2026">2026 (DRAFT)</option></select></label>
-      <label>Filing Mode<select id="filingMode"><option value="diy">DIY / Self-Prepared (Self-Select PIN)</option><option value="cpa">CPA / Paid Preparer (PTIN + EFIN + 8879)</option></select></label>
-      <label>Filing Status<select id="filingStatus"><option value="single">Single</option><option value="mfj">Married Filing Jointly</option><option value="hoh">Head of Household</option><option value="mfs">Married Filing Separately</option></select></label>
-      <label>State<select id="stateCode"><option value="LA">LA — Louisiana (IT-540)</option><option value="TX">TX — Texas</option><option value="WA">WA — Washington</option><option value="FL">FL — Florida</option><option value="TN">TN — Tennessee</option></select></label>
-      <label>W-2 Wages ($)<input id="wages" type="number" value="95000" /></label>
-      <label>Federal Withheld ($)<input id="fedWithheld" type="number" value="14500" /></label>
-      <label>State Withheld ($)<input id="stateWithheld" type="number" value="2800" /></label>
-    </div>
-    <div style="margin-top:14px;"><button id="computeBtn" type="button">Compute Return + MeF Preview</button></div>
-    <pre id="output" style="margin-top:12px;">Click "Compute Return + MeF Preview" to run local deterministic calculation.</pre>
-  </section>
-${COMPLIANCE_PANEL_HTML}
-</main>
-<script>${UI_SCRIPT}
-${COMPLIANCE_PANEL_SCRIPT}</script>
-</body></html>`;
+function rowRiskKey(row: BoardRow, withinDays: number): 'completed' | 'overdue' | 'dueSoon' | 'later' {
+  if (row.stage === 'filed') return 'completed';
+  if (row.daysUntilDue < 0) return 'overdue';
+  if (row.daysUntilDue <= withinDays) return 'dueSoon';
+  return 'later';
 }
 
-// Compliance panel markup + browser script: generate engagement letters, section 7216 consents,
-// and GLBA notices, list consent status, and check the consent gate. The panel never signs a consent.
+function renderRiskPill(risk: ReturnType<typeof rowRiskKey>, days: number): string {
+  if (risk === 'completed') return '<span class="pill pill-ok">FILED</span>';
+  if (risk === 'overdue') return `<span class="pill pill-danger">OVERDUE (${Math.abs(days)}d)</span>`;
+  if (risk === 'dueSoon') return `<span class="pill pill-amber">DUE SOON (${days}d)</span>`;
+  return `<span class="pill pill-ok">ON TRACK (${days}d)</span>`;
+}
 
-/** HTML for the compliance documents & consents panel. */
-export const COMPLIANCE_PANEL_HTML = `
-  <section class="card" id="compliance-card">
-    <h2>Compliance Documents &amp; IRC &sect;7216 Consents</h2>
-    <p class="muted">Generates draft engagement letters (AICPA SSTS 2024, Circular 230), separate IRC &sect;7216 consents with the mandatory Rev. Proc. 2013-14 language, and the GLBA privacy notice. Signing an engagement letter is never &sect;7216 consent. Cloud AI calls carrying client return information are blocked unless a valid signed consent is on file.</p>
-    <div class="grid">
-      <label>Document<select id="cmpDoc"><option value="engagement">Engagement letter</option><option value="consent">IRC &sect;7216 consent (cloud AI disclosure)</option><option value="glba">GLBA privacy notice</option></select></label>
-      <label>Engagement type<select id="cmpKind"><option value="individual-1040">Individual Form 1040</option><option value="business-entity">Business / Entity</option><option value="cas-payroll">Bookkeeping / CAS + Payroll</option></select></label>
-      <label>Format<select id="cmpFormat"><option value="markdown">Markdown</option><option value="html">Printable HTML</option><option value="text">Plain text</option></select></label>
-      <label>Firm name<input id="cmpFirm" value="Example CPA Firm" /></label>
-      <label>Firm email<input id="cmpFirmEmail" value="office@example.com" /></label>
-      <label>Client / taxpayer name<input id="cmpClient" value="Jane Doe" /></label>
-      <label>Tax year<input id="cmpYear" type="number" value="2026" /></label>
-      <label>Cloud AI recipients (;-separated)<input id="cmpRecipients" value="OpenAI, L.L.C." /></label>
-    </div>
-    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
-      <button id="cmpGenerateBtn" type="button">Generate Document</button>
-      <button id="cmpStatusBtn" type="button">List Consent Status</button>
-      <button id="cmpGateBtn" type="button">Check Cloud AI Consent Gate</button>
-    </div>
-    <pre id="cmpOutput" style="margin-top:12px;white-space:pre-wrap;">Generated documents and consent status appear here.</pre>
-  </section>`;
+function renderBlockersCell(row: BoardRow): string {
+  if (row.blockerCount === 0) return '<span class="pill pill-ok">Clear</span>';
+  const badges = row.missingDocuments.map((d) => `<span class="pill pill-danger">${escapeHtml(d)}</span>`).join('');
+  return `<div><span class="pill pill-amber num">${row.blockerCount} missing</span>${badges}</div>`;
+}
 
-/** Browser script for the compliance panel. */
-export const COMPLIANCE_PANEL_SCRIPT = `
-(function () {
-  const val = (id) => document.getElementById(id).value;
-  const out = (text) => { document.getElementById('cmpOutput').textContent = text; };
-  const firm = () => ({ firmId: 'local-firm', firmName: val('cmpFirm'), firmEmail: val('cmpFirmEmail'), sharesBeyondExceptions: false });
-  function payload() {
-    const doc = val('cmpDoc');
-    const year = Number(val('cmpYear'));
-    if (doc === 'glba') return { noticeYear: year, annual: true, cloudAiUsed: true, firm: firm() };
-    if (doc === 'consent') return {
-      kind: 'disclose', disclosureContext: 'other', taxpayerKind: 'form1040', firm: firm(), clientId: val('cmpClient'),
-      taxpayerName: val('cmpClient'), taxYears: [year], recipients: val('cmpRecipients').split(';').map((s) => s.trim()).filter(Boolean),
-      purposeCode: 'cloud-ai-assist', entireReturn: false, includesUnmaskedSsn: false, offshorePossible: true, medium: 'electronic', cloudAi: true,
-    };
-    const kind = val('cmpKind');
-    const base = {
-      kind, firm: firm(), signerName: 'Preparer', signerTitle: 'CPA', engagementDate: new Date().toISOString().slice(0, 10),
-      taxYear: year, stateReturns: ['Louisiana Form IT-540'], feeStructure: 'our standard hourly rates', paymentTerms: 'Payment is due upon receipt.',
-      documentDueDate: (year + 1) + '-03-01', retentionYears: 7, portalName: 'the secure client portal', cloudAiEnabled: true,
-    };
-    if (kind === 'business-entity') return Object.assign(base, { client: { clientId: val('cmpClient'), clientName: val('cmpClient'), entityName: val('cmpClient'), entityType: 'LLC', authorizedSignerName: val('cmpClient'), authorizedSignerTitle: 'Member' }, scope: { forms: ['1065'] } });
-    if (kind === 'cas-payroll') return Object.assign(base, { client: { clientId: val('cmpClient'), clientName: val('cmpClient') }, periodDescription: 'the ' + year + ' calendar year', bookkeepingScope: 'monthly bookkeeping', payrollScope: 'payroll processing', scope: { bookkeeping: true, payroll: true } });
-    return Object.assign(base, { client: { clientId: val('cmpClient'), clientName: val('cmpClient') } });
+function renderBoardRow(row: BoardRow, withinDays: number): string {
+  const risk = rowRiskKey(row, withinDays);
+  const client = escapeHtml(row.clientName);
+  const rtype = escapeHtml(row.returnType);
+  const stage = escapeHtml(row.stage);
+  const partner = escapeHtml(row.signingPartnerId);
+  const reviewer = escapeHtml(row.reviewerId);
+  return [
+    `<tr data-risk="${risk}" data-type="${rtype}" data-stage="${stage}" data-partner="${partner}" data-reviewer="${reviewer}" data-client="${client}">`,
+    `<td><strong>${client}</strong><div class="mono">${escapeHtml(row.engagementId)}</div></td>`,
+    `<td class="num"><span class="pill pill-gold">${rtype}</span> TY ${row.taxYear}</td>`,
+    `<td><span class="pill">${stage}</span></td>`,
+    `<td class="num">${escapeHtml(row.effectiveDueDate)}<div>${renderRiskPill(risk, row.daysUntilDue)}</div></td>`,
+    `<td>${renderBlockersCell(row)}</td>`,
+    `<td><div class="mono">${partner}</div><div class="mono">Rev: ${reviewer}</div></td>`,
+    `<td><button type="button" class="btn-sm ext-draft-btn" data-client="${client}" data-type="${rtype}" data-year="${row.taxYear}">Extension Draft</button></td>`,
+    '</tr>',
+  ].join('');
+}
+
+function uniqueOwners(rows: readonly BoardRow[]): readonly string[] {
+  const set = new Set<string>();
+  for (const r of rows) {
+    set.add(r.signingPartnerId);
+    set.add(r.reviewerId);
   }
-  document.getElementById('cmpGenerateBtn').addEventListener('click', async () => {
-    const res = await fetch('/api/compliance/' + val('cmpDoc'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ input: payload(), format: val('cmpFormat') }) });
-    const data = await res.json();
-    if (!res.ok) { out('Error: ' + data.error); return; }
-    if (data.format === 'html') { const w = window.open('', '_blank'); if (w) { w.document.write(data.content); w.document.close(); } }
-    out(data.format === 'html' ? 'Opened printable HTML in a new tab. SHA-256: ' + data.canonicalTextSha256 : data.content);
-  });
-  document.getElementById('cmpStatusBtn').addEventListener('click', async () => {
-    const res = await fetch('/api/compliance/consents?firmId=local-firm');
-    const data = await res.json();
-    if (!data.integrityOk) { out('Consent ledger integrity failure: records cannot be trusted.'); return; }
-    out(data.rows.length === 0 ? 'Missing: no signed section 7216 consents on file.' : data.rows.map((r) => r.consentId + ' | ' + r.kind + ' | ' + r.purposeCode + ' | TY ' + r.taxYears.join(',') + ' | ' + r.recipients.join('; ') + ' | expires ' + r.expiresOn + ' | ' + r.status).join('\n'));
-  });
-  document.getElementById('cmpGateBtn').addEventListener('click', async () => {
-    const req = { firmId: 'local-firm', clientId: val('cmpClient'), taxpayerKind: 'form1040', taxYear: Number(val('cmpYear')), provider: 'openai', purposeCode: 'cloud-ai-assist', endpointHost: 'api.openai.com', now: new Date().toISOString() };
-    const res = await fetch('/api/compliance/gate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(req) });
-    const data = await res.json();
-    out('Cloud AI (OpenAI) gate for ' + req.clientId + ': ' + (data.allowed ? 'ALLOWED (' + data.reason + ')' : 'BLOCKED (' + data.reason + ')'));
-  });
-})();
-`;
+  return [...set].sort();
+}
+
+function renderReviewQueue(rows: readonly BoardRow[]): string {
+  if (rows.length === 0) return '<div class="mono">No returns currently waiting in Partner Review.</div>';
+  return rows.map((r) => [
+    `<div class="item review-item" data-partner="${escapeHtml(r.signingPartnerId)}" data-reviewer="${escapeHtml(r.reviewerId)}">`,
+    `<div class="item-head"><strong>${escapeHtml(r.clientName)}</strong><span class="pill pill-gold">${escapeHtml(r.returnType)}</span></div>`,
+    `<div class="mono">Partner: ${escapeHtml(r.signingPartnerId)} · Reviewer: ${escapeHtml(r.reviewerId)}</div>`,
+    `<div class="mono num">Due: ${escapeHtml(r.effectiveDueDate)} (${r.daysUntilDue}d)</div>`,
+    '</div>',
+  ].join('')).join('');
+}
+
+function renderMissingStrip(snap: WorkspaceSnapshot): string {
+  if (snap.missingSummary.rows.length === 0) return '<div class="mono">All active engagements have complete client docs.</div>';
+  return snap.missingSummary.rows.map((r) => [
+    '<div class="item">',
+    `<div class="item-head"><strong>${escapeHtml(r.clientName)}</strong><span class="pill pill-danger num">${r.blockerCount} missing</span></div>`,
+    `<div class="mono">${escapeHtml(r.missingDocuments.join(', '))}</div>`,
+    '</div>',
+  ].join('')).join('');
+}
+
+const PACKET_STATUS_PILLS: ReadonlyMap<PacketStatusBadge, string> = new Map<PacketStatusBadge, string>([
+  ['signed', '<span class="pill pill-ok">FULLY SIGNED</span>'],
+  ['awaiting', '<span class="pill pill-amber">AWAITING SIGNER</span>'],
+  ['expired', '<span class="pill pill-danger">EXPIRED</span>'],
+  ['revoked', '<span class="pill pill-danger">REVOKED</span>'],
+  ['tampered', '<span class="pill pill-danger">TAMPER DETECTED</span>'],
+]);
+
+function renderEsignCard(item: EvaluatedEsignPacket): string {
+  const statusPill = PACKET_STATUS_PILLS.get(item.status) ?? '<span class="pill">UNKNOWN</span>';
+  const shaPill = item.sha256Verified
+    ? '<span class="pill pill-ok">SHA-256 VERIFIED</span>'
+    : '<span class="pill pill-danger">SHA-256 MISMATCH</span>';
+  const preflightPill = item.preflight.ready
+    ? '<span class="pill pill-ok">E-FILE PREFLIGHT: READY</span>'
+    : '<span class="pill pill-danger">E-FILE PREFLIGHT: BLOCKED</span>';
+  const signersHtml = item.packet.signers.map((s) => {
+    const signed = item.verification.signedRoles.includes(s.role);
+    const cls = signed ? 'pill-ok' : 'pill-amber';
+    return `<span class="pill ${cls}">${escapeHtml(s.role)}: ${escapeHtml(s.name)} (${signed ? 'signed' : 'pending'})</span>`;
+  }).join('');
+  const reasonsHtml = item.preflight.reasons.length > 0
+    ? `<div class="mono" style="margin-top:6px;color:var(--danger);">Preflight: ${escapeHtml(item.preflight.reasons.join(' | '))}</div>`
+    : '';
+  return [
+    `<div class="item esign-card" data-status="${escapeHtml(item.status)}">`,
+    `<div class="item-head"><div><strong>${escapeHtml(item.clientName)}</strong> <span class="pill pill-gold">${escapeHtml(item.packet.documentKind)}</span></div><div>${statusPill}${shaPill}${preflightPill}</div></div>`,
+    `<div class="mono">Packet: ${escapeHtml(item.packet.packetId)} · SHA-256: ${escapeHtml(item.packet.documentSha256.slice(0, SHA_PREVIEW_LEN))}... · Expires: ${escapeHtml(item.packet.expiresAt)}</div>`,
+    `<div style="margin-top:6px;">${signersHtml}</div>`,
+    item.note ? `<div class="mono" style="margin-top:6px;">Note: ${escapeHtml(item.note)}</div>` : '',
+    reasonsHtml,
+    '</div>',
+  ].join('');
+}
+
+function renderTopbar(): string {
+  return [
+    '<header class="topbar"><div class="brand">',
+    renderSovereignEmblemSvg(TOPBAR_EMBLEM_SIZE),
+    '<div><div>Sovereign Tax Prep</div><div class="brand-sub">CPA Busy-Season Workstation · 127.0.0.1 Only · Zero Telemetry</div></div></div>',
+    '<div class="actions"><button id="cmd-open" type="button">Quick Jump <span class="kbd">Ctrl+K</span></button>',
+    '<button id="replay-tutorial" type="button">Replay Tutorial</button>',
+    '<button id="theme-toggle" type="button">Paper-Light</button></div></header>',
+  ].join('');
+}
+
+function renderStats(snap: WorkspaceSnapshot): string {
+  const readyCount = snap.esignPackets.filter((p) => p.preflight.ready).length;
+  return [
+    '<section class="stats">',
+    `<div class="stat"><div class="stat-label">Overdue Returns</div><div class="stat-val danger">${snap.buckets.overdue.length}</div></div>`,
+    `<div class="stat"><div class="stat-label">Due Within ${snap.withinDays}d</div><div class="stat-val amber">${snap.buckets.dueSoon.length}</div></div>`,
+    `<div class="stat"><div class="stat-label">On Track / Extended</div><div class="stat-val emerald">${snap.buckets.later.length}</div></div>`,
+    `<div class="stat"><div class="stat-label">Missing-Docs Blockers</div><div class="stat-val">${snap.missingSummary.totalBlockers}</div></div>`,
+    `<div class="stat"><div class="stat-label">8879 E-File Ready</div><div class="stat-val emerald">${readyCount}/${snap.esignPackets.length}</div></div>`,
+    '</section>',
+  ].join('');
+}
+
+function renderDeadlinePanel(snap: WorkspaceSnapshot): string {
+  const owners = uniqueOwners(snap.board)
+    .map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`)
+    .join('');
+  const rowsHtml = snap.board.map((r) => renderBoardRow(r, snap.withinDays)).join('');
+  return [
+    '<section id="panel-deadlines" class="grid"><div><div class="card">',
+    `<h2>Busy-Season Deadline &amp; Extension Board <span class="mono">As of ${escapeHtml(snap.asOf)}</span></h2>`,
+    '<div class="filters">',
+    '<select id="filter-risk" aria-label="Risk bucket"><option value="all">All Risk Buckets</option><option value="overdue">Overdue</option><option value="dueSoon">Due Soon</option><option value="later">On Track</option><option value="completed">Filed</option></select>',
+    '<select id="filter-type" aria-label="Return type"><option value="all">All Return Types</option><option value="1040">1040</option><option value="1120S">1120S</option><option value="1065">1065</option><option value="1120">1120</option><option value="1041">1041</option><option value="IT-540">IT-540</option><option value="IT-540B">IT-540B</option></select>',
+    '<select id="filter-stage" aria-label="Workflow stage"><option value="all">All Stages</option><option value="intake">intake</option><option value="missing_docs">missing_docs</option><option value="in_prep">in_prep</option><option value="partner_review">partner_review</option><option value="awaiting_8879">awaiting_8879</option><option value="ready_to_efile">ready_to_efile</option><option value="extended">extended</option><option value="filed">filed</option></select>',
+    `<select id="filter-partner" aria-label="Partner or reviewer"><option value="all">All Partners / Reviewers</option>${owners}</select>`,
+    '</div>',
+    '<table><thead><tr><th>Client</th><th>Return</th><th>Stage</th><th>Effective Due</th><th>Missing-Docs Blockers</th><th>Owner</th><th>Extension</th></tr></thead>',
+    `<tbody id="board-tbody">${rowsHtml}</tbody></table></div></div>`,
+    '<aside><div class="card" id="partner-review-queue"><h2>Partner Review Queue</h2>',
+    renderReviewQueue(snap.reviewQueue),
+    '</div><div class="card" id="missing-docs-strip"><h2>Missing-Docs Blockers</h2>',
+    renderMissingStrip(snap),
+    '</div></aside></section>',
+  ].join('');
+}
+
+function renderEsignPanel(snap: WorkspaceSnapshot): string {
+  const cards = snap.esignPackets.map(renderEsignCard).join('') || '<div class="mono">No e-signature packets recorded yet.</div>';
+  return [
+    '<section id="panel-esign" class="card hidden">',
+    '<h2>Form 8879 &amp; Engagement Letter E-Signature Packets',
+    '<select id="filter-esign-status" aria-label="E-sign status"><option value="all">All Statuses</option><option value="awaiting">Awaiting Signer</option><option value="signed">Fully Signed</option><option value="expired">Expired</option><option value="revoked">Revoked</option></select></h2>',
+    `<div id="esign-list">${cards}</div></section>`,
+  ].join('');
+}
+
+const COMPLIANCE_PANEL_HTML = [
+  '<section id="panel-compliance" class="hidden"><div id="compliance-card" class="card">',
+  '<h2>Compliance — Engagement Letters, GLBA &amp; IRC §7216 Consent Gate</h2>',
+  '<p class="mono">Fail-closed §7216 cloud-AI consent gate: local computation works without consent; any cloud-AI call requires a signed, non-expired §7216 consent.</p>',
+  '<div class="form-grid">',
+  '<div class="field"><label for="cmp-firm">Firm ID</label><input id="cmp-firm" value="firm-1" /></div>',
+  '<div class="field"><label for="cmp-client">Client ID</label><input id="cmp-client" value="client-1" /></div>',
+  '<div class="field"><label for="cmp-provider">Provider ID</label><input id="cmp-provider" value="openai-api" /></div>',
+  '</div><button id="cmpGateBtn" class="btn-accent" type="button">Check §7216 Consent Gate</button>',
+  '<pre id="cmp-out" class="out" style="margin-top:12px;">Click to evaluate fail-closed IRC §7216 gate status.</pre>',
+  '</div></section>',
+].join('');
+
+const COMPUTE_PANEL_HTML = [
+  '<section id="panel-compute" class="card hidden"><h2>Quick Compute — Form 1040 + State</h2>',
+  '<div class="form-grid">',
+  '<div class="field"><label for="qc-year">Tax Year</label><select id="qc-year"><option value="2025">2025</option><option value="2024">2024</option><option value="2026">2026</option></select></div>',
+  '<div class="field"><label for="qc-mode">Mode</label><select id="qc-mode"><option value="cpa">CPA / Preparer</option><option value="diy">DIY</option></select></div>',
+  '<div class="field"><label for="qc-status">Filing Status</label><select id="qc-status"><option value="single">Single</option><option value="mfj">MFJ</option><option value="hoh">HOH</option></select></div>',
+  '<div class="field"><label for="qc-state">State</label><input id="qc-state" value="LA" maxlength="2" /></div>',
+  '<div class="field"><label for="qc-wages">W-2 Wages ($)</label><input id="qc-wages" type="number" value="90000" /></div>',
+  '<div class="field"><label for="qc-fed">Fed Withheld ($)</label><input id="qc-fed" type="number" value="13000" /></div>',
+  '<div class="field"><label for="qc-st">State Withheld ($)</label><input id="qc-st" type="number" value="2500" /></div>',
+  '</div><button id="compute-btn" class="btn-accent" type="button">Compute Federal + State Return</button>',
+  '<pre id="compute-out" class="out" style="margin-top:12px;">Click Compute to run the deterministic Form 1040 + State engine.</pre></section>',
+].join('');
+
+const MODALS_HTML = [
+  '<div id="cmd-palette" class="modal-backdrop" role="dialog" aria-label="Quick Jump"><div class="modal">',
+  '<h3>Quick Jump <span class="kbd">Ctrl+K</span></h3>',
+  '<input id="cmd-input" type="search" style="width:100%" placeholder="Jump to client, return type, view, or action..." />',
+  '<div id="cmd-results" style="margin-top:8px;"></div></div></div>',
+  '<div id="ext-modal" class="modal-backdrop" role="dialog" aria-label="Extension Draft Preview"><div class="modal">',
+  '<h3>Extension Draft Preview (Form 4868 / 7004 / LA R-2868)</h3><div id="ext-body"></div></div></div>',
+  '<div id="tutorial-modal" class="modal-backdrop" role="dialog" aria-label="Onboarding Tutorial"><div class="modal">',
+  '<div id="tutorial-body"></div></div></div>',
+].join('');
+
+/** Render the standalone Flagship Local Web UI HTML document. */
+export function renderWebUiHtml(snapshot: WorkspaceSnapshot = EMPTY_SNAPSHOT): string {
+  return [
+    '<!DOCTYPE html><html lang="en" data-theme="dark"><head><meta charset="utf-8" />',
+    '<meta name="viewport" content="width=device-width, initial-scale=1" />',
+    '<link rel="icon" href="/icon.png" />',
+    `<title>Sovereign Tax Prep — CPA Workstation</title><style>${renderStylesheet()}</style></head><body>`,
+    renderTopbar(),
+    '<div class="shell">',
+    '<div id="terms-banner" class="banner"><span class="mono">Terms of Use: Local deterministic tax engine — preparer review required before filing.</span><div><input id="terms-name" placeholder="Your name" style="margin-right:6px;" /><button id="terms-accept-btn" class="btn-accent btn-sm" type="button">Accept Terms</button></div></div>',
+    renderStats(snapshot),
+    '<nav class="tabs" role="tablist">',
+    '<button type="button" class="tab active" data-tab="deadlines">Busy-Season Deadline Board</button>',
+    '<button type="button" class="tab" data-tab="esign">Form 8879 &amp; E-Sign Packets</button>',
+    '<button type="button" class="tab" data-tab="compute">Quick Compute (1040 + State)</button>',
+    '<button type="button" class="tab" data-tab="compliance">Compliance &amp; §7216</button>',
+    '</nav>',
+    renderDeadlinePanel(snapshot),
+    renderEsignPanel(snapshot),
+    COMPUTE_PANEL_HTML,
+    COMPLIANCE_PANEL_HTML,
+    '</div>',
+    MODALS_HTML,
+    `<script>${renderClientScript(TAX_PREP_TUTORIAL_STEPS)}</script></body></html>`,
+  ].join('');
+}

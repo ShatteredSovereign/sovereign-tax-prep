@@ -1,0 +1,94 @@
+/**
+ * Flagship CSS for Sovereign Tax Prep (Dark Obsidian default + Crisp Paper-Light).
+ * Uses tabular-nums for all dollar, date, and count columns.
+ */
+import { SOVEREIGN_DARK_TOKENS, SOVEREIGN_LIGHT_TOKENS } from './brand.ts';
+
+function themeVars(t: typeof SOVEREIGN_DARK_TOKENS | typeof SOVEREIGN_LIGHT_TOKENS): string {
+  return [
+    `--bg-canvas:${t.bgCanvas};`,
+    `--bg-surface:${t.bgSurface};`,
+    `--bg-subtle:${t.bgSubtle};`,
+    `--bg-nav:${t.bgNav};`,
+    `--border:${t.border};`,
+    `--border-strong:${t.borderStrong};`,
+    `--ink-primary:${t.inkPrimary};`,
+    `--ink-secondary:${t.inkSecondary};`,
+    `--ink-muted:${t.inkMuted};`,
+    `--accent:${t.accent};`,
+    `--gold:${t.gold};`,
+    `--emerald:${t.emerald};`,
+    `--emerald-soft:${t.emeraldSoft};`,
+    `--amber:${t.amber};`,
+    `--amber-soft:${t.amberSoft};`,
+    `--danger:${t.danger};`,
+    `--danger-soft:${t.dangerSoft};`,
+  ].join('');
+}
+
+const LAYOUT_CSS = `
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg-canvas);color:var(--ink-primary);font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.num,.stat-val,td.num,.mono{font-variant-numeric:tabular-nums}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:var(--ink-muted)}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 22px;background:var(--bg-nav);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;letter-spacing:-0.01em}
+.brand-sub{font-size:11px;font-weight:500;color:var(--ink-muted)}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,.btn{cursor:pointer;border:1px solid var(--border-strong);background:var(--bg-subtle);color:var(--ink-primary);border-radius:8px;padding:6px 11px;font:600 12px/1.3 inherit;transition:border-color .15s,background .15s}
+button:hover{border-color:var(--accent)}
+.btn-accent{background:var(--accent);color:#0C0C10;border-color:var(--accent)}
+.btn-accent:hover{filter:brightness(1.06)}
+.btn-sm{padding:4px 8px;font-size:11px;border-radius:6px}
+.kbd{display:inline-block;padding:1px 5px;border-radius:4px;border:1px solid var(--border-strong);background:var(--bg-surface);color:var(--ink-muted);font:600 10px/1.4 ui-monospace,monospace;margin-left:4px}
+.shell{max-width:1360px;margin:0 auto;padding:18px 22px 48px}
+.tabs{display:flex;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--border);padding-bottom:10px;flex-wrap:wrap}
+.tab{background:transparent;border:1px solid transparent;color:var(--ink-muted);padding:7px 13px;border-radius:8px}
+.tab.active{background:var(--bg-subtle);border-color:var(--border-strong);color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--bg-surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.stat-label{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-muted);font-weight:600}
+.stat-val{font-size:22px;font-weight:700;margin-top:4px;color:var(--ink-primary)}
+.stat-val.danger{color:var(--danger)}
+.stat-val.amber{color:var(--amber)}
+.stat-val.emerald{color:var(--emerald)}
+.grid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(290px,1fr);gap:16px;align-items:start}
+@media(max-width:980px){.grid{grid-template-columns:1fr}}
+.card{background:var(--bg-surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 10px;font-size:14px;font-weight:700;letter-spacing:-0.01em;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+input,select,textarea{background:var(--bg-subtle);color:var(--ink-primary);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font:13px/1.3 inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-muted);padding:8px 8px;border-bottom:1px solid var(--border)}
+td{padding:9px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+tr:last-child td{border-bottom:none}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--border-strong);background:var(--bg-subtle);color:var(--ink-secondary);margin-right:4px;white-space:nowrap}
+.pill-danger{background:var(--danger-soft);border-color:var(--danger);color:var(--danger)}
+.pill-amber{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
+.pill-ok{background:var(--emerald-soft);border-color:var(--emerald);color:var(--emerald)}
+.pill-gold{border-color:var(--accent);color:var(--accent)}
+.item{padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-subtle);margin-bottom:10px}
+.item:last-child{margin-bottom:0}
+.item-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.notice{padding:10px 12px;border-radius:8px;border:1px solid var(--amber);background:var(--amber-soft);color:var(--amber);font-size:12px;font-weight:600;margin:10px 0}
+.banner{padding:10px 14px;border-radius:10px;border:1px solid var(--border-strong);background:var(--bg-subtle);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hidden{display:none}
+.modal-backdrop{position:fixed;inset:0;z-index:50;background:rgba(5,5,9,.72);display:none;align-items:center;justify-content:center;padding:18px}
+.modal-backdrop.open{display:flex}
+.modal{width:min(660px,100%);max-height:86vh;overflow:auto;background:var(--bg-surface);border:1px solid var(--border-strong);border-radius:14px;padding:18px;box-shadow:0 24px 64px rgba(0,0,0,.45)}
+.modal h3{margin:0 0 8px;font-size:15px;color:var(--accent)}
+.cmd-item{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:8px;border:1px solid var(--border);margin-top:6px;cursor:pointer;background:var(--bg-subtle)}
+.cmd-item:hover{border-color:var(--accent)}
+.tut-highlight{outline:2px solid var(--accent);outline-offset:4px;border-radius:12px}
+.tut-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:11px;color:var(--ink-muted);font-weight:600}
+pre.out{background:var(--bg-nav);border:1px solid var(--border);border-radius:10px;padding:12px;overflow:auto;font:12px/1.45 ui-monospace,monospace;max-height:360px}
+`;
+
+/** Render the full stylesheet with Dark Obsidian default and Paper-Light toggle. */
+export function renderStylesheet(): string {
+  return `:root,[data-theme="dark"]{${themeVars(SOVEREIGN_DARK_TOKENS)}}[data-theme="light"]{${themeVars(SOVEREIGN_LIGHT_TOKENS)}}${LAYOUT_CSS}`;
+}
