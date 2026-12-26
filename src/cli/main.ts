@@ -7,7 +7,8 @@ import { listAllStates, listImplementedStateCodes } from '../states/catalog.ts';
 import { listFederalTaxPacks } from '../tax-packs/registry.ts';
 import { startLocalUiServer } from '../ui/server.ts';
 import { formatInteractiveHelpFooter } from './help-links.ts';
-import { executeImportHandoffCommand, executeReturnCommand, getFlagValue } from './return-commands.ts';
+import { executeImportHandoffCommand } from './handoff-command.ts';
+import { executeReturnCommand, getFlagValue } from './return-commands.ts';
 import {
   PACKAGE_NAME,
   PACKAGE_VERSION,
