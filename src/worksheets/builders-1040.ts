@@ -92,13 +92,21 @@ function buildIncomeAndAgiWorksheets(
     rows: [
       makeWsRow(1, 'Total Income (Line 9)', { label: 'Form 1040 Line 9', refType: 'worksheet', targetId: '1040:L9' }, ['1040!L9', wsLine9.finalReturnTotalCents]),
       makeWsRow(2, 'Less: Deductible 1/2 Self-Employment Tax', { label: 'Schedule SE / Schedule 1 Line 15', refType: 'input' }, ['-HalfSeTax', -base.deductibleHalfSeTaxCents]),
-      makeWsRow(3, 'Less: Other Adjustments to Income', { label: 'Schedule 1 Part II', refType: 'input' }, ['-OtherAdjustments', -(input.otherAdjustmentsToIncomeCents ?? 0)]),
+      makeWsRow(3, 'Less: Self-Employed Health Insurance', { label: 'Schedule 1 Line 17', refType: 'input' }, ['-SeHealthIns', -(input.selfEmployedHealthInsuranceCents ?? 0)]),
+      makeWsRow(4, 'Less: Self-Employed Retirement Plans', { label: 'Schedule 1 Line 16', refType: 'input' }, ['-SeRetirement', -(input.selfEmployedRetirementPlanCents ?? 0)]),
+      makeWsRow(5, 'Less: Other Adjustments to Income', { label: 'Schedule 1 Part II', refType: 'input' }, ['-OtherAdjustments', -(input.otherAdjustmentsToIncomeCents ?? 0)]),
     ],
     computedTotalCents: wsLine9.finalReturnTotalCents - base.schedule1AdjustmentsCents,
-    totalExcelFormula: 'SUM(E7:E9)',
+    totalExcelFormula: 'SUM(E7:E11)',
   }, active);
 
   return { wsLine9, wsLine11 };
+}
+
+function qbiReductionCents(input: Form1040Input, halfSeTaxCents: Cents): Cents {
+  return halfSeTaxCents
+    + clampMinZero(input.selfEmployedHealthInsuranceCents ?? 0)
+    + clampMinZero(input.selfEmployedRetirementPlanCents ?? 0);
 }
 
 function buildDeductionAndTaxableWorksheets(params: {
@@ -106,9 +114,10 @@ function buildDeductionAndTaxableWorksheets(params: {
   readonly pack: FederalTaxPack;
   readonly wsSchedC: CalculationWorksheet;
   readonly wsLine11: CalculationWorksheet;
+  readonly halfSeTaxCents: Cents;
   readonly active: ReadonlyMap<string, GovernedOverride>;
 }): { wsSchedA: CalculationWorksheet; wsLine12: CalculationWorksheet; wsQbi: CalculationWorksheet; wsLine15: CalculationWorksheet } {
-  const { input, pack, wsSchedC, wsLine11, active } = params;
+  const { input, pack, wsSchedC, wsLine11, halfSeTaxCents, active } = params;
   const wsSchedA = buildScheduleAWorksheet(input, pack, wsLine11.finalReturnTotalCents, active);
   const dedCalc = computeDeduction(input, wsLine11.finalReturnTotalCents, pack);
   const wsLine12 = finalizeWorksheet({
@@ -126,7 +135,9 @@ function buildDeductionAndTaxableWorksheets(params: {
     totalExcelFormula: 'MAX(E7,E8)',
   }, active);
 
-  const wsQbi = buildQbiWorksheet(input, { wsSchedC, wsAgi: wsLine11, wsDed: wsLine12 }, active);
+  const wsQbi = buildQbiWorksheet(input, {
+    wsSchedC, wsAgi: wsLine11, wsDed: wsLine12, qbiReductionCents: qbiReductionCents(input, halfSeTaxCents),
+  }, active);
   const wsLine15 = finalizeWorksheet({
     worksheetId: '1040:L15',
     formName: 'Form 1040',
@@ -274,7 +285,9 @@ export function buildForm1040Worksheets(
   const wsWages = buildWagesWorksheet(input, active);
 
   const { wsLine9, wsLine11 } = buildIncomeAndAgiWorksheets(input, base, { wsWages, wsSchedB, wsSchedC, wsSchedD, wsSchedE }, active);
-  const { wsSchedA, wsLine12, wsQbi, wsLine15 } = buildDeductionAndTaxableWorksheets({ input, pack, wsSchedC, wsLine11, active });
+  const { wsSchedA, wsLine12, wsQbi, wsLine15 } = buildDeductionAndTaxableWorksheets({
+    input, pack, wsSchedC, wsLine11, halfSeTaxCents: base.deductibleHalfSeTaxCents, active,
+  });
   const { wsLine16, wsLine24 } = buildTaxWorksheets({ input, base, pack, wsTaxable: wsLine15, active });
   const payments = buildPaymentWorksheets(base, wsLine24, active);
   const stateWs = options.stateCode

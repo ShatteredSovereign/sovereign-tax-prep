@@ -1,0 +1,95 @@
+/**
+ * Fail-closed Form 1040 input validation for compute, MeF, and delivery copies.
+ * Rejects negative wages/withholding, invalid identity fields, and unsafe cents.
+ */
+import { fail } from '../core/errors.ts';
+import {
+  assertCalendarDate,
+  assertFilingStatus,
+  assertUsStateCode,
+  assertValidSsn,
+} from '../core/identity.ts';
+import { assertCents, type Cents } from '../core/money.ts';
+import type { DependentInput, Form1040Input, TaxpayerIdentity, W2Input } from './types.ts';
+
+function assertNonNegativeCents(value: unknown, field: string): Cents {
+  if (typeof value !== 'number') {
+    fail('INVALID_INPUT', `${field} must be a non-negative integer number of cents`);
+  }
+  const cents = assertCents(value, field);
+  if (cents < 0) fail('INVALID_INPUT', `${field} must be a non-negative integer number of cents; received ${String(cents)}`);
+  return cents;
+}
+
+function assertOptionalNonNegativeCents(value: unknown, field: string): void {
+  if (value === undefined) return;
+  assertNonNegativeCents(value, field);
+}
+
+function assertTaxpayerIdentity(tp: unknown, prefix: string): asserts tp is TaxpayerIdentity {
+  if (tp === undefined || tp === null || typeof tp !== 'object') {
+    fail('INVALID_INPUT', `${prefix} is required`);
+  }
+  const rec = tp as TaxpayerIdentity;
+  assertValidSsn(rec.ssn, `${prefix}.ssn`);
+  assertCalendarDate(rec.dob, `${prefix}.dob`);
+  assertUsStateCode(rec.state, `${prefix}.state`);
+}
+
+function assertW2(w2: W2Input, idx: number): void {
+  const p = `w2s[${String(idx)}]`;
+  assertNonNegativeCents(w2.wagesCents, `${p}.wagesCents`);
+  assertNonNegativeCents(w2.federalWithheldCents, `${p}.federalWithheldCents`);
+  assertNonNegativeCents(w2.socialSecurityWagesCents, `${p}.socialSecurityWagesCents`);
+  assertNonNegativeCents(w2.medicareWagesCents, `${p}.medicareWagesCents`);
+  assertOptionalNonNegativeCents(w2.stateWagesCents, `${p}.stateWagesCents`);
+  assertOptionalNonNegativeCents(w2.stateWithheldCents, `${p}.stateWithheldCents`);
+  if (w2.stateCode !== undefined) assertUsStateCode(w2.stateCode, `${p}.stateCode`);
+}
+
+function assertDependent(dep: DependentInput, idx: number): void {
+  assertValidSsn(dep.ssn, `dependents[${String(idx)}].ssn`);
+}
+
+function assertSupportedTaxYear(taxYear: unknown): void {
+  if (taxYear !== 2024 && taxYear !== 2025 && taxYear !== 2026) {
+    fail('UNSUPPORTED_TAX_YEAR', `Unsupported federal tax year: ${String(taxYear)}. Supported years: 2024, 2025, 2026.`);
+  }
+}
+
+function assertForm1040Header(input: unknown): asserts input is Form1040Input {
+  if (input === null || typeof input !== 'object') fail('INVALID_INPUT', 'Form 1040 input must be a JSON object');
+  const rec = input as Form1040Input;
+  assertSupportedTaxYear(rec.taxYear);
+  assertFilingStatus(rec.filingStatus);
+  const filingMode: unknown = rec.filingMode;
+  if (filingMode !== 'diy' && filingMode !== 'cpa') {
+    fail('INVALID_INPUT', `filingMode must be "diy" or "cpa"; received ${typeof filingMode === 'string' ? filingMode : typeof filingMode}`);
+  }
+}
+
+function assertPaymentFields(input: Form1040Input): void {
+  assertOptionalNonNegativeCents(input.estimatedTaxPaymentsCents, 'estimatedTaxPaymentsCents');
+  assertOptionalNonNegativeCents(input.stateWithheldCents, 'stateWithheldCents');
+  assertOptionalNonNegativeCents(input.stateEstimatedPaymentsCents, 'stateEstimatedPaymentsCents');
+  assertOptionalNonNegativeCents(input.selfEmployedHealthInsuranceCents, 'selfEmployedHealthInsuranceCents');
+  assertOptionalNonNegativeCents(input.selfEmployedRetirementPlanCents, 'selfEmployedRetirementPlanCents');
+  assertOptionalNonNegativeCents(input.otherAdjustmentsToIncomeCents, 'otherAdjustmentsToIncomeCents');
+}
+
+function assertOptionalArray(value: unknown, field: string): void {
+  if (value === undefined) return;
+  if (!Array.isArray(value)) fail('INVALID_INPUT', `${field} must be an array`);
+}
+
+/** Validate Form 1040 JSON before any tax computation or MeF generation. */
+export function assertForm1040Input(input: Form1040Input): void {
+  assertForm1040Header(input);
+  assertTaxpayerIdentity(input.taxpayer, 'taxpayer');
+  if (input.spouse !== undefined) assertTaxpayerIdentity(input.spouse, 'spouse');
+  assertOptionalArray(input.w2s, 'w2s');
+  assertOptionalArray(input.dependents, 'dependents');
+  for (const [idx, w2] of (input.w2s ?? []).entries()) assertW2(w2, idx);
+  for (const [idx, dep] of (input.dependents ?? []).entries()) assertDependent(dep, idx);
+  assertPaymentFields(input);
+}

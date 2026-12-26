@@ -20,6 +20,7 @@ import {
   computeRegularAndLtcgTax,
   computeScheduleSe,
 } from './schedules-tax.ts';
+import { assertForm1040Input } from './input-validation.ts';
 import type { CalculationTraceEntry, Form1040Input, Form1040Result, TaxDiagnostic } from './types.ts';
 
 function collectDiagnostics(input: Form1040Input, packStatus: 'FINAL' | 'DRAFT'): TaxDiagnostic[] {
@@ -85,6 +86,21 @@ function buildTrace(r: Omit<Form1040Result, 'trace' | 'diagnostics'>): Calculati
   ];
 }
 
+function schedule1Adjustments(input: Form1040Input, halfSeCents: Cents): {
+  readonly seHealthCents: Cents;
+  readonly seRetirementCents: Cents;
+  readonly schedule1AdjustmentsCents: Cents;
+} {
+  const seHealthCents = clampMinZero(input.selfEmployedHealthInsuranceCents ?? 0);
+  const seRetirementCents = clampMinZero(input.selfEmployedRetirementPlanCents ?? 0);
+  return {
+    seHealthCents,
+    seRetirementCents,
+    schedule1AdjustmentsCents:
+      halfSeCents + seHealthCents + seRetirementCents + clampMinZero(input.otherAdjustmentsToIncomeCents ?? 0),
+  };
+}
+
 function computeIncomeStage(input: Form1040Input, pack: FederalTaxPack) {
   const w2s = input.w2s ?? [];
   const wagesCents = sumCents(w2s.map((w) => w.wagesCents));
@@ -104,12 +120,13 @@ function computeIncomeStage(input: Form1040Input, pack: FederalTaxPack) {
     wagesCents + schedB.taxableInterestCents + schedB.ordinaryDividendsCents +
     iraDistributionsTaxableCents + schedD.deductibleOn1040Cents + schedule1AdditionalIncomeCents;
   const seResult = computeScheduleSe(schedC.netProfitCents + schedE.k1SeEarningsCents, w2SsWages, pack);
-  const schedule1AdjustmentsCents = seResult.deductibleHalfCents + clampMinZero(input.otherAdjustmentsToIncomeCents ?? 0);
-  const agiCents = totalIncomeCents - schedule1AdjustmentsCents;
+  const adj = schedule1Adjustments(input, seResult.deductibleHalfCents);
+  const agiCents = totalIncomeCents - adj.schedule1AdjustmentsCents;
   return {
     wagesCents, w2MedWages, schedB, schedC, schedD, schedE, f8606,
     iraDistributionsTaxableCents, schedule1AdditionalIncomeCents, totalIncomeCents,
-    seResult, schedule1AdjustmentsCents, agiCents,
+    seResult, seHealthCents: adj.seHealthCents, seRetirementCents: adj.seRetirementCents,
+    schedule1AdjustmentsCents: adj.schedule1AdjustmentsCents, agiCents,
   };
 }
 
@@ -122,8 +139,9 @@ function computeTaxAndCreditsStage(
   const taxableBeforeQbi = clampMinZero(inc.agiCents - ded.deductionAmountCents);
   const netCapGain = Math.max(0, Math.min(inc.schedD.netLongTermCents, inc.schedD.combinedGainOrLossCents));
   const useIrsTaxTable = input.useIrsTaxTable ?? true;
+  const qbiReductionCents = inc.seResult.deductibleHalfCents + inc.seHealthCents + inc.seRetirementCents;
   const qbi = computeQbiDeduction({
-    currentYearQbiCents: inc.schedC.qbiEligibleCents + inc.schedE.k1QbiEligibleCents,
+    currentYearQbiCents: clampMinZero(inc.schedC.qbiEligibleCents + inc.schedE.k1QbiEligibleCents - qbiReductionCents),
     priorYearQbiLossCents: input.priorYearSaly?.qbiLossCarryforwardCents ?? 0,
     taxableBeforeQbiCents: taxableBeforeQbi,
     netCapitalGainCents: netCapGain + inc.schedB.qualifiedDividendsCents,
@@ -232,6 +250,7 @@ function assembleResult(
 
 /** Compute a complete Federal Form 1040 return with schedules, IRS trace, and diagnostics. */
 export function computeForm1040(input: Form1040Input): Form1040Result {
+  assertForm1040Input(input);
   const pack = getFederalTaxPack(input.taxYear);
   const inc = computeIncomeStage(input, pack);
   const tc = computeTaxAndCreditsStage(input, pack, inc);

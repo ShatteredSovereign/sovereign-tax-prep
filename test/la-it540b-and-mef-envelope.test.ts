@@ -94,12 +94,13 @@ describe('Louisiana Form IT-540B (Nonresident & Part-Year Resident)', () => {
       daysInLouisiana: 92,
       stateEstimatedPaymentsCents: dollars(1_000),
     });
-    assert.equal(res2026.packStatus, 'DRAFT');
+    assert.equal(res2026.packStatus, 'FINAL');
     assert.equal(res2026.laRatio, 0.25);
-    assert.equal(res2026.proratedDeductionCents, dollars(6_250)); // 25% of $25,000
-    assert.equal(res2026.stateTaxableIncomeCents, dollars(43_750));
-    assert.equal(res2026.stateTaxCents, 131_250); // $1,312.50
-    assert.equal(res2026.amountOwedCents, 31_250);
+    assert.equal(res2026.fullYearDeductionCents, dollars(25_750));
+    assert.equal(res2026.proratedDeductionCents, 643_750); // 25% of $25,750
+    assert.equal(res2026.stateTaxableIncomeCents, 4_356_250);
+    assert.equal(res2026.stateTaxCents, 130_688); // 3.00% of $43,562.50, rounded
+    assert.equal(res2026.amountOwedCents, 30_688);
     assert.equal(res2026.notes.some((n) => n.includes('92 days')), true);
   });
 

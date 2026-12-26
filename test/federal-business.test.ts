@@ -23,13 +23,13 @@ const BASE_TAXPAYER = {
   zip: '70601',
 };
 
-describe('Federal Form 1040 (2024 FINAL, 2025 FINAL, 2026 DRAFT) & Business Returns', () => {
+describe('Federal Form 1040 (2024 FINAL, 2025 FINAL, 2026 FINAL) & Business Returns', () => {
   it('lists all 3 versioned tax packs and rejects unsupported years', () => {
     const packs = listFederalTaxPacks();
     assert.equal(packs.length, 3);
     assert.equal(getFederalTaxPack(2024).meta.status, 'FINAL');
     assert.equal(getFederalTaxPack(2025).meta.status, 'FINAL');
-    assert.equal(getFederalTaxPack(2026).meta.status, 'DRAFT');
+    assert.equal(getFederalTaxPack(2026).meta.status, 'FINAL');
     assert.throws(() => getFederalTaxPack(2021), /Unsupported federal tax year/);
   });
 
@@ -105,7 +105,7 @@ describe('Federal Form 1040 (2024 FINAL, 2025 FINAL, 2026 DRAFT) & Business Retu
       estimatedTaxPaymentsCents: dollars(5_000),
     });
 
-    assert.equal(res.standardDeductionCents, dollars(30_000 + 3_200)); // +2 age/blind boxes * 1600
+    assert.equal(res.standardDeductionCents, dollars(31_500 + 3_200)); // post-OBBBA MFJ $31,500 + 2 age/blind boxes * $1,600
     assert.equal(res.itemizedDeductionCents, dollars(10_000 + 22_000 + 8_000)); // SALT capped at 10k
     assert.equal(res.deductionUsed, 'itemized');
     assert.equal(res.scheduleCNetProfitCents, dollars(45_000)); // 60k - 10k - 5k Form 4562
@@ -117,7 +117,7 @@ describe('Federal Form 1040 (2024 FINAL, 2025 FINAL, 2026 DRAFT) & Business Retu
     assert.ok(res.diagnostics.some((d) => d.code === 'MISSING_CPA_CREDENTIALS'));
   });
 
-  it('computes capital loss $3,000 cap + carryforward, EITC, Saver Credit, and 2026 DRAFT warning', () => {
+  it('computes capital loss $3,000 cap + carryforward, EITC, Saver Credit, and 2026 FINAL pack', () => {
     const res = computeForm1040({
       taxYear: 2026,
       filingStatus: 'single',
@@ -130,8 +130,10 @@ describe('Federal Form 1040 (2024 FINAL, 2025 FINAL, 2026 DRAFT) & Business Retu
     });
     assert.equal(res.capitalGainOrLossCents, -dollars(3_000));
     assert.equal(res.salyCarryforwards.shortTermCapitalLossCents, dollars(5_000));
+    assert.equal(res.standardDeductionCents, dollars(16_100));
     assert.ok(res.eitcCents > 0);
-    assert.ok(res.diagnostics.some((d) => d.code === 'DRAFT_TAX_PACK'));
+    assert.equal(res.packMeta.status, 'FINAL');
+    assert.equal(res.diagnostics.some((d) => d.code === 'DRAFT_TAX_PACK'), false);
   });
 
   it('computes Form 1120-S (+ K-1s), Form 1065 (+ K-1s with guaranteed payments), and Form 1120 (21% corp)', () => {

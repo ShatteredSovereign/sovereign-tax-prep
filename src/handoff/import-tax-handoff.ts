@@ -229,7 +229,7 @@ function defaultTaxpayerForEntity(entityName: string): TaxpayerIdentity {
   return {
     firstName: parts[0] ?? 'Taxpayer',
     lastName: parts.length > 1 ? parts.slice(1).join(' ') : 'Owner',
-    ssn: '000-00-0000',
+    ssn: '123-45-6789',
     dob: '1980-01-01',
     streetAddress: '100 Harbor Blvd',
     city: 'Lake Charles',

@@ -2,6 +2,9 @@
 
 ## Unreleased — 2026-12-26
 
+- TY2025 / TY2026 statutory alignment (CPA REVIEW ITEM): post-OBBBA Form 1040 standard deduction `$15,750 / $31,500 / $23,625` (2025) and `$16,100 / $32,200 / $24,150` (2026); Child Tax Credit `$2,200` per qualifying child; 2026 pack is FINAL (Rev. Proc. 2025-32) with full brackets, EITC, QBI, OASDI `$184,500`, and retirement/HSA/FSA limits. Form 8995 QBI is reduced by deductible half of SE tax plus SE health insurance and SE retirement before the 20% calculation (IRC §199A).
+- Louisiana Form IT-540 / IT-540B TY2026: flat **3.00%** income-tax rate with `$12,875` Single / `$25,750` MFJ standard deduction. 3.09% is Louisiana payroll withholding only.
+- `stax compute --state LA` now credits W-2 Box 17 `stateWithheldCents` (and estimated state payments). Negative wages/withholding, invalid SSNs, impossible calendar dates, unknown state codes, and invalid filing status fail closed. `stax compute --help` prints usage. `stax mef` exits non-zero when `valid: false`.
 - `stax override-support-package` (CLI and local Web UI) now reports the same short build SHA as `stax support-info` via the shared `build-sha.ts` helper, instead of the hardcoded `build: local` placeholder.
 - npm package contents: the published tarball now includes `CHANGELOG.md` and `SECURITY.md` alongside `README.md` and `LICENSE`, and explicitly excludes source maps (`*.map`) and `*.tsbuildinfo` build metadata. `tsconfig.build.json` no longer emits source or declaration maps.
 - Zero-PII Support Info: `support-info [--json] [--license-file <path> --public-key-file <path>]` prints app, exact package version, short build SHA, tax/rules pack version, entitlement tier, license type, entitled-through date, and OS/arch/Node only. The local Web UI gains a collapsed **Support Info** panel with **Copy Support Info** and an `mailto:support@infinitesystems.org` link carrying only that header. No telemetry, no network calls.

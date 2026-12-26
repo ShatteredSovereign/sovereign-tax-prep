@@ -20,6 +20,9 @@ import {
   executeMefEnvelopeCommand,
   executePackageCommand,
   executeReturnCommand,
+  isCliHelpRequest,
+  mefCommandExitCode,
+  returnCommandUsage,
   executeExportWorksheetsCommand,
   executeOverrideReportCommand,
   executeOverrideSupportPackageCommand,
@@ -133,7 +136,11 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
   ['it540b', (args, io) => { io.stdout(executeIt540BCommand(args)); return Promise.resolve(0); }],
   ['mef-envelope', (args, io) => { io.stdout(executeMefEnvelopeCommand(args)); return Promise.resolve(0); }],
   ['efile', executeEfileCommand],
-  ['compute', (args, io) => { io.stdout(executeReturnCommand('compute', args)); return Promise.resolve(0); }],
+  ['compute', (args, io) => {
+    if (isCliHelpRequest(args)) { io.stdout(returnCommandUsage('compute')); return Promise.resolve(0); }
+    io.stdout(executeReturnCommand('compute', args));
+    return Promise.resolve(0);
+  }],
   ['worksheet', executeWorksheetCommand],
   ['overrides', executeOverridesCommand],
   ['override-report', executeOverrideReportCommand],
@@ -144,7 +151,12 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
   ['accountant-copy', (args, io) => { io.stdout(executePackageCommand('accountant-copy', args)); return Promise.resolve(0); }],
   ['government-copy', (args, io) => { io.stdout(executePackageCommand('government-copy', args)); return Promise.resolve(0); }],
   ['delivery-package', (args, io) => { io.stdout(executePackageCommand('delivery-package', args)); return Promise.resolve(0); }],
-  ['mef', (args, io) => { io.stdout(executeReturnCommand('mef', args)); return Promise.resolve(0); }],
+  ['mef', (args, io) => {
+    if (isCliHelpRequest(args)) { io.stdout(returnCommandUsage('mef')); return Promise.resolve(0); }
+    const out = executeReturnCommand('mef', args);
+    io.stdout(out);
+    return Promise.resolve(mefCommandExitCode(out));
+  }],
   ['ui', async (args, io) => {
     const dir = getFlagValue(args, '--data-dir') ?? './sovereign-tax-data';
     const port = Number(getFlagValue(args, '--port') ?? DEFAULT_UI_PORT);

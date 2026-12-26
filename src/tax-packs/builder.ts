@@ -2,7 +2,7 @@
  * Shared statutory federal tax pack builder (eliminates duplicated bracket/constant scaffolding).
  */
 import { dollars, type RateBracket } from '../core/money.ts';
-import type { EitcTier, FederalTaxPack, FormPackMeta, SaversCreditTier } from './types.ts';
+import type { BenefitsAndRetirementLimits, EitcTier, FederalTaxPack, FormPackMeta, SaversCreditTier } from './types.ts';
 
 const TAX_YEAR_2024 = 2024;
 const TAX_YEAR_2025 = 2025;
@@ -19,6 +19,18 @@ const CAP_LOSS_MFS = 1_500;
 const QBI_RANGE_SINGLE = 50_000;
 const QBI_RANGE_MFJ = 100_000;
 const CTC_PER_CHILD = 2_000;
+const BENEFITS_2024: BenefitsAndRetirementLimits = {
+  electiveDeferral401k403b457Cents: dollars(23_000),
+  catchUpAge50PlusCents: dollars(7_500),
+  superCatchUpAge60To63Cents: dollars(7_500),
+  hsaSelfOnlyCents: dollars(4_150),
+  hsaFamilyCents: dollars(8_300),
+  hsaCatchUpAge55PlusCents: dollars(1_000),
+  healthFsaCents: dollars(3_200),
+  healthFsaCarryoverCents: dollars(640),
+  dependentCareFsaCents: dollars(5_000),
+  dependentCareFsaMfsCents: dollars(2_500),
+};
 const CTC_OTHER_DEP = 500;
 const ACTC_MAX_CHILD = 1_700;
 const ACTC_EARNED_FLOOR = 2_500;
@@ -52,10 +64,20 @@ export interface FederalPackParams {
   readonly ssWageBase: number;
   readonly qbiSingle: number;
   readonly qbiMfj: number;
+  readonly qbiMfs?: number;
+  readonly qbiRangeSingle?: number;
+  readonly qbiRangeMfj?: number;
+  readonly qbiRangeMfs?: number;
+  readonly ctcPerChild?: number;
   readonly eitcByChildren: readonly [EitcTier, EitcTier, EitcTier, EitcTier];
   readonly saversSingle: SaversCreditTier;
   readonly saversHoh: SaversCreditTier;
   readonly saversMfj: SaversCreditTier;
+  readonly benefitsAndRetirement?: BenefitsAndRetirementLimits;
+}
+
+function benefitsFromParams(p: FederalPackParams): BenefitsAndRetirementLimits {
+  return p.benefitsAndRetirement ?? BENEFITS_2024;
 }
 
 /** Construct a complete FederalTaxPack from compact IRS Rev. Proc. parameters. */
@@ -86,9 +108,9 @@ export function buildFederalTaxPack(p: FederalPackParams): FederalTaxPack {
     saltCapMfsCents: dollars(SALT_CAP_MFS),
     capitalLossLimitDefaultCents: dollars(CAP_LOSS_DEFAULT),
     capitalLossLimitMfsCents: dollars(CAP_LOSS_MFS),
-    qbiThreshold: { single: dollars(p.qbiSingle), mfj: dollars(p.qbiMfj), mfs: dollars(p.qbiSingle), hoh: dollars(p.qbiSingle), qss: dollars(p.qbiSingle) },
-    qbiPhaseInRange: { single: dollars(QBI_RANGE_SINGLE), mfj: dollars(QBI_RANGE_MFJ), mfs: dollars(QBI_RANGE_SINGLE), hoh: dollars(QBI_RANGE_SINGLE), qss: dollars(QBI_RANGE_SINGLE) },
-    ctcPerChildCents: dollars(CTC_PER_CHILD),
+    qbiThreshold: qbiThresholdMap(p),
+    qbiPhaseInRange: qbiPhaseInMap(p),
+    ctcPerChildCents: dollars(p.ctcPerChild ?? CTC_PER_CHILD),
     ctcOtherDependentCents: dollars(CTC_OTHER_DEP),
     actcMaxPerChildCents: dollars(ACTC_MAX_CHILD),
     actcEarnedIncomeFloorCents: dollars(ACTC_EARNED_FLOOR),
@@ -96,6 +118,7 @@ export function buildFederalTaxPack(p: FederalPackParams): FederalTaxPack {
     eitcByChildren: p.eitcByChildren,
     saversCredit: { single: p.saversSingle, mfs: p.saversSingle, hoh: p.saversHoh, mfj: p.saversMfj, qss: p.saversSingle },
     corporateFlatRateBps: CORP_FLAT_RATE_BPS,
+    benefitsAndRetirement: benefitsFromParams(p),
   };
 }
 
@@ -144,10 +167,61 @@ export interface RawFederalPackJson {
   readonly ssWageBase: number;
   readonly qbiSingle: number;
   readonly qbiMfj: number;
+  readonly qbiMfs?: number;
+  readonly qbiRangeSingle?: number;
+  readonly qbiRangeMfj?: number;
+  readonly qbiRangeMfs?: number;
+  readonly ctcPerChild?: number;
   readonly eitcRows: readonly (readonly number[])[];
   readonly saversSingle: readonly number[];
   readonly saversHoh: readonly number[];
   readonly saversMfj: readonly number[];
+  readonly electiveDeferral401k403b457?: number;
+  readonly catchUpAge50Plus?: number;
+  readonly superCatchUpAge60To63?: number;
+  readonly hsaSelfOnly?: number;
+  readonly hsaFamily?: number;
+  readonly hsaCatchUpAge55Plus?: number;
+  readonly healthFsa?: number;
+  readonly healthFsaCarryover?: number;
+  readonly dependentCareFsa?: number;
+  readonly dependentCareFsaMfs?: number;
+}
+
+function dollarsOrZero(value: number | undefined): ReturnType<typeof dollars> {
+  return dollars(value ?? 0);
+}
+
+function qbiThresholdMap(p: FederalPackParams): FederalTaxPack['qbiThreshold'] {
+  const single = dollars(p.qbiSingle);
+  return { single, mfj: dollars(p.qbiMfj), mfs: dollars(p.qbiMfs ?? p.qbiSingle), hoh: single, qss: single };
+}
+
+function qbiPhaseInMap(p: FederalPackParams): FederalTaxPack['qbiPhaseInRange'] {
+  const single = dollars(p.qbiRangeSingle ?? QBI_RANGE_SINGLE);
+  return {
+    single,
+    mfj: dollars(p.qbiRangeMfj ?? QBI_RANGE_MFJ),
+    mfs: dollars(p.qbiRangeMfs ?? p.qbiRangeSingle ?? QBI_RANGE_SINGLE),
+    hoh: single,
+    qss: single,
+  };
+}
+
+function optionalBenefits(raw: RawFederalPackJson): BenefitsAndRetirementLimits | undefined {
+  if (raw.electiveDeferral401k403b457 === undefined) return undefined;
+  return {
+    electiveDeferral401k403b457Cents: dollars(raw.electiveDeferral401k403b457),
+    catchUpAge50PlusCents: dollarsOrZero(raw.catchUpAge50Plus),
+    superCatchUpAge60To63Cents: dollarsOrZero(raw.superCatchUpAge60To63),
+    hsaSelfOnlyCents: dollarsOrZero(raw.hsaSelfOnly),
+    hsaFamilyCents: dollarsOrZero(raw.hsaFamily),
+    hsaCatchUpAge55PlusCents: dollarsOrZero(raw.hsaCatchUpAge55Plus),
+    healthFsaCents: dollarsOrZero(raw.healthFsa),
+    healthFsaCarryoverCents: dollarsOrZero(raw.healthFsaCarryover),
+    dependentCareFsaCents: dollarsOrZero(raw.dependentCareFsa),
+    dependentCareFsaMfsCents: dollarsOrZero(raw.dependentCareFsaMfs),
+  };
 }
 
 function at(r: readonly number[], i: number): number {
@@ -162,21 +236,32 @@ function row3(r: readonly number[]): SaversRow {
   return [at(r, 0), at(r, 1), at(r, 2)];
 }
 
+function taxYearFromRaw(year: number): FederalPackParams['meta']['taxYear'] {
+  if (year === TAX_YEAR_2024) return TAX_YEAR_2024;
+  if (year === TAX_YEAR_2025) return TAX_YEAR_2025;
+  return TAX_YEAR_2026;
+}
+
+function eitcFromRaw(rows: RawFederalPackJson['eitcRows']): FederalPackParams['eitcByChildren'] {
+  return [
+    eitcTier(row6(rows[0] ?? [])),
+    eitcTier(row6(rows[1] ?? [])),
+    eitcTier(row6(rows[2] ?? [])),
+    eitcTier(row6(rows[3] ?? [])),
+  ];
+}
+
 /** Build a typed FederalTaxPack from a versioned JSON data file with zero type assertions. */
 export function buildFederalTaxPackFromJson(raw: RawFederalPackJson): FederalTaxPack {
   const status = raw.meta.status === 'DRAFT' ? 'DRAFT' : 'FINAL';
-  const taxYear = raw.meta.taxYear === TAX_YEAR_2024 ? TAX_YEAR_2024 : raw.meta.taxYear === TAX_YEAR_2025 ? TAX_YEAR_2025 : TAX_YEAR_2026;
+  const benefits = optionalBenefits(raw);
   return buildFederalTaxPack({
     ...raw,
-    meta: { ...raw.meta, taxYear, status },
-    eitcByChildren: [
-      eitcTier(row6(raw.eitcRows[0] ?? [])),
-      eitcTier(row6(raw.eitcRows[1] ?? [])),
-      eitcTier(row6(raw.eitcRows[2] ?? [])),
-      eitcTier(row6(raw.eitcRows[3] ?? [])),
-    ],
+    meta: { ...raw.meta, taxYear: taxYearFromRaw(raw.meta.taxYear), status },
+    eitcByChildren: eitcFromRaw(raw.eitcRows),
     saversSingle: saversTier(row3(raw.saversSingle)),
     saversHoh: saversTier(row3(raw.saversHoh)),
     saversMfj: saversTier(row3(raw.saversMfj)),
+    ...(benefits !== undefined ? { benefitsAndRetirement: benefits } : {}),
   });
 }

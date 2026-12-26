@@ -38,6 +38,20 @@ export interface SaversCreditTier {
   readonly rate10MaxCents: Cents;
 }
 
+/** Type `BenefitsAndRetirementLimits`. */
+export interface BenefitsAndRetirementLimits {
+  readonly electiveDeferral401k403b457Cents: Cents;
+  readonly catchUpAge50PlusCents: Cents;
+  readonly superCatchUpAge60To63Cents: Cents;
+  readonly hsaSelfOnlyCents: Cents;
+  readonly hsaFamilyCents: Cents;
+  readonly hsaCatchUpAge55PlusCents: Cents;
+  readonly healthFsaCents: Cents;
+  readonly healthFsaCarryoverCents: Cents;
+  readonly dependentCareFsaCents: Cents;
+  readonly dependentCareFsaMfsCents: Cents;
+}
+
 /** Type `FederalTaxPack`. */
 export interface FederalTaxPack {
   readonly meta: FormPackMeta;
@@ -63,4 +77,5 @@ export interface FederalTaxPack {
   readonly eitcByChildren: readonly [EitcTier, EitcTier, EitcTier, EitcTier];
   readonly saversCredit: Readonly<Record<FilingStatus, SaversCreditTier>>;
   readonly corporateFlatRateBps: number;
+  readonly benefitsAndRetirement: BenefitsAndRetirementLimits;
 }
