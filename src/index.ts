@@ -8,7 +8,7 @@ export {
 } from './core/money.ts';
 export { sanitizeText, neutralizeSpreadsheetCell, assertSafeJsonObject } from './core/sanitizer.ts';
 export {
-  assertNotSymlink, assertContainedPath, ensureSafeDir, writeTextAtomic,
+  assertNotSymlink, assertContainedPath, ensureSafeDir, writeTextAtomic, writeBytesAtomic,
   writeJsonAtomic, readSafeTextOrNull, readSafeBytesOrNull, readJsonFileOrNull,
 } from './storage/fs-atomic.ts';
 export {
@@ -267,3 +267,19 @@ export {
   type StatutoryDeadline,
   type WorkflowStage,
 } from './deadlines/index.ts';
+
+export {
+  isPartnerRole, assertPreparerRole, createGovernedOverride, approveOverride, revertOverride,
+  detectCircularDependencies, indexActiveOverrides, buildOverrideReport, formatOverrideReportCsv,
+  buildForm1040Worksheets, buildBusinessWorksheets, redactPiiForSupport, buildOverrideSupportPackage,
+  assertReviewTier, assertCellNoteStatus, makeTargetKey, toggleReviewTickmark,
+  evaluateTickmarksForStaleness, createCellReviewNote, addCellReviewNoteReply,
+  updateCellReviewNoteStatus, buildReviewSummary, exportWorksheetsToXlsx, readXlsxArchiveEntries,
+  type PreparerRole, type OverrideReviewStatus, type WorksheetSourceRef, type WorksheetRow,
+  type GovernedOverride, type OverrideInput, type CalculationWorksheet, type OverrideReportEntry,
+  type OverrideReport, type WorksheetBundle, type ZeroPiiSupportHeader, type ScrubbedOverrideDiagnostic,
+  type OverrideSupportPackage, type Build1040WorksheetsOptions, type BuildBusinessWorksheetsOptions,
+  type BuildSupportPackageOptions, type ReviewTier, type CellNoteStatus, type ReviewTickmark,
+  type CellReviewNoteReply, type CellReviewNote, type ToggleTickmarkInput, type CreateCellNoteInput,
+  type AddCellNoteReplyInput, type ReviewSummary,
+} from './worksheets/index.ts';

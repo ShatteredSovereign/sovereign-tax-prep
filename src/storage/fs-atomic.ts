@@ -76,6 +76,25 @@ export function writeTextAtomic(filePath: string, content: string): void {
   renameSync(tmpPath, resolved);
 }
 
+/** Atomically write binary bytes via temp file + fsync + rename (FM-006, FM-031). */
+export function writeBytesAtomic(filePath: string, content: Uint8Array): void {
+  const parent = ensureSafeDir(dirname(resolve(filePath)));
+  const resolved = assertContainedPath(parent, resolve(parent, basename(filePath)));
+  const tmpPath = resolve(parent, `.tmp-${process.pid}-${randomBytes(TMP_RANDOM_BYTES).toString('hex')}`);
+  const flags = fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | (fsConstants.O_NOFOLLOW || 0);
+  const fd = openSync(tmpPath, flags, FILE_MODE_PRIVATE);
+  try {
+    writeSync(fd, content, 0, content.byteLength);
+    fsyncSync(fd);
+  } catch (err) {
+    closeSync(fd);
+    safeUnlink(tmpPath);
+    throw err;
+  }
+  closeSync(fd);
+  renameSync(tmpPath, resolved);
+}
+
 /** Atomically write formatted JSON to disk. */
 export function writeJsonAtomic(filePath: string, data: unknown): void {
   writeTextAtomic(filePath, `${JSON.stringify(data, null, 2)}\n`);
