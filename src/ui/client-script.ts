@@ -5,6 +5,7 @@
  * Quick Compute, Terms gate, and Replayable Onboarding Tutorial.
  */
 import type { TaxPrepTutorialStep } from './brand.ts';
+import { WORKSHEETS_CLIENT_SCRIPT } from './worksheet-panel.ts';
 
 const CORE_HELPERS_JS = `
   function esc(s) {
@@ -248,6 +249,7 @@ export function renderClientScript(steps: readonly TaxPrepTutorialStep[]): strin
     TABS_AND_FILTERS_JS,
     EXTENSION_AND_COMPUTE_JS,
     PALETTE_AND_TUTORIAL_JS,
+    WORKSHEETS_CLIENT_SCRIPT,
     '})();',
   ].join('\n');
 }

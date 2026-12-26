@@ -10,6 +10,7 @@ import { assertSafeJsonObject } from '../core/sanitizer.ts';
 import { complianceRoutes } from './compliance-routes.ts';
 import { coreRoutes } from './compute-routes.ts';
 import { renderWebUiHtml } from './html.ts';
+import { worksheetRoutes } from './worksheet-routes.ts';
 import { workspaceRoutes } from './workspace-routes.ts';
 import { buildWorkspaceSnapshot } from './workspace-store.ts';
 
@@ -120,6 +121,7 @@ const API_ROUTES: ReadonlyMap<string, RouteHandler> = new Map<string, RouteHandl
   ...coreRoutes(ROUTE_DEPS),
   ...complianceRoutes(ROUTE_DEPS),
   ...workspaceRoutes(ROUTE_DEPS),
+  ...worksheetRoutes(ROUTE_DEPS),
 ]);
 
 /** Route key without the query string, so query-bearing GET routes match their registered path. */
