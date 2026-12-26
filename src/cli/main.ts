@@ -9,6 +9,8 @@ import { startLocalUiServer } from '../ui/server.ts';
 import { formatInteractiveHelpFooter } from './help-links.ts';
 import {
   executeComplianceCommand,
+  executeDeadlinesCommand,
+  executeEsignCommand,
   executeImportHandoffCommand,
   executeIt540BCommand,
   executeMefEnvelopeCommand,
@@ -60,6 +62,8 @@ function renderHelp(interactive: boolean): string {
     '  packs [--json]                               List federal tax packs (2024/2025/2026)',
     '  manifest [--json]                            Print sovereign.module.v1 manifest',
     '  terms --data-dir <dir> [--accept Name]       Check or record Terms clickwrap',
+    '  deadlines <sub> ...                           Busy-season deadline board, review queue, risk buckets, extensions',
+    '  esign <sub> ...                                Zero-SaaS client e-signature packets (8879, engagement letters)',
     '  compliance <sub> ...                         Engagement letters, 7216 consents, GLBA, consent gate',
     '  ui --data-dir <dir> [--port 4173]            Start local Web UI on 127.0.0.1',
     '  check-update                                 Show zero-telemetry manual update guide',
@@ -93,6 +97,8 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
     io.stdout(JSON.stringify(out, null, 2));
     return Promise.resolve(0);
   }],
+  ['deadlines', (args, io) => Promise.resolve(executeDeadlinesCommand(args, io))],
+  ['esign', (args, io) => Promise.resolve(executeEsignCommand(args, io))],
   ['compliance', (args, io) => Promise.resolve(executeComplianceCommand(args, io))],
   ['sign', (args, io) => Promise.resolve(executeSignCommand(args, io))],
   ['it540b', (args, io) => { io.stdout(executeIt540BCommand(args)); return Promise.resolve(0); }],

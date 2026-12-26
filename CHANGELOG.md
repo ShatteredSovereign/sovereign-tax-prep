@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — 2026-12-26
+- Busy-season deadline & extension tracker (src/deadlines/): deterministic federal and Louisiana statutory deadlines with weekend and DC Emancipation Day adjustments, workflow stages, missing-document checklists with blocker counts, signing partner / preparer / reviewer ownership chain, partner review queue, overdue and due-soon risk buckets, and Form 4868 / 7004 / LA R-2868 extension draft payloads in integer cents.
+- Zero-SaaS client e-signature packets (src/esign/packet-engine.ts, preflight.ts, verify.ts): document-hash-bound packets for Form 8879, engagement letters, IRC 7216 consents, and LA IT-8453; ESIGN/UETA consent capture; hash-chained signature certificates; fail-closed verification on document alteration, missing required signer (spouse on joint returns), expiry, and revocation; e-file signature preflight. The legacy boolean verifyEsignPacket(packet) behavior is preserved.
+- CLI: stax deadlines and stax esign subcommands. Added bounded, symlink-safe readSafeBytesOrNull.
+- Hostile-review fixes: joint packets must declare a spouse slot; certificate signer names must match the declared slot; null or duplicate certificates fail verification closed instead of throwing.
+
 ## 0.1.0 — 2026-12-25
 - Initial standalone & `sovereign.module.v1` (`sovereign.tax-prep.v1`) release.
 - Dual-mode DIY (IRS Self-Select PIN) and CPA (PTIN + EFIN + Practitioner PIN + Form 8879) filing engine.

@@ -1,0 +1,42 @@
+/** Busy-season deadline & extension tracker public surface. */
+export {
+  DEADLINE_RETURN_TYPES,
+  adjustForWeekendsAndHolidays,
+  assertTaxYear,
+  daysBetween,
+  observedEmancipationDay,
+  parseIsoDate,
+  statutoryDeadline,
+  type DeadlineJurisdiction,
+  type DeadlineReturnType,
+  type StatutoryDeadline,
+} from './calendar.ts';
+export {
+  DEFAULT_DOCUMENT_LABELS,
+  STAGE_TRANSITIONS,
+  addChecklistItem,
+  blockerCount,
+  buildDeadlineBoard,
+  createEngagement,
+  markExtended,
+  missingDocumentSummary,
+  partnerReviewQueue,
+  riskBuckets,
+  setDocumentStatus,
+  transitionStage,
+  type BoardRow,
+  type ChecklistItem,
+  type CreateEngagementInput,
+  type DeadlineEngagement,
+  type DocumentStatus,
+  type OwnershipChain,
+  type RiskBuckets,
+  type WorkflowStage,
+} from './board.ts';
+export {
+  generateExtensionDraft,
+  type ExtensionDraft,
+  type ExtensionDraftInput,
+  type ExtensionForm,
+  type ExtensionPayload,
+} from './extensions.ts';
