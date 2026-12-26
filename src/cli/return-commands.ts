@@ -4,6 +4,8 @@
 import { fail } from '../core/errors.ts';
 import { assertSafeJsonObject } from '../core/sanitizer.ts';
 import { computeForm1040 } from '../federal/form1040.ts';
+import { computeReturnFromTaxHandoff } from '../handoff/import-tax-handoff.ts';
+import type { FilingStatus } from '../tax-packs/types.ts';
 import type { Form1040Input } from '../federal/types.ts';
 import { generateMef1040Xml } from '../mef/generator.ts';
 import { generateAccountantCopy, generateClientCopy } from '../reports/copies.ts';
@@ -56,4 +58,19 @@ export function executeReturnCommand(cmd: string, args: readonly string[]): stri
   if (cmd === 'accountant-copy') return JSON.stringify(generateAccountantCopy(federal, state), null, 2);
   if (cmd === 'mef') return buildMefOutput(input, federal, args);
   return JSON.stringify({ federal, state: state ?? null }, null, 2);
+}
+
+/** Execute import-handoff <handoff.json> [--state LA] [--filing-status single] [--json]. */
+export function executeImportHandoffCommand(args: readonly string[]): string {
+  const filePath = args[1];
+  if (!filePath) fail('INVALID_INPUT', 'Usage: stax import-handoff <handoff.json> [--state LA] [--filing-status single] [--json]');
+  const raw = readSafeTextOrNull(filePath);
+  if (raw === null) fail('INVALID_INPUT', `Handoff file not found: ${filePath}`);
+  const stateCode = getFlagValue(args, '--state');
+  const filingStatus = (getFlagValue(args, '--filing-status') ?? 'single') as FilingStatus;
+  const bundle = computeReturnFromTaxHandoff(raw, {
+    filingStatus,
+    ...(stateCode !== undefined ? { stateCode } : {}),
+  });
+  return JSON.stringify(bundle, null, 2);
 }

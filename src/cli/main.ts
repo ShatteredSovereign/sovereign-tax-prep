@@ -7,7 +7,7 @@ import { listAllStates, listImplementedStateCodes } from '../states/catalog.ts';
 import { listFederalTaxPacks } from '../tax-packs/registry.ts';
 import { startLocalUiServer } from '../ui/server.ts';
 import { formatInteractiveHelpFooter } from './help-links.ts';
-import { executeReturnCommand, getFlagValue } from './return-commands.ts';
+import { executeImportHandoffCommand, executeReturnCommand, getFlagValue } from './return-commands.ts';
 import {
   PACKAGE_NAME,
   PACKAGE_VERSION,
@@ -41,6 +41,7 @@ function renderHelp(interactive: boolean): string {
     '',
     'Commands:',
     '  compute <input.json> [--state LA] [--json]   Compute Form 1040 (+ optional state)',
+    '  import-handoff <file> [--state LA] [--json]  Verify & compute from sovereign.tax-handoff.v1',
     '  mef <input.json> --software-id <8d> [--json] Generate & validate IRS MeF XML',
     '  client-copy <input.json> [--state LA]        Generate Client Copy JSON summary',
     '  accountant-copy <input.json>                 Generate Accountant/Preparer Copy',
@@ -81,6 +82,7 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
     return Promise.resolve(0);
   }],
   ['compute', (args, io) => { io.stdout(executeReturnCommand('compute', args)); return Promise.resolve(0); }],
+  ['import-handoff', (args, io) => { io.stdout(executeImportHandoffCommand(args)); return Promise.resolve(0); }],
   ['client-copy', (args, io) => { io.stdout(executeReturnCommand('client-copy', args)); return Promise.resolve(0); }],
   ['accountant-copy', (args, io) => { io.stdout(executeReturnCommand('accountant-copy', args)); return Promise.resolve(0); }],
   ['mef', (args, io) => { io.stdout(executeReturnCommand('mef', args)); return Promise.resolve(0); }],
