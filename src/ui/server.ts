@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkTermsStatus, recordTermsAcceptance } from '../compliance/terms.ts';
 import { dollars } from '../core/money.ts';
 import { assertSafeJsonObject } from '../core/sanitizer.ts';
 import { computeForm1040 } from '../federal/form1040.ts';
@@ -14,6 +13,7 @@ import { TAX_PREP_MODULE_MANIFEST } from '../module/contract.ts';
 import { generateClientCopy } from '../reports/copies.ts';
 import { getStatePlugin, listAllStates } from '../states/catalog.ts';
 import type { FilingStatus, TaxYear } from '../tax-packs/types.ts';
+import { checkTermsStatus, complianceRoutes, recordTermsAcceptance } from './compliance-routes.ts';
 import { renderWebUiHtml } from './html.ts';
 
 const MAX_REQUEST_BODY_BYTES = 1_048_576;
@@ -119,7 +119,14 @@ const API_ROUTES: ReadonlyMap<string, RouteHandler> = new Map<string, RouteHandl
   }],
   ['POST /api/quick-compute', (req, res) => handleQuickCompute(req, res)],
   ['POST /api/import-handoff', (req, res) => handleImportHandoff(req, res)],
+  ...complianceRoutes({ readBodyJson, sendJson }),
 ]);
+
+/** Route key without the query string, so query-bearing GET routes match their registered path. */
+function routeKey(req: IncomingMessage): string {
+  const path = (req.url ?? '/').split('?')[0] ?? '/';
+  return `${req.method ?? 'GET'} ${path}`;
+}
 
 function tryServeStatic(req: IncomingMessage, res: ServerResponse, iconBuf: Buffer | null): boolean {
   if (req.method !== 'GET') return false;
@@ -138,7 +145,7 @@ function tryServeStatic(req: IncomingMessage, res: ServerResponse, iconBuf: Buff
 
 function dispatchHttp(req: IncomingMessage, res: ServerResponse, dataDir: string, iconBuf: Buffer | null): void {
   if (tryServeStatic(req, res, iconBuf)) return;
-  const handler = API_ROUTES.get(`${req.method ?? 'GET'} ${req.url ?? '/'}`);
+  const handler = API_ROUTES.get(routeKey(req));
   if (!handler) {
     sendJson(res, HTTP_NOT_FOUND, { error: 'Not found' });
     return;

@@ -76,3 +76,40 @@ export {
   type ImportedTaxHandoff,
   type TaxHandoffReturnBundle,
 } from './handoff/import-tax-handoff.ts';
+export {
+  generateEngagementLetter, assertNoConsentSignatureLines,
+} from './compliance/documents/generate-engagement.ts';
+export {
+  generate7216Consent, DEFAULT_CLOUD_AI_INFORMATION, DEFAULT_CLOUD_AI_PURPOSE, type GeneratedConsent,
+} from './compliance/documents/generate-consent.ts';
+export { generateGlbaPrivacyNotice, FULL_NOTICE_REQUIRED } from './compliance/documents/generate-glba.ts';
+export {
+  mandatoryPlan, mandatoryVariantFor, verifyMandatoryBlocks, offshoreStatementFor, type MandatoryPlan,
+} from './compliance/documents/mandatory-blocks.ts';
+export {
+  MANDATORY_STATEMENTS, MANDATORY_STATEMENT_SHA256, verifyMandatoryStatementPins, sha256Hex,
+} from './compliance/documents/verbatim.ts';
+export { canonicalizeText, hasHiddenCharacters } from './compliance/documents/canonical.ts';
+export { renderTemplate, type RenderContext, type TemplateValue } from './compliance/documents/render-template.ts';
+export type {
+  OutputFormat, TaxpayerKind, EngagementKind, ProviderId, FirmProfile, EngagementClient, ApiCostPassthrough,
+  EngagementLetterInput, ConsentKind, DisclosureContext, MandatoryVariant, ConsentSelection, Consent7216Input,
+  GlbaNoticeInput, GeneratedDocument,
+} from './compliance/documents/types.ts';
+export {
+  evaluateConsent7216Gate, type GateRequest, type GateDecision, type GateDenyReason,
+} from './compliance/consent/consent-gate.ts';
+export {
+  recordSignedConsent, revokeConsent, recordEngagementAcceptance, type RecordSignedConsentInput,
+} from './compliance/consent/record-consent.ts';
+export { loadLedger, appendLedgerEntry, type LoadedLedger } from './compliance/consent/consent-store.ts';
+export {
+  listConsentStatus, appendGateAudit, type ConsentStatusRow, type ConsentStatusBadge,
+} from './compliance/consent/consent-status.ts';
+export {
+  canonicalJson, computeEntryHash, displayedTextHash, computeExpiresOn, LEDGER_GENESIS,
+  type Consent7216Record, type ConsentSigner, type ConsentRevocation, type EngagementAcceptance, type LedgerEntry, type SignatureMethod,
+} from './compliance/consent/consent-record.ts';
+export {
+  lookupProvider, listProviders, isLoopbackHost, normalizeRecipient, type ProviderDescriptor,
+} from './compliance/consent/providers.ts';
