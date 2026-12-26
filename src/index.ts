@@ -161,3 +161,12 @@ export {
   type RothConversionScenarioDetail, type ScenarioComparisonMatrix, type ScenarioComparisonRow,
   type StateEstimateSchedule, type WhatIfScenarioInput,
 } from './planning/index.ts';
+export {
+  allocateExactCentsByBps, computeProFormaK1s, resolveOwnerCompMap, validateFlowThroughInput,
+  mergeK1IntoOwner1040, runEntityFlowThroughPlanning, renderFlowThroughReportHtml,
+  type LinkedEntityType, type EntityTaxInputs, type LinkedEntityProfile, type OwnerEstimateProfile,
+  type LinkedOwnerProfile, type EntityWhatIfScenario, type EntityFlowThroughInput,
+  type ResolvedEntityScenarioTotals, type ProFormaOwnerK1, type K1ReconciliationTotals,
+  type ProFormaK1Batch, type OwnerScenarioOutcome, type GroupScenarioTotals,
+  type EntityScenarioOutcome, type EntityFlowThroughResult,
+} from './planning/index.ts';

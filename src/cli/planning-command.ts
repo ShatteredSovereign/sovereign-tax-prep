@@ -1,5 +1,5 @@
 /**
- * CLI: stax estimates <input.json> and stax plan <scenarios|exit|roth|entity> <input.json> [--html <out.html>]
+ * CLI: stax estimates <input.json> and stax plan <scenarios|exit|roth|entity|flow-through> <input.json> [--html <out.html>]
  */
 import { fail } from '../core/errors.ts';
 import { assertSafeJsonObject } from '../core/sanitizer.ts';
@@ -9,10 +9,13 @@ import {
   buildRothConversionScenarios,
   compareTaxScenarios,
   computeQuarterlyEstimates,
+  renderFlowThroughReportHtml,
   renderPlanningReportHtml,
+  runEntityFlowThroughPlanning,
   type BusinessExitInput,
   type CompareScenariosInput,
   type EntityComparisonInput,
+  type EntityFlowThroughInput,
   type QuarterlyEstimatesInput,
   type RothConversionInput,
   type ScenarioComparisonMatrix,
@@ -26,7 +29,7 @@ export interface PlanningCliIo {
 }
 
 const PLAN_USAGE = [
-  'Usage: stax plan <scenarios|exit|roth|entity> <input.json> [--html <out.html>] [--client <name>]',
+  'Usage: stax plan <scenarios|exit|roth|entity|flow-through> <input.json> [--html <out.html>] [--client <name>]',
   'Usage: stax estimates <input.json>',
 ].join('\n');
 
@@ -46,6 +49,28 @@ function maybeWriteHtml(args: readonly string[], title: string, matrix: Scenario
   writeTextAtomic(outPath, renderPlanningReportHtml({ title, clientName, matrix }));
 }
 
+function runStandardPlanSubcommand(sub: string, args: readonly string[], parsed: unknown, io: PlanningCliIo): boolean {
+  if (sub === 'scenarios') {
+    const matrix = compareTaxScenarios(parsed as CompareScenariosInput);
+    maybeWriteHtml(args, 'Multi-Scenario Tax Projection', matrix);
+    io.stdout(JSON.stringify(matrix, null, 2));
+    return true;
+  }
+  if (sub === 'exit') {
+    const result = buildBusinessExitScenarios(parsed as BusinessExitInput);
+    maybeWriteHtml(args, 'Business Exit & Sale Tax Analysis', result.matrix);
+    io.stdout(JSON.stringify(result, null, 2));
+    return true;
+  }
+  if (sub === 'roth') {
+    const result = buildRothConversionScenarios(parsed as RothConversionInput);
+    maybeWriteHtml(args, 'Roth IRA Conversion Ladder Analysis', result.matrix);
+    io.stdout(JSON.stringify(result, null, 2));
+    return true;
+  }
+  return false;
+}
+
 /** Execute "stax estimates <input.json>". */
 export function executeEstimatesCommand(args: readonly string[], io: PlanningCliIo): number {
   const input = loadJson(args[1]) as QuarterlyEstimatesInput;
@@ -53,7 +78,7 @@ export function executeEstimatesCommand(args: readonly string[], io: PlanningCli
   return 0;
 }
 
-/** Execute "stax plan <scenarios|exit|roth|entity> <input.json> [--html <out.html>]". */
+/** Execute "stax plan <scenarios|exit|roth|entity|flow-through> <input.json> [--html <out.html>]". */
 export function executePlanCommand(args: readonly string[], io: PlanningCliIo): number {
   const sub = args[1];
   if (!sub || sub === '--help' || sub === '-h') {
@@ -61,27 +86,17 @@ export function executePlanCommand(args: readonly string[], io: PlanningCliIo): 
     return 0;
   }
   const parsed = loadJson(args[2]);
-  if (sub === 'scenarios') {
-    const matrix = compareTaxScenarios(parsed as CompareScenariosInput);
-    maybeWriteHtml(args, 'Multi-Scenario Tax Projection', matrix);
-    io.stdout(JSON.stringify(matrix, null, 2));
-    return 0;
-  }
-  if (sub === 'exit') {
-    const result = buildBusinessExitScenarios(parsed as BusinessExitInput);
-    maybeWriteHtml(args, 'Business Exit & Sale Tax Analysis', result.matrix);
-    io.stdout(JSON.stringify(result, null, 2));
-    return 0;
-  }
-  if (sub === 'roth') {
-    const result = buildRothConversionScenarios(parsed as RothConversionInput);
-    maybeWriteHtml(args, 'Roth IRA Conversion Ladder Analysis', result.matrix);
-    io.stdout(JSON.stringify(result, null, 2));
-    return 0;
-  }
+  if (runStandardPlanSubcommand(sub, args, parsed, io)) return 0;
   if (sub === 'entity') {
     const result = buildEntityComparisonScenarios(parsed as EntityComparisonInput);
     maybeWriteHtml(args, 'Entity Choice & S-Corp Compensation Analysis', result.matrix);
+    io.stdout(JSON.stringify(result, null, 2));
+    return 0;
+  }
+  if (sub === 'flow-through') {
+    const result = runEntityFlowThroughPlanning(parsed as EntityFlowThroughInput);
+    const outPath = getFlagValue(args, '--html');
+    if (outPath) writeTextAtomic(outPath, renderFlowThroughReportHtml(result));
     io.stdout(JSON.stringify(result, null, 2));
     return 0;
   }
