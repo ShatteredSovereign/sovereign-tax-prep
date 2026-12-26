@@ -150,20 +150,21 @@ function computeTaxAndCreditsStage(
   );
   const schedule2OtherTaxesCents = inc.seResult.totalSeTaxCents + niitCents + additionalMedicareTaxCents;
   const totalTaxBeforeCreditsCents = regularAndLtcgTaxCents + schedule2OtherTaxesCents;
-  const credits = computeCreditsStage(input, pack, inc, totalTaxBeforeCreditsCents, nii);
+  const credits = computeCreditsStage({ input, pack, inc, totalTaxBeforeCreditsCents, nii });
   return {
     ded, qbi, taxableIncomeCents, regularAndLtcgTaxCents, niitCents, additionalMedicareTaxCents,
     schedule2OtherTaxesCents, totalTaxBeforeCreditsCents, ...credits,
   };
 }
 
-function computeCreditsStage(
-  input: Form1040Input,
-  pack: FederalTaxPack,
-  inc: ReturnType<typeof computeIncomeStage>,
-  totalTaxBeforeCreditsCents: Cents,
-  nii: Cents,
-) {
+function computeCreditsStage(p: {
+  readonly input: Form1040Input;
+  readonly pack: FederalTaxPack;
+  readonly inc: ReturnType<typeof computeIncomeStage>;
+  readonly totalTaxBeforeCreditsCents: Cents;
+  readonly nii: Cents;
+}) {
+  const { input, pack, inc, totalTaxBeforeCreditsCents, nii } = p;
   const earnedIncome = inc.wagesCents + clampMinZero(inc.schedC.netProfitCents + inc.schedE.k1SeEarningsCents - inc.seResult.deductibleHalfCents);
   const dependents = input.dependents ?? [];
   const ctc = computeCtcAndActc({
