@@ -11,6 +11,7 @@ import { formatInteractiveHelpFooter } from './help-links.ts';
 import {
   executeComplianceCommand,
   executeDeadlinesCommand,
+  executeEfileCommand,
   executeEstimatesCommand,
   executePlanCommand,
   executeEsignCommand,
@@ -70,6 +71,7 @@ function renderHelp(interactive: boolean): string {
     '  import-handoff <file> [--state LA] [--json]  Verify & compute from sovereign.tax-handoff.v1',
     '  mef <input.json> --software-id <8d> [--json] Generate & validate IRS MeF XML',
     '  mef-envelope <input.json> [--office-ip <ip>] Build deterministic IRS MeF XML envelope (ty2026)',
+    '  efile <generate|validate|ats> [options]      TY 2026 IRS MeF (1040/4868) + LA IT-540/IT-540B XML & ATS',
     '  sign <sub> ...                               Portable Ed25519 preparer keygen/rotate/record/verify',
     '  client-copy <input.json> [--state LA] [--format json|html]      Generate Client Delivery Package',
     '  accountant-copy <input.json> [--state LA] [--format json|html]  Generate Accountant Permanent File Copy',
@@ -130,6 +132,7 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
   ['sign', (args, io) => Promise.resolve(executeSignCommand(args, io))],
   ['it540b', (args, io) => { io.stdout(executeIt540BCommand(args)); return Promise.resolve(0); }],
   ['mef-envelope', (args, io) => { io.stdout(executeMefEnvelopeCommand(args)); return Promise.resolve(0); }],
+  ['efile', executeEfileCommand],
   ['compute', (args, io) => { io.stdout(executeReturnCommand('compute', args)); return Promise.resolve(0); }],
   ['worksheet', executeWorksheetCommand],
   ['overrides', executeOverridesCommand],

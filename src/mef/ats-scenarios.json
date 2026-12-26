@@ -1,0 +1,98 @@
+{
+  "processingYear": 2027,
+  "julianDay": 51,
+  "taxYear": 2026,
+  "seq": {
+    "s1": 1,
+    "s2": 2,
+    "s3": 3,
+    "s4": 4,
+    "s5": 5,
+    "s6": 6,
+    "s7": 7,
+    "la1": 101,
+    "la2": 102,
+    "la3": 103
+  },
+  "s1": {
+    "w2aWages": 58000,
+    "w2aWh": 6800,
+    "w2bWages": 14000,
+    "w2bWh": 1400,
+    "hhWages": 4500,
+    "hhTax": 689,
+    "c5695Carry": 200,
+    "c5695Curr": 3000,
+    "c5695Cr": 1100,
+    "gain1062": 12000
+  },
+  "s2": {
+    "depAge": 16,
+    "wages": 92000,
+    "wh": 11500,
+    "schCGross": 28000,
+    "schCExp": 9500,
+    "salt": 9500,
+    "mort": 18200,
+    "charity": 6000,
+    "est": 300,
+    "fmv8283": 2500
+  },
+  "s3": {
+    "rGross": 32000,
+    "rWh": 3200,
+    "bProc": 18000,
+    "bBasis": 12000,
+    "eRents": 19200,
+    "eExp": 11400,
+    "cGross": 16000,
+    "cExp": 4000,
+    "fGross": 42000,
+    "fExp": 29500,
+    "fNet": 12500,
+    "r4835Gross": 8400,
+    "r4835Exp": 2100,
+    "r4835Net": 6300
+  },
+  "s4": {
+    "depAge": 6,
+    "wages": 34500,
+    "wh": 2400,
+    "s3a": 400,
+    "c2441Exp": 3000,
+    "c2441Cr": 600,
+    "e8863Tuit": 4000,
+    "e8863Ref": 1000,
+    "e8863Nonref": 1500
+  },
+  "s5": {
+    "wages": 48000,
+    "wh": 7200,
+    "split1": 1500,
+    "split2": 1000
+  },
+  "s6": {
+    "wages": 22000,
+    "wh": 2200,
+    "k1Ord": 9500,
+    "w2gGross": 6500,
+    "w2gWh": 1560
+  },
+  "s7": {
+    "taxLiab": 18500,
+    "payments": 14500,
+    "balDue": 4000
+  },
+  "la": {
+    "resWages": 85000,
+    "resFedWh": 11000,
+    "resLaWh": 2500,
+    "nrFedAgi": 100000,
+    "nrLaAgi": 40000,
+    "nrLaWh": 1200,
+    "pyFedAgi": 150000,
+    "pyLaAgi": 90000,
+    "pyDays": 219,
+    "pyLaWh": 2400
+  }
+}
