@@ -283,3 +283,19 @@ export {
   type CellReviewNoteReply, type CellReviewNote, type ToggleTickmarkInput, type CreateCellNoteInput,
   type AddCellNoteReplyInput, type ReviewSummary,
 } from './worksheets/index.ts';
+export {
+  buildAccountantCopyPackage, buildCarryforwardSummary, buildClientDeliveryPackage, buildGovernmentCopyPackage,
+  buildGovernmentMailingSlips, buildK1OwnerPackets, buildSignatureAndPaymentPacket, buildTwoYearComparison,
+  computeEffectiveRateBps, computeMarginalRateBps, computeVarianceBps, formatBpsPercent, getFilingDueDate,
+  maskBankAccount, maskTin, normalizeBareDomain, renderK1OwnerHtmlSection, renderPackageHtml,
+  sanitizeFirmHeader, splitQuarterlyCents,
+  type AccountantCopyPackage, type ActionChecklistItem, type AnyDeliveryPackage, type BankAccountSummaryInput,
+  type CarryforwardExtraInput, type CarryforwardItem, type CarryforwardSummary, type CellReviewNoteEntry,
+  type ClientDeliveryPackage, type DeliveryPackageFormat, type DeliveryPackageInput, type DeliveryPackageType,
+  type FeeInvoiceSummary, type FirmHeader, type FirmHeaderInput, type GovernmentAttachmentItem,
+  type GovernmentCopyPackage, type GovernmentMailingSlip, type InternalFirmWorkpapers, type K1OwnerPacket,
+  type MaskedBankAccount, type MefAcceptanceReceipt, type OverrideAuditEntry, type OwnerBasisInput,
+  type PaymentVoucherItem, type PriorYearTaxSummary, type ResearchMemoRef, type ReturnCopySection,
+  type ReviewTickmarkEntry, type SignatureAndPaymentPacket, type SignatureAuthorizationItem,
+  type TransmittalLetter, type TwoYearComparison, type TwoYearComparisonRow, type WorkpaperIndexEntry,
+} from './packages/index.ts';
