@@ -50,3 +50,5 @@ export function renderSupportInfoCommand(argv: readonly string[], options: Suppo
 export function isSupportInfoRequest(argv: readonly string[]): boolean {
   return argv[0] === SUPPORT_INFO_COMMAND || argv[0] === '--support-info';
 }
+
+export { BILLING_HELP, renderBillingCommand } from './billing-cli.ts';
