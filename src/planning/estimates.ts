@@ -11,6 +11,7 @@ import { applyRateBps, assertCents, clampMinZero, dollars, sumCents, type Cents 
 import { getStatePlugin, listAllStates } from '../states/catalog.ts';
 import type { FilingStatus, TaxYear } from '../tax-packs/types.ts';
 import { computeAnnualizedSchedule } from './estimates-ai.ts';
+import { validateQuarterlyEstimatesInput } from './input-validation.ts';
 import type {
   MidYearActualPayments, QuarterlyEstimatesInput, QuarterlyEstimatesResult,
   QuarterInstallment, QuarterNumber, StateEstimateSchedule,
@@ -202,6 +203,7 @@ function computeSafeHarborCore(params: {
  * annualized income installments, mid-year true-up recalculation, and state ES schedule.
  */
 export function computeQuarterlyEstimates(input: QuarterlyEstimatesInput): QuarterlyEstimatesResult {
+  validateQuarterlyEstimatesInput(input);
   const priorAgi = assertCents(input.priorYearAgiCents, 'priorYearAgiCents');
   const priorTax = assertNonNegCents(input.priorYearTaxCents, 'priorYearTaxCents');
   const currentTax = assertNonNegCents(input.currentYearProjectedTaxCents, 'currentYearProjectedTaxCents');
