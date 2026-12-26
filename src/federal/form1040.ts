@@ -64,26 +64,30 @@ function sumWithholding(input: Form1040Input): Cents {
   );
 }
 
+function traceLine(line: string, label: string, amountCents: Cents, irsCitation: string): CalculationTraceEntry {
+  return { form: '1040', line, label, amountCents, irsCitation };
+}
+
 function buildTrace(r: Omit<Form1040Result, 'trace' | 'diagnostics'>): CalculationTraceEntry[] {
   return [
-    { form: '1040', line: '1a', label: 'Total W-2 wages', amountCents: r.wagesCents, irsCitation: 'Form 1040 Instructions, Line 1a' },
-    { form: '1040', line: '2b', label: 'Taxable interest', amountCents: r.taxableInterestCents, irsCitation: 'Form 1040 Line 2b / Schedule B' },
-    { form: '1040', line: '3b', label: 'Ordinary dividends', amountCents: r.ordinaryDividendsCents, irsCitation: 'Form 1040 Line 3b / Schedule B' },
-    { form: '1040', line: '7', label: 'Capital gain or (loss)', amountCents: r.capitalGainOrLossCents, irsCitation: 'Schedule D / Form 8949' },
-    { form: '1040', line: '8', label: 'Additional income from Schedule 1', amountCents: r.schedule1AdditionalIncomeCents, irsCitation: 'Schedule 1 Part I (Schedules C & E)' },
-    { form: '1040', line: '9', label: 'Total income', amountCents: r.totalIncomeCents, irsCitation: 'Form 1040 Line 9' },
-    { form: '1040', line: '11', label: 'Adjusted Gross Income (AGI)', amountCents: r.agiCents, irsCitation: 'Form 1040 Line 11' },
-    { form: '1040', line: '12', label: 'Standard or itemized deduction', amountCents: r.deductionAmountCents, irsCitation: 'Form 1040 Line 12 / Schedule A' },
-    { form: '1040', line: '13a', label: 'Qualified Business Income deduction', amountCents: r.qbiDeductionCents, irsCitation: 'Form 8995 / IRC § 199A' },
-    { form: '1040', line: '13b', label: 'Enhanced deduction for seniors (Schedule 1-A)', amountCents: r.seniorDeductionCents, irsCitation: 'IRC §151(d)(5)(C) / Schedule 1-A Part V / Form 1040 Line 13b' },
-    { form: '1040', line: '15', label: 'Taxable income', amountCents: r.taxableIncomeCents, irsCitation: 'Form 1040 Line 15' },
-    { form: '1040', line: '16', label: 'Tax (Ordinary + LTCG/QDIV Worksheet)', amountCents: r.regularAndLtcgTaxCents, irsCitation: 'Form 1040 Line 16' },
-    { form: '1040', line: '20', label: 'Schedule 3 nonrefundable credits', amountCents: r.schedule3NonrefundableCreditsCents, irsCitation: 'Schedule 3 Part I (FTC / Savers Credit)' },
-    { form: '1040', line: '23', label: 'Other taxes from Schedule 2', amountCents: r.schedule2OtherTaxesCents, irsCitation: 'Schedule 2 (SE, NIIT, Addl Medicare)' },
-    { form: '1040', line: '24', label: 'Total tax', amountCents: r.totalTaxCents, irsCitation: 'Form 1040 Line 24' },
-    { form: '1040', line: '33', label: 'Total payments & refundable credits', amountCents: r.totalPaymentsCents, irsCitation: 'Form 1040 Line 33' },
-    { form: '1040', line: '34', label: 'Overpaid / Refund', amountCents: r.refundCents, irsCitation: 'Form 1040 Line 34' },
-    { form: '1040', line: '37', label: 'Amount you owe', amountCents: r.amountOwedCents, irsCitation: 'Form 1040 Line 37' },
+    traceLine('1a', 'Total W-2 wages', r.wagesCents, 'Form 1040 Instructions, Line 1a'),
+    traceLine('2b', 'Taxable interest', r.taxableInterestCents, 'Form 1040 Line 2b / Schedule B'),
+    traceLine('3b', 'Ordinary dividends', r.ordinaryDividendsCents, 'Form 1040 Line 3b / Schedule B'),
+    traceLine('7', 'Capital gain or (loss)', r.capitalGainOrLossCents, 'Schedule D / Form 8949'),
+    traceLine('8', 'Additional income from Schedule 1', r.schedule1AdditionalIncomeCents, 'Schedule 1 Part I (Schedules C & E)'),
+    traceLine('9', 'Total income', r.totalIncomeCents, 'Form 1040 Line 9'),
+    traceLine('11', 'Adjusted Gross Income (AGI)', r.agiCents, 'Form 1040 Line 11'),
+    traceLine('12', 'Standard or itemized deduction', r.deductionAmountCents, 'Form 1040 Line 12 / Schedule A'),
+    traceLine('13a', 'Qualified Business Income deduction', r.qbiDeductionCents, 'Form 8995 / IRC § 199A'),
+    traceLine('13b', 'Enhanced deduction for seniors (Schedule 1-A)', r.seniorDeductionCents, 'IRC §151(d)(5)(C) / Schedule 1-A Part V / Form 1040 Line 13b'),
+    traceLine('15', 'Taxable income', r.taxableIncomeCents, 'Form 1040 Line 15'),
+    traceLine('16', 'Tax (Ordinary + LTCG/QDIV Worksheet)', r.regularAndLtcgTaxCents, 'Form 1040 Line 16'),
+    traceLine('20', 'Schedule 3 nonrefundable credits', r.schedule3NonrefundableCreditsCents, 'Schedule 3 Part I (FTC / Savers Credit)'),
+    traceLine('23', 'Other taxes from Schedule 2', r.schedule2OtherTaxesCents, 'Schedule 2 (SE, NIIT, Addl Medicare)'),
+    traceLine('24', 'Total tax', r.totalTaxCents, 'Form 1040 Line 24'),
+    traceLine('33', 'Total payments & refundable credits', r.totalPaymentsCents, 'Form 1040 Line 33'),
+    traceLine('34', 'Overpaid / Refund', r.refundCents, 'Form 1040 Line 34'),
+    traceLine('37', 'Amount you owe', r.amountOwedCents, 'Form 1040 Line 37'),
   ];
 }
 

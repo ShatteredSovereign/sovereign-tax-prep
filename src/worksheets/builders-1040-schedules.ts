@@ -264,6 +264,26 @@ export function buildScheduleAWorksheet(
   }, active);
 }
 
+/** Build Schedule 1-A Part V enhanced deduction for seniors worksheet (Form 1040 line 13b). */
+export function buildSeniorDeductionWorksheet(
+  seniorDeductionCents: Cents,
+  active: ReadonlyMap<string, GovernedOverride>,
+): CalculationWorksheet {
+  return finalizeWorksheet({
+    worksheetId: '1040:L13b',
+    formName: 'Schedule 1-A',
+    lineNumber: '37',
+    lineLabel: 'Enhanced Deduction for Seniors',
+    ircCitation: 'IRC §151(d)(5)(C) / Schedule 1-A Part V / Form 1040 Line 13b',
+    dependsOn: ['1040:L11'],
+    rows: [
+      makeWsRow(1, 'OBBBA Senior Deduction (age 65+, MAGI phaseout)', { label: 'Schedule 1-A Line 37', refType: 'tax-pack' }, ['SeniorDeduction(MAGI, FilingStatus, Age65)', seniorDeductionCents]),
+    ],
+    computedTotalCents: seniorDeductionCents,
+    totalExcelFormula: 'SUM(E7:E7)',
+  }, active);
+}
+
 /** Build Form 8995 QBI Deduction worksheet. */
 export function buildQbiWorksheet(
   input: Form1040Input,

@@ -12,6 +12,7 @@ import {
   attachDownstreamFlows,
   buildForm4562Worksheet,
   buildQbiWorksheet,
+  buildSeniorDeductionWorksheet,
   buildScheduleAWorksheet,
   buildScheduleBWorksheet,
   buildScheduleCWorksheet,
@@ -117,16 +118,12 @@ function buildDeductionAndTaxableWorksheets(params: {
   readonly halfSeTaxCents: Cents;
   readonly active: ReadonlyMap<string, GovernedOverride>;
 }): {
-  wsSchedA: CalculationWorksheet;
-  wsLine12: CalculationWorksheet;
-  wsLine13b: CalculationWorksheet;
-  wsQbi: CalculationWorksheet;
-  wsLine15: CalculationWorksheet;
+  wsSchedA: CalculationWorksheet; wsLine12: CalculationWorksheet; wsLine13b: CalculationWorksheet;
+  wsQbi: CalculationWorksheet; wsLine15: CalculationWorksheet;
 } {
   const { input, pack, wsSchedC, wsLine11, halfSeTaxCents, active } = params;
   const wsSchedA = buildScheduleAWorksheet(input, pack, wsLine11.finalReturnTotalCents, active);
   const dedCalc = computeDeduction(input, wsLine11.finalReturnTotalCents, pack);
-  const seniorDeductionCents = computeSeniorDeduction(input, wsLine11.finalReturnTotalCents, pack);
   const wsLine12 = finalizeWorksheet({
     worksheetId: '1040:L12',
     formName: 'Form 1040',
@@ -141,19 +138,10 @@ function buildDeductionAndTaxableWorksheets(params: {
     computedTotalCents: Math.max(dedCalc.standardDeductionCents, wsSchedA.finalReturnTotalCents),
     totalExcelFormula: 'MAX(E7,E8)',
   }, active);
-  const wsLine13b = finalizeWorksheet({
-    worksheetId: '1040:L13b',
-    formName: 'Schedule 1-A',
-    lineNumber: '37',
-    lineLabel: 'Enhanced Deduction for Seniors',
-    ircCitation: 'IRC §151(d)(5)(C) / Schedule 1-A Part V / Form 1040 Line 13b',
-    dependsOn: ['1040:L11'],
-    rows: [
-      makeWsRow(1, 'OBBBA Senior Deduction (age 65+, MAGI phaseout)', { label: 'Schedule 1-A Line 37', refType: 'tax-pack' }, ['SeniorDeduction(MAGI, FilingStatus, Age65)', seniorDeductionCents]),
-    ],
-    computedTotalCents: seniorDeductionCents,
-    totalExcelFormula: 'SUM(E7:E7)',
-  }, active);
+  const wsLine13b = buildSeniorDeductionWorksheet(
+    computeSeniorDeduction(input, wsLine11.finalReturnTotalCents, pack),
+    active,
+  );
 
   const wsQbi = buildQbiWorksheet(input, {
     wsSchedC, wsAgi: wsLine11, wsDed: wsLine12, qbiReductionCents: qbiReductionCents(input, halfSeTaxCents),
