@@ -4,7 +4,7 @@
  */
 import { clampMinZero, sumCents, type Cents } from '../core/money.ts';
 import { getFederalTaxPack, type FederalTaxPack } from '../tax-packs/registry.ts';
-import { computeCtcAndActc, computeDeduction, computeEitc, computeSaversCredit } from './schedules-credits.ts';
+import { computeCtcAndActc, computeDeduction, computeEitc, computeSaversCredit, computeSeniorDeduction } from './schedules-credits.ts';
 import {
   computeForm8606,
   computeScheduleB,
@@ -74,7 +74,8 @@ function buildTrace(r: Omit<Form1040Result, 'trace' | 'diagnostics'>): Calculati
     { form: '1040', line: '9', label: 'Total income', amountCents: r.totalIncomeCents, irsCitation: 'Form 1040 Line 9' },
     { form: '1040', line: '11', label: 'Adjusted Gross Income (AGI)', amountCents: r.agiCents, irsCitation: 'Form 1040 Line 11' },
     { form: '1040', line: '12', label: 'Standard or itemized deduction', amountCents: r.deductionAmountCents, irsCitation: 'Form 1040 Line 12 / Schedule A' },
-    { form: '1040', line: '13', label: 'Qualified Business Income deduction', amountCents: r.qbiDeductionCents, irsCitation: 'Form 8995 / IRC § 199A' },
+    { form: '1040', line: '13a', label: 'Qualified Business Income deduction', amountCents: r.qbiDeductionCents, irsCitation: 'Form 8995 / IRC § 199A' },
+    { form: '1040', line: '13b', label: 'Enhanced deduction for seniors (Schedule 1-A)', amountCents: r.seniorDeductionCents, irsCitation: 'IRC §151(d)(5)(C) / Schedule 1-A Part V / Form 1040 Line 13b' },
     { form: '1040', line: '15', label: 'Taxable income', amountCents: r.taxableIncomeCents, irsCitation: 'Form 1040 Line 15' },
     { form: '1040', line: '16', label: 'Tax (Ordinary + LTCG/QDIV Worksheet)', amountCents: r.regularAndLtcgTaxCents, irsCitation: 'Form 1040 Line 16' },
     { form: '1040', line: '20', label: 'Schedule 3 nonrefundable credits', amountCents: r.schedule3NonrefundableCreditsCents, irsCitation: 'Schedule 3 Part I (FTC / Savers Credit)' },
@@ -136,7 +137,8 @@ function computeTaxAndCreditsStage(
   inc: ReturnType<typeof computeIncomeStage>,
 ) {
   const ded = computeDeduction(input, inc.agiCents, pack);
-  const taxableBeforeQbi = clampMinZero(inc.agiCents - ded.deductionAmountCents);
+  const seniorDeductionCents = computeSeniorDeduction(input, inc.agiCents, pack);
+  const taxableBeforeQbi = clampMinZero(inc.agiCents - ded.deductionAmountCents - seniorDeductionCents);
   const netCapGain = Math.max(0, Math.min(inc.schedD.netLongTermCents, inc.schedD.combinedGainOrLossCents));
   const useIrsTaxTable = input.useIrsTaxTable ?? true;
   const qbiReductionCents = inc.seResult.deductibleHalfCents + inc.seHealthCents + inc.seRetirementCents;
@@ -170,7 +172,7 @@ function computeTaxAndCreditsStage(
   const totalTaxBeforeCreditsCents = regularAndLtcgTaxCents + schedule2OtherTaxesCents;
   const credits = computeCreditsStage({ input, pack, inc, totalTaxBeforeCreditsCents, nii });
   return {
-    ded, qbi, taxableIncomeCents, regularAndLtcgTaxCents, niitCents, additionalMedicareTaxCents,
+    ded, seniorDeductionCents, qbi, taxableIncomeCents, regularAndLtcgTaxCents, niitCents, additionalMedicareTaxCents,
     schedule2OtherTaxesCents, totalTaxBeforeCreditsCents, ...credits,
   };
 }
@@ -229,6 +231,7 @@ function assembleResult(
     schedule1AdjustmentsCents: inc.schedule1AdjustmentsCents, agiCents: inc.agiCents,
     standardDeductionCents: tc.ded.standardDeductionCents, itemizedDeductionCents: tc.ded.itemizedDeductionCents,
     deductionUsed: tc.ded.deductionUsed, deductionAmountCents: tc.ded.deductionAmountCents,
+    seniorDeductionCents: tc.seniorDeductionCents,
     qbiDeductionCents: tc.qbi.deductionCents, taxableIncomeCents: tc.taxableIncomeCents,
     regularAndLtcgTaxCents: tc.regularAndLtcgTaxCents, selfEmploymentTaxCents: inc.seResult.totalSeTaxCents,
     niitCents: tc.niitCents, additionalMedicareTaxCents: tc.additionalMedicareTaxCents,

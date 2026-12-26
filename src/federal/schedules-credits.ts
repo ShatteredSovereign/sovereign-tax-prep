@@ -1,6 +1,7 @@
 /**
  * Federal Deductions & Credits:
  * - Standard Deduction (with age 65+/blind add-ons) vs Schedule A Itemized Deductions
+ * - OBBBA / IRC §151(d)(5)(C) enhanced deduction for seniors (TY2025–TY2028, Schedule 1-A Part V)
  * - Child Tax Credit / Additional Child Tax Credit (Schedule 8812)
  * - Earned Income Tax Credit (EITC)
  * - Retirement Savings Contributions Credit (Form 8880 Saver's Credit)
@@ -64,6 +65,31 @@ export function computeDeduction(input: Form1040Input, agiCents: Cents, pack: Fe
     deductionUsed: useItemized ? 'itemized' : 'standard',
     deductionAmountCents: useItemized ? itemizedDeductionCents : standardDeductionCents,
   };
+}
+
+function countQualifiedSeniors(input: Form1040Input): number {
+  if (input.filingStatus === 'mfs') return 0;
+  let count = input.taxpayer.age65OrOlder ? 1 : 0;
+  if (input.filingStatus === 'mfj' && input.spouse?.age65OrOlder) count += 1;
+  return count;
+}
+
+function phasedSeniorAmountPerPerson(magiCents: Cents, filingStatus: Form1040Input['filingStatus'], pack: FederalTaxPack): Cents {
+  const threshold = pack.seniorDeductionPhaseoutThreshold[filingStatus];
+  const reduction = applyRateBps(clampMinZero(magiCents - threshold), pack.seniorDeductionPhaseoutRateBps);
+  return clampMinZero(pack.seniorDeductionPerPersonCents - reduction);
+}
+
+/**
+ * OBBBA enhanced deduction for seniors (IRC §151(d)(5)(C), Schedule 1-A Part V).
+ * $6,000 per qualified individual, reduced by 6% of MAGI over $75,000 ($150,000 MFJ).
+ * Married taxpayers must file jointly. MAGI is AGI in this engine (no §§911/931/933 exclusions modeled).
+ */
+export function computeSeniorDeduction(input: Form1040Input, magiCents: Cents, pack: FederalTaxPack): Cents {
+  if (pack.seniorDeductionPerPersonCents <= 0) return 0;
+  const qualifying = countQualifiedSeniors(input);
+  if (qualifying === 0) return 0;
+  return qualifying * phasedSeniorAmountPerPerson(magiCents, input.filingStatus, pack);
 }
 
 /** Operation `computeCtcAndActc`. */

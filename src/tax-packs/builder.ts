@@ -57,6 +57,10 @@ export interface FederalPackParams {
   readonly stdHoh: number;
   readonly addUnmarried: number;
   readonly addMarried: number;
+  readonly seniorDedPerPerson?: number;
+  readonly seniorDedPhaseoutBps?: number;
+  readonly seniorDedPhaseoutSingle?: number;
+  readonly seniorDedPhaseoutMfj?: number;
   readonly ordSingle: readonly number[];
   readonly ordMfj: readonly number[];
   readonly ordMfs: readonly number[];
@@ -93,6 +97,9 @@ export function buildFederalTaxPack(p: FederalPackParams): FederalTaxPack {
     standardDeduction: { single: dollars(p.stdSingle), mfj: dollars(p.stdMfj), mfs: dollars(p.stdSingle), hoh: dollars(p.stdHoh), qss: dollars(p.stdMfj) },
     additionalStdDedUnmarriedCents: dollars(p.addUnmarried),
     additionalStdDedMarriedCents: dollars(p.addMarried),
+    seniorDeductionPerPersonCents: dollars(p.seniorDedPerPerson ?? 0),
+    seniorDeductionPhaseoutRateBps: p.seniorDedPhaseoutBps ?? 0,
+    seniorDeductionPhaseoutThreshold: seniorDeductionPhaseoutMap(p),
     ordinaryBrackets: {
       single: buildBrackets(p.ordSingle, ORDINARY_RATES),
       mfj: mfjOrd, qss: mfjOrd,
@@ -160,6 +167,10 @@ export interface RawFederalPackJson {
   readonly stdHoh: number;
   readonly addUnmarried: number;
   readonly addMarried: number;
+  readonly seniorDedPerPerson?: number;
+  readonly seniorDedPhaseoutBps?: number;
+  readonly seniorDedPhaseoutSingle?: number;
+  readonly seniorDedPhaseoutMfj?: number;
   readonly ordSingle: readonly number[];
   readonly ordMfj: readonly number[];
   readonly ordMfs: readonly number[];
@@ -194,6 +205,12 @@ export interface RawFederalPackJson {
 
 function dollarsOrZero(value: number | undefined): ReturnType<typeof dollars> {
   return dollars(value ?? 0);
+}
+
+function seniorDeductionPhaseoutMap(p: FederalPackParams): FederalTaxPack['seniorDeductionPhaseoutThreshold'] {
+  const single = dollars(p.seniorDedPhaseoutSingle ?? 0);
+  const mfj = dollars(p.seniorDedPhaseoutMfj ?? 0);
+  return { single, mfj, mfs: single, hoh: single, qss: single };
 }
 
 function qbiThresholdMap(p: FederalPackParams): FederalTaxPack['qbiThreshold'] {
