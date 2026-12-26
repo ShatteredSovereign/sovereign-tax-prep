@@ -2,6 +2,8 @@
  * Server-rendered Flagship HTML for Sovereign Tax Prep (Dark Obsidian + Crisp Paper-Light).
  * All untrusted client names, document labels, partner IDs, and packet notes are HTML-escaped.
  */
+import { injectSupportInfoPanel } from './support-info-panel.ts';
+import { getSupportInfo } from '../support/support-info.ts';
 import type { BoardRow } from '../deadlines/index.ts';
 import {
   TAX_PREP_TUTORIAL_STEPS,
@@ -228,7 +230,7 @@ const MODALS_HTML = [
 
 /** Render the standalone Flagship Local Web UI HTML document. */
 export function renderWebUiHtml(snapshot: WorkspaceSnapshot = EMPTY_SNAPSHOT): string {
-  return [
+  const html = [
     '<!DOCTYPE html><html lang="en" data-theme="dark"><head><meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',
     '<link rel="icon" href="/icon.png" />',
@@ -251,4 +253,5 @@ export function renderWebUiHtml(snapshot: WorkspaceSnapshot = EMPTY_SNAPSHOT): s
     MODALS_HTML,
     `<script>${renderClientScript(TAX_PREP_TUTORIAL_STEPS)}</script></body></html>`,
   ].join('');
+  return injectSupportInfoPanel(html, getSupportInfo({ taxPackVersion: '2026.1' }));
 }
