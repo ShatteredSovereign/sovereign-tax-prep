@@ -85,6 +85,7 @@ export interface Form1099Div {
   readonly ordinaryDividendsCents: Cents;
   readonly qualifiedDividendsCents: Cents;
   readonly capitalGainDistributionsCents?: Cents;
+  readonly foreignTaxPaidCents?: Cents;
   readonly federalWithheldCents?: Cents;
 }
 
@@ -212,6 +213,10 @@ export interface Form1040Input {
   readonly scheduleEProperties?: readonly ScheduleEPropertyInput[];
   readonly scheduleA?: ScheduleAInput;
   readonly form8606?: Form8606Input;
+  readonly form4797OrdinaryGainLossCents?: Cents;
+  readonly otherIncomeCents?: Cents;
+  readonly foreignTaxCreditCents?: Cents;
+  readonly useIrsTaxTable?: boolean;
   readonly otherAdjustmentsToIncomeCents?: Cents;
   readonly estimatedTaxPaymentsCents?: Cents;
   readonly retirementSaverContributionsCents?: Cents;
@@ -277,6 +282,7 @@ export interface Form1040Result {
   readonly totalTaxBeforeCreditsCents: Cents;
   readonly childTaxCreditNonrefundableCents: Cents;
   readonly saversCreditCents: Cents;
+  readonly foreignTaxCreditCents: Cents;
   readonly schedule3NonrefundableCreditsCents: Cents;
   readonly totalTaxCents: Cents;
   readonly federalWithholdingCents: Cents;

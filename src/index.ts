@@ -35,7 +35,7 @@ export type {
   TaxDiagnostic, SalyCarryforwards, Form1040Result,
 } from './federal/types.ts';
 export { computeForm1040 } from './federal/form1040.ts';
-export { computeQbiDeduction, computeScheduleSe, computeRegularAndLtcgTax, computeNiit, computeAdditionalMedicareTax } from './federal/schedules-tax.ts';
+export { computeQbiDeduction, computeScheduleSe, computeIrsTaxTableTax, computeRegularAndLtcgTax, computeForeignTaxCredit, computeNiit, computeAdditionalMedicareTax } from './federal/schedules-tax.ts';
 export { computeSaversCredit, computeCtcAndActc, computeDeduction, computeEitc } from './federal/schedules-credits.ts';
 export { computeForm1120S, computeForm1065, computeForm1120, type BusinessIncomeInput, type BusinessReturnResult, type GeneratedK1, type OwnerShareInput } from './federal/business.ts';
 export {

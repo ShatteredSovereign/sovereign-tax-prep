@@ -18,6 +18,7 @@ export interface ScheduleBResult {
   readonly ordinaryDividendsCents: Cents;
   readonly qualifiedDividendsCents: Cents;
   readonly capitalGainDistributionsCents: Cents;
+  readonly foreignTaxPaidCents: Cents;
 }
 
 /** Type `ScheduleCResult`. */
@@ -68,26 +69,24 @@ export function sumDepreciation(assets: readonly FixedAssetDepreciationInput[] |
   );
 }
 
+function sumOptional<T>(items: readonly T[] | undefined, getter: (item: T) => Cents | undefined): Cents {
+  if (!items || items.length === 0) return 0;
+  return sumCents(items.map((x) => getter(x) ?? 0));
+}
+
 /** Operation `computeScheduleB`. */
 export function computeScheduleB(input: Form1040Input): ScheduleBResult {
-  const ints = input.forms1099Int ?? [];
-  const divs = input.forms1099Div ?? [];
-  const k1s = input.scheduleK1s ?? [];
-  const taxableInterestCents =
-    sumCents(ints.map((i) => i.taxableInterestCents)) +
-    sumCents(k1s.map((k) => k.interestIncomeCents ?? 0));
-  const taxExemptInterestCents = sumCents(ints.map((i) => i.taxExemptInterestCents ?? 0));
-  const ordinaryDividendsCents = sumCents(divs.map((d) => d.ordinaryDividendsCents));
-  const qualifiedDividendsCents =
-    sumCents(divs.map((d) => d.qualifiedDividendsCents)) +
-    sumCents(k1s.map((k) => k.qualifiedDividendsCents ?? 0));
-  const capitalGainDistributionsCents = sumCents(divs.map((d) => d.capitalGainDistributionsCents ?? 0));
   return {
-    taxableInterestCents,
-    taxExemptInterestCents,
-    ordinaryDividendsCents,
-    qualifiedDividendsCents,
-    capitalGainDistributionsCents,
+    taxableInterestCents:
+      sumOptional(input.forms1099Int, (i) => i.taxableInterestCents) +
+      sumOptional(input.scheduleK1s, (k) => k.interestIncomeCents),
+    taxExemptInterestCents: sumOptional(input.forms1099Int, (i) => i.taxExemptInterestCents),
+    ordinaryDividendsCents: sumOptional(input.forms1099Div, (d) => d.ordinaryDividendsCents),
+    qualifiedDividendsCents:
+      sumOptional(input.forms1099Div, (d) => d.qualifiedDividendsCents) +
+      sumOptional(input.scheduleK1s, (k) => k.qualifiedDividendsCents),
+    capitalGainDistributionsCents: sumOptional(input.forms1099Div, (d) => d.capitalGainDistributionsCents),
+    foreignTaxPaidCents: sumOptional(input.forms1099Div, (d) => d.foreignTaxPaidCents),
   };
 }
 

@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeForm1040,
+  computeForeignTaxCredit,
+  computeIrsTaxTableTax,
   computeForm1120S,
   computeForm1065,
   computeForm1120,
@@ -48,10 +50,29 @@ describe('Federal Form 1040 (2024 FINAL, 2025 FINAL, 2026 DRAFT) & Business Retu
     });
     assert.equal(res.standardDeductionCents, dollars(14_600));
     assert.equal(res.taxableIncomeCents, dollars(75_400));
-    // 10% of 11600 = 1160; 12% of (47150-11600)=4266; 22% of (75400-47150)=6215 => total 11641
-    assert.equal(res.regularAndLtcgTaxCents, dollars(11_641));
-    assert.equal(res.refundCents, dollars(1_359));
+    // Default uses official IRS Tax Table ($75,400-$75,450 midpoint $75,425 => $11,646.50 => $11,647)
+    assert.equal(res.regularAndLtcgTaxCents, dollars(11_647));
+    assert.equal(res.refundCents, dollars(1_353));
     assert.equal(res.amountOwedCents, 0);
+
+    // Explicit exact Rev. Proc. 2023-34 continuous bracket mode (useIrsTaxTable: false) => $11,641
+    const exactRes = computeForm1040({
+      taxYear: 2024,
+      filingStatus: 'single',
+      filingMode: 'diy',
+      useIrsTaxTable: false,
+      taxpayer: BASE_TAXPAYER,
+      w2s: [{
+        employerName: 'Sample CPA Firm',
+        employerEin: '72-1234567',
+        wagesCents: dollars(90_000),
+        federalWithheldCents: dollars(13_000),
+        socialSecurityWagesCents: dollars(90_000),
+        medicareWagesCents: dollars(90_000),
+      }],
+    });
+    assert.equal(exactRes.regularAndLtcgTaxCents, dollars(11_641));
+    assert.equal(exactRes.refundCents, dollars(1_359));
   });
 
   it('computes exact 2025 Form 1040 with Schedule B, C, D/8949, E, SE, 8995 QBI, 8606, 4562, LTCG/NIIT, and CTC', () => {
@@ -160,5 +181,58 @@ describe('Federal Form 1040 (2024 FINAL, 2025 FINAL, 2026 DRAFT) & Business Retu
       taxYear: 2025, entityName: 'Bad', ein: '11-1111111', grossReceiptsCents: dollars(100),
       owners: [{ name: 'A', tin: '1', ownershipBps: 6000 }],
     }), /sum to 10000/);
+  });
+  it('computes Schedule 1 Form 4797 + Other Income, Schedule 3 Foreign Tax Credit, and IRS Tax Table increments', () => {
+    const pack2024 = getFederalTaxPack(2024);
+    const singleBrackets = pack2024.ordinaryBrackets.single;
+    // IRS Tax Table < $5 -> $0; $5-$25 ($5 step); $25-$3,000 ($25 step); >= $100,000 exact
+    assert.equal(computeIrsTaxTableTax(dollars(4), singleBrackets), 0);
+    assert.equal(computeIrsTaxTableTax(dollars(12), singleBrackets), dollars(1)); // midpoint $12.50 * 10% = $1.25 -> $1
+    assert.equal(computeIrsTaxTableTax(dollars(1_010), singleBrackets), dollars(101)); // midpoint $1,012.50 * 10% = $101.25 -> $101
+    assert.equal(computeIrsTaxTableTax(dollars(100_000), singleBrackets), 1_705_300);
+
+    // Foreign Tax Credit helper: zero remaining, simplified Single $300 cap, MFJ $600 cap, explicit Form 1116 override
+    assert.equal(computeForeignTaxCredit({ form1099DivForeignTaxPaidCents: dollars(50), filingStatus: 'single', taxRemainingCents: 0 }), 0);
+    assert.equal(computeForeignTaxCredit({ form1099DivForeignTaxPaidCents: dollars(450), filingStatus: 'single', taxRemainingCents: dollars(1_000) }), dollars(300));
+    assert.equal(computeForeignTaxCredit({ form1099DivForeignTaxPaidCents: dollars(700), filingStatus: 'mfj', taxRemainingCents: dollars(1_000) }), dollars(600));
+    assert.equal(computeForeignTaxCredit({ explicitCreditCents: dollars(520), form1099DivForeignTaxPaidCents: dollars(700), filingStatus: 'single', taxRemainingCents: dollars(400) }), dollars(400));
+
+    // Synthetic Form 1040 combining Form 4797, Schedule 1 Line 8z other income, 1099-DIV Box 7 FTC, and QDCG Worksheet
+    const syn = computeForm1040({
+      taxYear: 2024,
+      filingStatus: 'single',
+      filingMode: 'diy',
+      taxpayer: BASE_TAXPAYER,
+      w2s: [{
+        employerName: 'Acme Advisory LLC',
+        employerEin: '12-3456789',
+        wagesCents: dollars(80_000),
+        federalWithheldCents: dollars(10_000),
+        socialSecurityWagesCents: dollars(80_000),
+        medicareWagesCents: dollars(80_000),
+      }],
+      forms1099Div: [{
+        payerName: 'Global Fund',
+        ordinaryDividendsCents: dollars(1_000),
+        qualifiedDividendsCents: dollars(600),
+        foreignTaxPaidCents: dollars(55),
+      }],
+      scheduleK1s: [{
+        entityName: 'Sample PTP LP',
+        entityEin: '11-2223333',
+        entityType: '1065',
+        ordinaryBusinessIncomeCents: dollars(-40),
+        qbiEligibleCents: dollars(40),
+      }],
+      priorYearSaly: { qbiLossCarryforwardCents: dollars(28) },
+      form4797OrdinaryGainLossCents: dollars(40),
+      otherIncomeCents: dollars(60),
+    });
+    assert.equal(syn.schedule1AdditionalIncomeCents, dollars(60)); // -40 + 40 + 60
+    assert.equal(syn.agiCents, dollars(81_060));
+    assert.equal(syn.qbiDeductionCents, dollars(2)); // 20% * (40 - 28 = 12) = $2.40 -> $2 whole-dollar
+    assert.equal(syn.foreignTaxCreditCents, dollars(55));
+    assert.equal(syn.schedule3NonrefundableCreditsCents, dollars(55));
+    assert.equal(syn.totalTaxCents, syn.regularAndLtcgTaxCents - dollars(55));
   });
 });

@@ -31,14 +31,31 @@ describe('50-State + DC Plugin Architecture (sovereign.state-tax.v1) & Wave 1', 
 
   it('computes Louisiana IT-540 exact 2024 multi-bracket AND 2025 Act 11 flat 3% ($12.5k / $25k std ded)', () => {
     const la = getStatePlugin('LA');
-    // 2024 Single $90,000 AGI, 0 dependents: ded $4,500 => taxable $85,500
-    // 1.85% * 12500 = 231.25; 3.50% * 37500 = 1312.50; 4.25% * 35500 = 1508.75 => $3,052.50
+    // 2024 Single $90,000 AGI, 0 dependents (official LDR IT-540 Tax Table):
+    // Base at $50,750-$51,000 midpoint ($50,875) with $4,500 bottom-up exemption = $1,498;
+    // plus 4.25% * ($90,000 - $51,000 = $39,000) = $1,658 => $3,156 total tax.
     const la2024 = la.computeIndividual({ taxYear: 2024, filingStatus: 'single', federal: sampleFederal(2024, 'single', 90_000), stateWithheldCents: dollars(3_500) });
     assert.equal(la2024.formId, 'IT-540');
     assert.equal(la2024.stateDeductionCents, dollars(4_500));
     assert.equal(la2024.stateTaxableIncomeCents, dollars(85_500));
-    assert.equal(la2024.stateTaxCents, 305_250);
-    assert.equal(la2024.refundCents, 44_750);
+    assert.equal(la2024.stateTaxCents, dollars(3_156));
+    assert.equal(la2024.refundCents, dollars(344));
+
+    // 2024 Single within $250 table steps (<= $51,000): $38,100 -> $38,000-$38,250 midpoint $38,125 -> $1,045
+    const la2024Mid = la.computeIndividual({ taxYear: 2024, filingStatus: 'single', federal: sampleFederal(2024, 'single', 38_100) });
+    assert.equal(la2024Mid.stateTaxCents, dollars(1_045));
+
+    // 2024 HOH $50,800 with 5 dependents (exemption $14,000 spills from 1.85% into 3.50% bracket): official LDR table = $1,297
+    const la2024Hoh = la.computeIndividual({ taxYear: 2024, filingStatus: 'hoh', federal: sampleFederal(2024, 'single', 50_800), dependentsCount: 5 });
+    assert.equal(la2024Hoh.stateTaxCents, dollars(1_297));
+
+    // 2024 MFJ > $101,000 ($121,000, 0 deps): base at $101k ($2,958) + 4.25% * $20,000 ($850) = $3,808
+    const la2024Mfj = la.computeIndividual({ taxYear: 2024, filingStatus: 'mfj', federal: sampleFederal(2024, 'mfj', 121_000) });
+    assert.equal(la2024Mfj.stateTaxCents, dollars(3_808));
+
+    // 2024 income <= combined exemption yields $0 tax
+    const la2024Zero = la.computeIndividual({ taxYear: 2024, filingStatus: 'single', federal: sampleFederal(2024, 'single', 4_000) });
+    assert.equal(la2024Zero.stateTaxCents, 0);
 
     // 2025 Act 11 Single $90,000 AGI: ded $12,500 => taxable $77,500 * 3.0% = $2,325.00
     const la2025Single = la.computeIndividual({ taxYear: 2025, filingStatus: 'single', federal: sampleFederal(2025, 'single', 90_000), stateWithheldCents: dollars(2_000) });
