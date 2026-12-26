@@ -53,6 +53,7 @@ npx stax ui --data-dir ./my-tax-data --port 4173
 - **ATS Certification Required Before Live IRS Production E-File**: Infinite Systems LLC must complete IRS Pub 3112 Software Developer registration, obtain production Software IDs, and pass IRS Assurance Testing System (ATS) scenarios before transmitting live returns.
 - **Wave 2 & Wave 3 State Calculators**: 40 remaining income-tax states + DC are currently cataloged with 2025 statutory metadata and plugin hooks; full form-level calculators ship in Waves 2 & 3.
 - **PDF Rendering**: Print-ready output is emitted as self-contained `@media print` HTML ready for browser/headless-Chromium print-to-PDF.
+- **Compliance templates**: Engagement letters, IRC section 7216 consents, and the GLBA privacy notice are drafts for review by the firm and counsel, not legal advice. The consent gate is tamper-evident (SHA-256 hash chain), not tamper-proof against someone who can rewrite the whole ledger. A BYOK model router must call the gate itself before sending client data.
 
 See [docs/BENCHMARK.md](docs/BENCHMARK.md) for reproducible throughput and memory measurements.
 

@@ -7,6 +7,7 @@ import { listAllStates, listImplementedStateCodes } from '../states/catalog.ts';
 import { listFederalTaxPacks } from '../tax-packs/registry.ts';
 import { startLocalUiServer } from '../ui/server.ts';
 import { formatInteractiveHelpFooter } from './help-links.ts';
+import { executeComplianceCommand } from './compliance-command.ts';
 import { executeImportHandoffCommand } from './handoff-command.ts';
 import { executeReturnCommand, getFlagValue } from './return-commands.ts';
 import {
@@ -50,6 +51,7 @@ function renderHelp(interactive: boolean): string {
     '  packs [--json]                               List federal tax packs (2024/2025/2026)',
     '  manifest [--json]                            Print sovereign.module.v1 manifest',
     '  terms --data-dir <dir> [--accept Name]       Check or record Terms clickwrap',
+    '  compliance <sub> ...                         Engagement letters, 7216 consents, GLBA, consent gate',
     '  ui --data-dir <dir> [--port 4173]            Start local Web UI on 127.0.0.1',
     '  check-update                                 Show zero-telemetry manual update guide',
     '  feedback                                     Print feedback & bug report link',
@@ -82,6 +84,7 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
     io.stdout(JSON.stringify(out, null, 2));
     return Promise.resolve(0);
   }],
+  ['compliance', (args, io) => Promise.resolve(executeComplianceCommand(args, io))],
   ['compute', (args, io) => { io.stdout(executeReturnCommand('compute', args)); return Promise.resolve(0); }],
   ['import-handoff', (args, io) => { io.stdout(executeImportHandoffCommand(args)); return Promise.resolve(0); }],
   ['client-copy', (args, io) => { io.stdout(executeReturnCommand('client-copy', args)); return Promise.resolve(0); }],

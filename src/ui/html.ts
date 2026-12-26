@@ -84,7 +84,82 @@ export function renderWebUiHtml(): string {
     <div style="margin-top:14px;"><button id="computeBtn" type="button">Compute Return + MeF Preview</button></div>
     <pre id="output" style="margin-top:12px;">Click "Compute Return + MeF Preview" to run local deterministic calculation.</pre>
   </section>
+${COMPLIANCE_PANEL_HTML}
 </main>
-<script>${UI_SCRIPT}</script>
+<script>${UI_SCRIPT}
+${COMPLIANCE_PANEL_SCRIPT}</script>
 </body></html>`;
 }
+
+// Compliance panel markup + browser script: generate engagement letters, section 7216 consents,
+// and GLBA notices, list consent status, and check the consent gate. The panel never signs a consent.
+
+/** HTML for the compliance documents & consents panel. */
+export const COMPLIANCE_PANEL_HTML = `
+  <section class="card" id="compliance-card">
+    <h2>Compliance Documents &amp; IRC &sect;7216 Consents</h2>
+    <p class="muted">Generates draft engagement letters (AICPA SSTS 2024, Circular 230), separate IRC &sect;7216 consents with the mandatory Rev. Proc. 2013-14 language, and the GLBA privacy notice. Signing an engagement letter is never &sect;7216 consent. Cloud AI calls carrying client return information are blocked unless a valid signed consent is on file.</p>
+    <div class="grid">
+      <label>Document<select id="cmpDoc"><option value="engagement">Engagement letter</option><option value="consent">IRC &sect;7216 consent (cloud AI disclosure)</option><option value="glba">GLBA privacy notice</option></select></label>
+      <label>Engagement type<select id="cmpKind"><option value="individual-1040">Individual Form 1040</option><option value="business-entity">Business / Entity</option><option value="cas-payroll">Bookkeeping / CAS + Payroll</option></select></label>
+      <label>Format<select id="cmpFormat"><option value="markdown">Markdown</option><option value="html">Printable HTML</option><option value="text">Plain text</option></select></label>
+      <label>Firm name<input id="cmpFirm" value="Example CPA Firm" /></label>
+      <label>Firm email<input id="cmpFirmEmail" value="office@example.com" /></label>
+      <label>Client / taxpayer name<input id="cmpClient" value="Jane Doe" /></label>
+      <label>Tax year<input id="cmpYear" type="number" value="2026" /></label>
+      <label>Cloud AI recipients (;-separated)<input id="cmpRecipients" value="OpenAI, L.L.C." /></label>
+    </div>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+      <button id="cmpGenerateBtn" type="button">Generate Document</button>
+      <button id="cmpStatusBtn" type="button">List Consent Status</button>
+      <button id="cmpGateBtn" type="button">Check Cloud AI Consent Gate</button>
+    </div>
+    <pre id="cmpOutput" style="margin-top:12px;white-space:pre-wrap;">Generated documents and consent status appear here.</pre>
+  </section>`;
+
+/** Browser script for the compliance panel. */
+export const COMPLIANCE_PANEL_SCRIPT = `
+(function () {
+  const val = (id) => document.getElementById(id).value;
+  const out = (text) => { document.getElementById('cmpOutput').textContent = text; };
+  const firm = () => ({ firmId: 'local-firm', firmName: val('cmpFirm'), firmEmail: val('cmpFirmEmail'), sharesBeyondExceptions: false });
+  function payload() {
+    const doc = val('cmpDoc');
+    const year = Number(val('cmpYear'));
+    if (doc === 'glba') return { noticeYear: year, annual: true, cloudAiUsed: true, firm: firm() };
+    if (doc === 'consent') return {
+      kind: 'disclose', disclosureContext: 'other', taxpayerKind: 'form1040', firm: firm(), clientId: val('cmpClient'),
+      taxpayerName: val('cmpClient'), taxYears: [year], recipients: val('cmpRecipients').split(';').map((s) => s.trim()).filter(Boolean),
+      purposeCode: 'cloud-ai-assist', entireReturn: false, includesUnmaskedSsn: false, offshorePossible: true, medium: 'electronic', cloudAi: true,
+    };
+    const kind = val('cmpKind');
+    const base = {
+      kind, firm: firm(), signerName: 'Preparer', signerTitle: 'CPA', engagementDate: new Date().toISOString().slice(0, 10),
+      taxYear: year, stateReturns: ['Louisiana Form IT-540'], feeStructure: 'our standard hourly rates', paymentTerms: 'Payment is due upon receipt.',
+      documentDueDate: (year + 1) + '-03-01', retentionYears: 7, portalName: 'the secure client portal', cloudAiEnabled: true,
+    };
+    if (kind === 'business-entity') return Object.assign(base, { client: { clientId: val('cmpClient'), clientName: val('cmpClient'), entityName: val('cmpClient'), entityType: 'LLC', authorizedSignerName: val('cmpClient'), authorizedSignerTitle: 'Member' }, scope: { forms: ['1065'] } });
+    if (kind === 'cas-payroll') return Object.assign(base, { client: { clientId: val('cmpClient'), clientName: val('cmpClient') }, periodDescription: 'the ' + year + ' calendar year', bookkeepingScope: 'monthly bookkeeping', payrollScope: 'payroll processing', scope: { bookkeeping: true, payroll: true } });
+    return Object.assign(base, { client: { clientId: val('cmpClient'), clientName: val('cmpClient') } });
+  }
+  document.getElementById('cmpGenerateBtn').addEventListener('click', async () => {
+    const res = await fetch('/api/compliance/' + val('cmpDoc'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ input: payload(), format: val('cmpFormat') }) });
+    const data = await res.json();
+    if (!res.ok) { out('Error: ' + data.error); return; }
+    if (data.format === 'html') { const w = window.open('', '_blank'); if (w) { w.document.write(data.content); w.document.close(); } }
+    out(data.format === 'html' ? 'Opened printable HTML in a new tab. SHA-256: ' + data.canonicalTextSha256 : data.content);
+  });
+  document.getElementById('cmpStatusBtn').addEventListener('click', async () => {
+    const res = await fetch('/api/compliance/consents?firmId=local-firm');
+    const data = await res.json();
+    if (!data.integrityOk) { out('Consent ledger integrity failure: records cannot be trusted.'); return; }
+    out(data.rows.length === 0 ? 'Missing: no signed section 7216 consents on file.' : data.rows.map((r) => r.consentId + ' | ' + r.kind + ' | ' + r.purposeCode + ' | TY ' + r.taxYears.join(',') + ' | ' + r.recipients.join('; ') + ' | expires ' + r.expiresOn + ' | ' + r.status).join('\n'));
+  });
+  document.getElementById('cmpGateBtn').addEventListener('click', async () => {
+    const req = { firmId: 'local-firm', clientId: val('cmpClient'), taxpayerKind: 'form1040', taxYear: Number(val('cmpYear')), provider: 'openai', purposeCode: 'cloud-ai-assist', endpointHost: 'api.openai.com', now: new Date().toISOString() };
+    const res = await fetch('/api/compliance/gate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(req) });
+    const data = await res.json();
+    out('Cloud AI (OpenAI) gate for ' + req.clientId + ': ' + (data.allowed ? 'ALLOWED (' + data.reason + ')' : 'BLOCKED (' + data.reason + ')'));
+  });
+})();
+`;
