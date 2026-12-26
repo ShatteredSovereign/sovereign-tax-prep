@@ -150,6 +150,20 @@ function computeTaxAndCreditsStage(
   );
   const schedule2OtherTaxesCents = inc.seResult.totalSeTaxCents + niitCents + additionalMedicareTaxCents;
   const totalTaxBeforeCreditsCents = regularAndLtcgTaxCents + schedule2OtherTaxesCents;
+  const credits = computeCreditsStage(input, pack, inc, totalTaxBeforeCreditsCents, nii);
+  return {
+    ded, qbi, taxableIncomeCents, regularAndLtcgTaxCents, niitCents, additionalMedicareTaxCents,
+    schedule2OtherTaxesCents, totalTaxBeforeCreditsCents, ...credits,
+  };
+}
+
+function computeCreditsStage(
+  input: Form1040Input,
+  pack: FederalTaxPack,
+  inc: ReturnType<typeof computeIncomeStage>,
+  totalTaxBeforeCreditsCents: Cents,
+  nii: Cents,
+) {
   const earnedIncome = inc.wagesCents + clampMinZero(inc.schedC.netProfitCents + inc.schedE.k1SeEarningsCents - inc.seResult.deductibleHalfCents);
   const dependents = input.dependents ?? [];
   const ctc = computeCtcAndActc({
@@ -171,10 +185,7 @@ function computeTaxAndCreditsStage(
     dependents, earnedIncomeCents: earnedIncome, agiCents: inc.agiCents,
     investmentIncomeCents: nii + inc.schedB.taxExemptInterestCents, filingStatus: input.filingStatus, pack,
   });
-  return {
-    ded, qbi, taxableIncomeCents, regularAndLtcgTaxCents, niitCents, additionalMedicareTaxCents,
-    schedule2OtherTaxesCents, totalTaxBeforeCreditsCents, ctc, foreignTaxCreditCents, saversCreditCents, eitcCents,
-  };
+  return { ctc, foreignTaxCreditCents, saversCreditCents, eitcCents };
 }
 
 function assembleResult(
