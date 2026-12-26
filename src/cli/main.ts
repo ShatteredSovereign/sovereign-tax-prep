@@ -31,6 +31,7 @@ import {
   formatManualUpdateGuidance,
   getBuildAgeHint,
 } from './update-notice.ts';
+import { renderSupportInfoCommand, SUPPORT_INFO_HELP } from './support-info-cli.ts';
 
 /** Standard CLI I/O streams and TTY interactivity flag. */
 export interface CliIo {
@@ -78,6 +79,7 @@ function renderHelp(interactive: boolean): string {
     '  ui --data-dir <dir> [--port 4173] [--host 127.0.0.1]  Start loopback-only Flagship Web UI',
     '  check-update                                 Show zero-telemetry manual update guide',
     '  feedback                                     Print feedback & bug report link',
+    SUPPORT_INFO_HELP,
     formatInteractiveHelpFooter(interactive),
   ].join('\n');
 }
@@ -100,6 +102,8 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
   ['manifest', (_a, io) => { io.stdout(JSON.stringify(TAX_PREP_MODULE_MANIFEST, null, 2)); return Promise.resolve(0); }],
   ['check-update', (_a, io) => { io.stdout(formatManualUpdateGuidance(detectInstallMode(io.argv1 ?? ''))); return Promise.resolve(0); }],
   ['feedback', (_a, io) => { io.stdout(`Report bugs or share feedback: ${REPO_URL}/issues/new`); return Promise.resolve(0); }],
+  ['support-info', (argv, io) => { io.stdout(renderSupportInfoCommand(argv.slice(1), { taxPackVersion: '2026.1' })); return Promise.resolve(0); }],
+  ['--support-info', (argv, io) => { io.stdout(renderSupportInfoCommand(argv.slice(1), { taxPackVersion: '2026.1' })); return Promise.resolve(0); }],
   ['terms', (args, io) => {
     const dir = getFlagValue(args, '--data-dir') ?? '.';
     const acceptName = getFlagValue(args, '--accept');
