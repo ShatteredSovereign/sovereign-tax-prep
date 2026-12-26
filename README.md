@@ -63,6 +63,16 @@ npx stax ui --data-dir ./my-tax-data --port 4173
 
 See [docs/BENCHMARK.md](docs/BENCHMARK.md) for reproducible throughput and memory measurements.
 
+## Part of Infinite Systems
+
+Sovereign Tax Prep is a desktop-first tax preparation module with **BYOK AI**. This repository is the MIT source. If you connect an AI provider, you supply your own key.
+
+- [Desktop product page](https://infinitesystems.org/products/tax-prep)
+- [Live interactive browser sandbox](https://infinitesystems.org/demo/tax-prep): no signup required
+- [Full CPA workflow sandbox](https://infinitesystems.org/demo/cpa-workflow)
+- [Scale x Module pricing](https://infinitesystems.org/pricing)
+- [Companion open-source packages](https://infinitesystems.org/open-source)
+
 ## License
 
 MIT © 2026 Infinite Systems LLC (Tyler Tolbert)
