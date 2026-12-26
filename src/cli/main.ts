@@ -34,7 +34,7 @@ import {
   formatManualUpdateGuidance,
   getBuildAgeHint,
 } from './update-notice.ts';
-import { renderSupportInfoCommand, SUPPORT_INFO_HELP } from './support-info-cli.ts';
+import { BILLING_HELP, renderBillingCommand, renderSupportInfoCommand, SUPPORT_INFO_HELP } from './support-info-cli.ts';
 
 /** Standard CLI I/O streams and TTY interactivity flag. */
 export interface CliIo {
@@ -87,6 +87,7 @@ function renderHelp(interactive: boolean): string {
     '  check-update                                 Show zero-telemetry manual update guide',
     '  feedback                                     Print feedback & bug report link',
     SUPPORT_INFO_HELP,
+    BILLING_HELP,
     formatInteractiveHelpFooter(interactive),
   ].join('\n');
 }
@@ -111,6 +112,8 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
   ['feedback', (_a, io) => { io.stdout(`Report bugs or share feedback: ${REPO_URL}/issues/new`); return Promise.resolve(0); }],
   ['support-info', (argv, io) => { io.stdout(renderSupportInfoCommand(argv.slice(1), { taxPackVersion: '2026.1' })); return Promise.resolve(0); }],
   ['--support-info', (argv, io) => { io.stdout(renderSupportInfoCommand(argv.slice(1), { taxPackVersion: '2026.1' })); return Promise.resolve(0); }],
+  ['billing', (argv, io) => { io.stdout(renderBillingCommand(argv.slice(1), { appSlug: 'tax-prep', taxPackVersion: '2026.1' })); return Promise.resolve(0); }],
+  ['--billing', (argv, io) => { io.stdout(renderBillingCommand(argv.slice(1), { appSlug: 'tax-prep', taxPackVersion: '2026.1' })); return Promise.resolve(0); }],
   ['terms', (args, io) => {
     const dir = getFlagValue(args, '--data-dir') ?? '.';
     const acceptName = getFlagValue(args, '--accept');
