@@ -10,6 +10,8 @@ const code = await runCli(process.argv.slice(2), {
   stderr: (t) => { process.stderr.write(`${t}\n`); },
   interactive: isInteractiveTty(process.env, process.stderr.isTTY),
   argv1: process.argv[1] ?? '',
+  env: process.env,
+  cwd: process.cwd(),
 });
 if (code !== 0) {
   process.exitCode = code;

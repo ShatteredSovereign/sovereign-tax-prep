@@ -8,7 +8,10 @@ import {
   buildForm1040Worksheets,
   computeForm1040,
   computeSeniorDeduction,
+  computeSeniorDeductionMagiCents,
   dollars,
+  form1040QbiDeductionLine,
+  form1040SeniorDeductionLine,
   getFederalTaxPack,
   type Form1040Input,
 } from '../src/index.ts';
@@ -154,5 +157,64 @@ describe('OBBBA $6,000 senior deduction (TY2025–TY2028)', () => {
       spouse: { ...SPOUSE, age65OrOlder: false },
     }));
     assert.equal(res.seniorDeductionCents, dollars(6_000));
+  });
+
+  it('keeps TY2025 senior deduction on Form 1040 line 13b and moves TY2026 to line 13a', () => {
+    assert.equal(form1040SeniorDeductionLine(2025), '13b');
+    assert.equal(form1040QbiDeductionLine(2025), '13a');
+    assert.equal(form1040SeniorDeductionLine(2026), '13a');
+    assert.equal(form1040QbiDeductionLine(2026), '13b');
+
+    const ty2025 = computeForm1040(seniorReturn(2025, 60_000));
+    assert.equal(ty2025.trace.find((t) => t.line === '13b')?.amountCents, dollars(6_000));
+    assert.equal(ty2025.trace.find((t) => t.line === '13b')?.label.includes('seniors'), true);
+    assert.equal(ty2025.trace.find((t) => t.line === '13a')?.label.includes('Qualified Business Income'), true);
+    const ty2025Ws = buildForm1040Worksheets(seniorReturn(2025, 60_000));
+    assert.equal(ty2025Ws.worksheetMap.get('1040:L13b')?.finalReturnTotalCents, dollars(6_000));
+    assert.equal(ty2025Ws.worksheetMap.has('1040:L13a'), false);
+
+    const ty2026 = computeForm1040(seniorReturn(2026, 60_000));
+    assert.equal(ty2026.trace.find((t) => t.line === '13a')?.amountCents, dollars(6_000));
+    assert.equal(ty2026.trace.find((t) => t.line === '13a')?.label.includes('seniors'), true);
+    assert.equal(ty2026.trace.find((t) => t.line === '13b')?.label.includes('Qualified Business Income'), true);
+    const ty2026Ws = buildForm1040Worksheets(seniorReturn(2026, 60_000));
+    assert.equal(ty2026Ws.worksheetMap.get('1040:L13a')?.finalReturnTotalCents, dollars(6_000));
+    assert.equal(ty2026Ws.worksheetMap.has('1040:L13b'), false);
+    assert.equal(ty2026Ws.worksheetMap.get('1040:L15')?.finalReturnTotalCents, ty2026.taxableIncomeCents);
+  });
+
+  it('adds §911 exclusion into senior-deduction MAGI so $70k AGI + $20k FEIE phases out by $900', () => {
+    const input = seniorReturn(2025, 70_000, { foreignEarnedIncomeExclusionCents: dollars(20_000) });
+    const magi = computeSeniorDeductionMagiCents(input, dollars(70_000));
+    assert.equal(magi, dollars(90_000));
+    const phaseout = dollars(900);
+    assert.equal(phaseout, dollars(15_000) * 0.06);
+    const res = computeForm1040(input);
+    assert.equal(res.agiCents, dollars(70_000));
+    assert.equal(res.seniorDeductionCents, dollars(6_000) - phaseout);
+    assert.equal(
+      computeSeniorDeduction(input, magi, getFederalTaxPack(2025)),
+      dollars(5_100),
+    );
+  });
+
+  it('defaults omitted §§911/931/933 exclusions to $0 and adds §931/§933 into MAGI when present', () => {
+    const omitted = seniorReturn(2026, 70_000);
+    assert.equal(computeSeniorDeductionMagiCents(omitted, dollars(70_000)), dollars(70_000));
+    assert.equal(computeForm1040(omitted).seniorDeductionCents, dollars(6_000));
+
+    const possessions = seniorReturn(2026, 70_000, {
+      section931ExclusionCents: dollars(10_000),
+      section933ExclusionCents: dollars(10_000),
+    });
+    assert.equal(computeSeniorDeductionMagiCents(possessions, dollars(70_000)), dollars(90_000));
+    assert.equal(computeForm1040(possessions).seniorDeductionCents, dollars(5_100));
+  });
+
+  it('fails closed on negative §§911/931/933 exclusion amounts', () => {
+    assert.throws(
+      () => computeForm1040(seniorReturn(2025, 70_000, { foreignEarnedIncomeExclusionCents: -1 })),
+      /foreignEarnedIncomeExclusionCents/,
+    );
   });
 });

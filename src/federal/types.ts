@@ -225,6 +225,12 @@ export interface Form1040Input {
   readonly priorYearSaly?: PriorYearSalyInfo;
   readonly stateWithheldCents?: Cents;
   readonly stateEstimatedPaymentsCents?: Cents;
+  /** IRC §911 foreign earned income exclusion added back into Schedule 1-A MAGI. */
+  readonly foreignEarnedIncomeExclusionCents?: Cents;
+  /** IRC §931 possessions exclusion added back into Schedule 1-A MAGI. */
+  readonly section931ExclusionCents?: Cents;
+  /** IRC §933 Puerto Rico exclusion added back into Schedule 1-A MAGI. */
+  readonly section933ExclusionCents?: Cents;
 }
 
 /** Type `CalculationTraceEntry`. */

@@ -28,7 +28,11 @@ export type { FilingMode, SelfSelectPinSignature, PaidPreparerCredentials, Taxpa
 } from './federal/types.ts';
 export { computeForm1040 } from './federal/form1040.ts';
 export { computeQbiDeduction, computeScheduleSe, computeIrsTaxTableTax, computeRegularAndLtcgTax, computeForeignTaxCredit, computeNiit, computeAdditionalMedicareTax } from './federal/schedules-tax.ts';
-export { computeSaversCredit, computeCtcAndActc, computeDeduction, computeEitc, computeSeniorDeduction } from './federal/schedules-credits.ts';
+export { computeSaversCredit, computeCtcAndActc, computeDeduction, computeEitc, computeSeniorDeduction, computeSeniorDeductionMagiCents, form1040QbiDeductionLine, form1040SeniorDeductionLine, form1040SeniorWorksheetId, schedule1ASeniorDeductionLine, type Form1040DeductionLine } from './federal/schedules-credits.ts';
+export { parseChangelogMarkdown, parseGitHubReleases, type ChangelogGroup, type ChangelogRelease, type GitHubReleaseLike } from './support/changelog-parse.ts';
+export { computeChangelogDelta, changelogDeltaHasNotes, formatChangelogDelta, type ChangelogDelta, type ChangelogDeltaFormat } from './support/changelog-delta.ts';
+export { isVaultPath, markVersionSeen, readLastSeenVersion, shouldShowWhatsNew, type WhatsNewStateFile } from './support/whats-new-state.ts';
+export { compareSemver, normalizeVersion } from './support/semver.ts';
 export { computeForm1120S, computeForm1065, computeForm1120, type BusinessIncomeInput, type BusinessReturnResult, type GeneratedK1, type OwnerShareInput } from './federal/business.ts';
 export { STATE_TAX_CONTRACT, type StateWave, type StateIndividualInput, type StateIndividualResult,
   type StateBusinessInput, type StateBusinessResult, type StateCatalogEntry, type StateTaxPlugin,

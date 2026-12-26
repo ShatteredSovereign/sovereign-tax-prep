@@ -49,7 +49,11 @@ npx stax packs
 npx stax compute ./return.json --state LA
 npx stax mef ./return.json --software-id 12345678 --etin 54321 --efin 720001
 npx stax ui --data-dir ./my-tax-data --port 4173
+npx stax check-update
+npx stax whats-new
 ```
+
+`stax check-update` and `stax whats-new` are user-initiated. They read the local `CHANGELOG.md` and a local What's New state file, print a multi-version delta when versions were skipped, refuse vault paths, and make zero background network calls.
 
 ## Honest Limits & Known Gaps
 

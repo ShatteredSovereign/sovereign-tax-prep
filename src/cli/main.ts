@@ -35,10 +35,10 @@ import {
   PACKAGE_NAME,
   PACKAGE_VERSION,
   REPO_URL,
-  detectInstallMode,
-  formatManualUpdateGuidance,
+  executeCheckUpdateCommand,
+  executeWhatsNewCommand,
   getBuildAgeHint,
-} from './update-notice.ts';
+} from './update-commands.ts';
 import { BILLING_HELP, renderBillingCommand, renderSupportInfoCommand, SUPPORT_INFO_HELP } from './support-info-cli.ts';
 
 /** Standard CLI I/O streams and TTY interactivity flag. */
@@ -47,6 +47,8 @@ export interface CliIo {
   readonly stderr: (text: string) => void;
   readonly interactive?: boolean;
   readonly argv1?: string;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly cwd?: string;
 }
 
 function defaultIo(): CliIo {
@@ -90,7 +92,8 @@ function renderHelp(interactive: boolean): string {
     '  esign <sub> ...                                Zero-SaaS client e-signature packets (8879, engagement letters)',
     '  compliance <sub> ...                         Engagement letters, 7216 consents, GLBA, consent gate',
     '  ui --data-dir <dir> [--port 4173] [--host 127.0.0.1]  Start loopback-only Flagship Web UI',
-    '  check-update                                 Show zero-telemetry manual update guide',
+    '  check-update [--from <version>]              Show zero-telemetry update guide + local changelog delta',
+    '  whats-new [--all] [--peek] [--json]          Show dismissible local What\'s New notes',
     '  feedback                                     Print feedback & bug report link',
     SUPPORT_INFO_HELP,
     BILLING_HELP,
@@ -114,7 +117,8 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
   }],
   ['packs', (_a, io) => { io.stdout(JSON.stringify(listFederalTaxPacks(), null, 2)); return Promise.resolve(0); }],
   ['manifest', (_a, io) => { io.stdout(JSON.stringify(TAX_PREP_MODULE_MANIFEST, null, 2)); return Promise.resolve(0); }],
-  ['check-update', (_a, io) => { io.stdout(formatManualUpdateGuidance(detectInstallMode(io.argv1 ?? ''))); return Promise.resolve(0); }],
+  ['check-update', (args, io) => Promise.resolve(executeCheckUpdateCommand(args.slice(1), cliWhatsNewIo(io)))],
+  ['whats-new', (args, io) => Promise.resolve(executeWhatsNewCommand(args.slice(1), cliWhatsNewIo(io)))],
   ['feedback', (_a, io) => { io.stdout(`Report bugs or share feedback: ${REPO_URL}/issues/new`); return Promise.resolve(0); }],
   ['support-info', (argv, io) => { io.stdout(renderSupportInfoCommand(argv.slice(1), { taxPackVersion: '2026.1' })); return Promise.resolve(0); }],
   ['--support-info', (argv, io) => { io.stdout(renderSupportInfoCommand(argv.slice(1), { taxPackVersion: '2026.1' })); return Promise.resolve(0); }],
@@ -173,6 +177,10 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
     return 0;
   }],
 ]);
+
+function cliWhatsNewIo(io: CliIo): CliIo & { readonly cwd: string; readonly env: Readonly<Record<string, string | undefined>> } {
+  return { ...io, cwd: io.cwd ?? '', env: io.env ?? {} };
+}
 
 function maybeEmitAgeHint(argv: readonly string[], io: CliIo): void {
   if (!io.interactive || argv.includes('--json')) return;

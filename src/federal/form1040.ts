@@ -4,7 +4,16 @@
  */
 import { clampMinZero, sumCents, type Cents } from '../core/money.ts';
 import { getFederalTaxPack, type FederalTaxPack } from '../tax-packs/registry.ts';
-import { computeCtcAndActc, computeDeduction, computeEitc, computeSaversCredit, computeSeniorDeduction } from './schedules-credits.ts';
+import {
+  computeCtcAndActc,
+  computeDeduction,
+  computeEitc,
+  computeSaversCredit,
+  computeSeniorDeduction,
+  computeSeniorDeductionMagiCents,
+  form1040QbiDeductionLine,
+  form1040SeniorDeductionLine,
+} from './schedules-credits.ts';
 import {
   computeForm8606,
   computeScheduleB,
@@ -68,6 +77,19 @@ function traceLine(line: string, label: string, amountCents: Cents, irsCitation:
   return { form: '1040', line, label, amountCents, irsCitation };
 }
 
+function deductionTraceLines(r: Omit<Form1040Result, 'trace' | 'diagnostics'>): CalculationTraceEntry[] {
+  const qbiLine = form1040QbiDeductionLine(r.taxYear);
+  const seniorLine = form1040SeniorDeductionLine(r.taxYear);
+  const qbi = traceLine(qbiLine, 'Qualified Business Income deduction', r.qbiDeductionCents, `Form 8995 / IRC § 199A / Form 1040 Line ${qbiLine}`);
+  const senior = traceLine(
+    seniorLine,
+    'Enhanced deduction for seniors (Schedule 1-A)',
+    r.seniorDeductionCents,
+    `IRC §151(d)(5)(C) / Schedule 1-A Part V / Form 1040 Line ${seniorLine}`,
+  );
+  return seniorLine === '13a' ? [senior, qbi] : [qbi, senior];
+}
+
 function buildTrace(r: Omit<Form1040Result, 'trace' | 'diagnostics'>): CalculationTraceEntry[] {
   return [
     traceLine('1a', 'Total W-2 wages', r.wagesCents, 'Form 1040 Instructions, Line 1a'),
@@ -78,8 +100,7 @@ function buildTrace(r: Omit<Form1040Result, 'trace' | 'diagnostics'>): Calculati
     traceLine('9', 'Total income', r.totalIncomeCents, 'Form 1040 Line 9'),
     traceLine('11', 'Adjusted Gross Income (AGI)', r.agiCents, 'Form 1040 Line 11'),
     traceLine('12', 'Standard or itemized deduction', r.deductionAmountCents, 'Form 1040 Line 12 / Schedule A'),
-    traceLine('13a', 'Qualified Business Income deduction', r.qbiDeductionCents, 'Form 8995 / IRC § 199A'),
-    traceLine('13b', 'Enhanced deduction for seniors (Schedule 1-A)', r.seniorDeductionCents, 'IRC §151(d)(5)(C) / Schedule 1-A Part V / Form 1040 Line 13b'),
+    ...deductionTraceLines(r),
     traceLine('15', 'Taxable income', r.taxableIncomeCents, 'Form 1040 Line 15'),
     traceLine('16', 'Tax (Ordinary + LTCG/QDIV Worksheet)', r.regularAndLtcgTaxCents, 'Form 1040 Line 16'),
     traceLine('20', 'Schedule 3 nonrefundable credits', r.schedule3NonrefundableCreditsCents, 'Schedule 3 Part I (FTC / Savers Credit)'),
@@ -141,7 +162,7 @@ function computeTaxAndCreditsStage(
   inc: ReturnType<typeof computeIncomeStage>,
 ) {
   const ded = computeDeduction(input, inc.agiCents, pack);
-  const seniorDeductionCents = computeSeniorDeduction(input, inc.agiCents, pack);
+  const seniorDeductionCents = computeSeniorDeduction(input, computeSeniorDeductionMagiCents(input, inc.agiCents), pack);
   const taxableBeforeQbi = clampMinZero(inc.agiCents - ded.deductionAmountCents - seniorDeductionCents);
   const netCapGain = Math.max(0, Math.min(inc.schedD.netLongTermCents, inc.schedD.combinedGainOrLossCents));
   const useIrsTaxTable = input.useIrsTaxTable ?? true;

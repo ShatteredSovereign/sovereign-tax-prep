@@ -1,29 +1,53 @@
 # Changelog
 
-## Unreleased — 2026-12-26
+All notable changes to `sovereign-tax-prep` are documented here.
 
-- OBBBA enhanced deduction for seniors (IRC §151(d)(5)(C), P.L. 119-21, TY2025–TY2028): `$6,000` per qualifying taxpayer/spouse age 65+, available to standard-deduction and itemizing filers, in addition to the IRC §63(f) age-65 additional standard deduction. Each `$6,000` phases out by 6% of MAGI over `$75,000` (`$150,000` MFJ) and floors at `$0`. Married filing separately is ineligible. Computed `seniorDeductionCents` is exposed on Form 1040 results, the calculation trace (line 13b), and Glass-Box worksheets, and is subtracted before the Form 8995 QBI limitation.
-- TY2025 / TY2026 statutory alignment (CPA REVIEW ITEM): post-OBBBA Form 1040 standard deduction `$15,750 / $31,500 / $23,625` (2025) and `$16,100 / $32,200 / $24,150` (2026); Child Tax Credit `$2,200` per qualifying child; 2026 pack is FINAL (Rev. Proc. 2025-32) with full brackets, EITC, QBI, OASDI `$184,500`, and retirement/HSA/FSA limits. Form 8995 QBI is reduced by deductible half of SE tax plus SE health insurance and SE retirement before the 20% calculation (IRC §199A).
+The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
+
+## [Unreleased]
+
+### Features
+
+- Added year-gated Form 1040 deduction line labels: TY2025 keeps the senior deduction on line 13b, and TY2026 reports Schedule 1-A additional deductions (including the OBBBA senior deduction) on line 13a with QBI on line 13b.
+- Added optional Schedule 1-A MAGI add-backs for the senior deduction: `foreignEarnedIncomeExclusionCents` (IRC §911), `section931ExclusionCents` (IRC §931), and `section933ExclusionCents` (IRC §933). Omitted fields default to `$0`.
+- Added a structured Keep a Changelog parser, multi-version `check-update` changelog delta (spanning skipped versions), and dismissible first-launch What's New state. `stax check-update` and `stax whats-new` are user-initiated, read local files only, refuse vault paths, and never phone home in the background.
+- Added Glass-Box Calculation Worksheets, governed overrides, 3-tier tickmarks, cell notes, zero-PII support packages, and live-formula `.xlsx` export.
+- Added CPA Client Delivery Package, Accountant Copy, Government Copy, and one-click collated print packages.
+- Added quarterly estimated-tax planning, multi-scenario what-if advisory, and linked entity-to-owner K-1 flow-through with multi-owner quarterly estimates.
+- Added TY2026 IRS MeF (`2026v5.0` / `2026v5.1`) plus Louisiana IT-540 / IT-540B XML generation and an ATS harness.
+- Added user-initiated License & Billing handoff links in the CLI and local Web UI.
+- Added zero-PII Support Info and offline Ed25519 license entitlement verification.
+- Added a busy-season deadline and extension tracker, plus zero-SaaS client e-signature packets.
+
+### Bug fixes
+
+- The local Web UI Glass-Box Worksheets tab now shows the worksheets panel instead of leaving it hidden.
+- `stax compute --state LA` now credits W-2 Box 17 `stateWithheldCents` and estimated state payments. Negative wages/withholding, invalid SSNs, impossible calendar dates, unknown state codes, and invalid filing status fail closed.
+- `stax override-support-package` now reports the same short build SHA as `stax support-info`.
+- The published npm tarball includes `CHANGELOG.md` and `SECURITY.md` and excludes source maps and `*.tsbuildinfo`.
+- Joint e-sign packets must declare a spouse slot; certificate signer names must match the declared slot; null or duplicate certificates fail verification closed.
+
+### Tax-law updates
+
+- TY2025 / TY2026 OBBBA `$6,000` enhanced deduction for seniors (IRC §151(d)(5)(C), P.L. 119-21, TY2025–TY2028): `$6,000` per qualifying taxpayer or spouse age 65+, available to standard-deduction and itemizing filers, in addition to the IRC §63(f) age-65 additional standard deduction. Each `$6,000` phases out by 6% of MAGI over `$75,000` (`$150,000` MFJ) and floors at `$0`. Married filing separately is ineligible. MAGI is AGI plus §§911/931/933 exclusions.
+- Spec A statutory tables: post-OBBBA Form 1040 standard deduction `$15,750 / $31,500 / $23,625` (2025) and `$16,100 / $32,200 / $24,150` (2026); Child Tax Credit `$2,200` per qualifying child; 2026 pack is FINAL (Rev. Proc. 2025-32) with full brackets, EITC, QBI, OASDI `$184,500`, and retirement/HSA/FSA limits. Form 8995 QBI is reduced by deductible half of SE tax plus SE health insurance and SE retirement before the 20% calculation (IRC §199A).
 - Louisiana Form IT-540 / IT-540B TY2026: flat **3.00%** income-tax rate with `$12,875` Single / `$25,750` MFJ standard deduction. 3.09% is Louisiana payroll withholding only.
-- `stax compute --state LA` now credits W-2 Box 17 `stateWithheldCents` (and estimated state payments). Negative wages/withholding, invalid SSNs, impossible calendar dates, unknown state codes, and invalid filing status fail closed. `stax compute --help` prints usage. `stax mef` exits non-zero when `valid: false`.
-- `stax override-support-package` (CLI and local Web UI) now reports the same short build SHA as `stax support-info` via the shared `build-sha.ts` helper, instead of the hardcoded `build: local` placeholder.
-- npm package contents: the published tarball now includes `CHANGELOG.md` and `SECURITY.md` alongside `README.md` and `LICENSE`, and explicitly excludes source maps (`*.map`) and `*.tsbuildinfo` build metadata. `tsconfig.build.json` no longer emits source or declaration maps.
-- Zero-PII Support Info: `support-info [--json] [--license-file <path> --public-key-file <path>]` prints app, exact package version, short build SHA, tax/rules pack version, entitlement tier, license type, entitled-through date, and OS/arch/Node only. The local Web UI gains a collapsed **Support Info** panel with **Copy Support Info** and an `mailto:support@infinitesystems.org` link carrying only that header. No telemetry, no network calls.
-- Offline Ed25519 license entitlement support (`src/support/licensing.ts`): verifies `SOV1.<payload>.<signature>` keys and reads `license_type`, `entitled_through`, and `snapshot_branch`; `isVersionEntitled(releaseDate, releaseSemver, entitlement)` allows releases dated on or before `entitled_through` plus critical patches on the same `major.minor` branch. The account email inside a signed key is never copied into Support Info.
-- Busy-season deadline & extension tracker (src/deadlines/): deterministic federal and Louisiana statutory deadlines with weekend and DC Emancipation Day adjustments, workflow stages, missing-document checklists with blocker counts, signing partner / preparer / reviewer ownership chain, partner review queue, overdue and due-soon risk buckets, and Form 4868 / 7004 / LA R-2868 extension draft payloads in integer cents.
-- Zero-SaaS client e-signature packets (src/esign/packet-engine.ts, preflight.ts, verify.ts): document-hash-bound packets for Form 8879, engagement letters, IRC 7216 consents, and LA IT-8453; ESIGN/UETA consent capture; hash-chained signature certificates; fail-closed verification on document alteration, missing required signer (spouse on joint returns), expiry, and revocation; e-file signature preflight. The legacy boolean verifyEsignPacket(packet) behavior is preserved.
-- CLI: stax deadlines and stax esign subcommands. Added bounded, symlink-safe readSafeBytesOrNull.
-- Hostile-review fixes: joint packets must declare a spouse slot; certificate signer names must match the declared slot; null or duplicate certificates fail verification closed instead of throwing.
 
-## 0.1.0 — 2026-12-25
-- Initial standalone & `sovereign.module.v1` (`sovereign.tax-prep.v1`) release.
+## [0.1.0] - 2026-12-25
+
+### Features
+
+- Initial standalone and `sovereign.module.v1` (`sovereign.tax-prep.v1`) release.
 - Dual-mode DIY (IRS Self-Select PIN) and CPA (PTIN + EFIN + Practitioner PIN + Form 8879) filing engine.
-- Versioned federal tax packs: 2024 (`FINAL`), 2025 (`FINAL`), and 2026 (`DRAFT`).
-- Form 1040 (Schedules 1, 2, 3, A, B, C, D, E, SE, Form 8949, Form 8995 QBI, Form 8606, Form 4562 bolt-in) + Business Form 1120-S, 1065, 1120 calculators.
-- 50-state + DC plugin architecture (`sovereign.state-tax.v1`) with Wave 1 implemented in full (LA IT-540 2024 & 2025 Act 11 flat 3%, CIFT-620, IT-565 + all 9 no-income-tax states and their business/franchise returns).
-- Native IRS Pub 1345 tamper-evident Form 8879/8878/8879-S/8879-PE/8879-CORP e-sign engine with in-person photo-ID verification and 3-attempt KBA cap + handwritten fallback.
+- Form 1040 (Schedules 1, 2, 3, A, B, C, D, E, SE, Form 8949, Form 8995 QBI, Form 8606, Form 4562 bolt-in) plus business Form 1120-S, 1065, and 1120 calculators.
+- 50-state + DC plugin architecture (`sovereign.state-tax.v1`) with Wave 1 implemented in full.
+- Native IRS Pub 1345 tamper-evident Form 8879/8878/8879-S/8879-PE/8879-CORP e-sign engine.
 - Phase 1 IRS Software Developer MeF XML generator, business-rule validator, and pluggable Transmitter Adapter interface.
-- Client Copy, Accountant/Preparer Copy (with IRS line citations & SALY carryforwards), and print-ready HTML/PDF-ready output.
+- Client Copy, Accountant/Preparer Copy, and print-ready HTML/PDF-ready output.
 - Standalone `stax` CLI and local `127.0.0.1` Web UI with decoupled `TERMS_VERSION` clickwrap gate.
-- Compliance documents: ready-to-sign Markdown, printable HTML, plain text, and PDF drafts of the individual Form 1040, business/entity, and bookkeeping/CAS + payroll engagement letters (AICPA SSTS 2024 incl. SSTS 1.3 and 1.4, Circular 230), separate IRC section 7216 Consent to Disclose / Consent to Use forms with the verbatim Rev. Proc. 2013-14 section 5.04 statements, and the GLBA simplified privacy notice. Exposed through stax compliance, local API routes, and a Web UI panel.
-- Fail-closed Consent7216Gate: cloud, third-party, or BYOK AI disclosure of taxpayer return information is denied unless an unexpired, signed, purpose-specific, recipient-specific section 7216 consent is on file. Records live in an append-only SHA-256 hash-chained ledger; engagement-letter acceptance never counts as consent. Drafts are for CPA / counsel review and are not legal advice. See docs/COMPLIANCE_TEMPLATES.md.
+- Compliance documents: engagement letters, IRC section 7216 consents, and the GLBA simplified privacy notice, plus a fail-closed Consent7216Gate.
+
+### Tax-law updates
+
+- Versioned federal tax packs: 2024 (`FINAL`), 2025 (`FINAL`), and 2026 (`DRAFT` at initial release).
+- Louisiana IT-540 2024 multi-bracket tables and 2025 Act 11 flat 3% with `$12,500` / `$25,000` standard deduction.
