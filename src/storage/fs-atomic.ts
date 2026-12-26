@@ -16,7 +16,7 @@ import {
   unlinkSync,
   writeSync,
 } from 'node:fs';
-import { dirname, isAbsolute, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, resolve, sep } from 'node:path';
 import { fail } from '../core/errors.ts';
 
 const DEFAULT_MAX_FILE_BYTES = 10_485_760;
@@ -59,9 +59,8 @@ export function ensureSafeDir(dirPath: string): string {
 
 /** Atomically write UTF-8 text via temp file + fsync + rename (FM-006). */
 export function writeTextAtomic(filePath: string, content: string): void {
-  const resolved = resolve(filePath);
-  const parent = ensureSafeDir(dirname(resolved));
-  assertContainedPath(parent, resolved);
+  const parent = ensureSafeDir(dirname(resolve(filePath)));
+  const resolved = assertContainedPath(parent, resolve(parent, basename(filePath)));
   const tmpPath = resolve(parent, `.tmp-${process.pid}-${randomBytes(TMP_RANDOM_BYTES).toString('hex')}`);
   const flags = fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | (fsConstants.O_NOFOLLOW || 0);
   const fd = openSync(tmpPath, flags, FILE_MODE_PRIVATE);
