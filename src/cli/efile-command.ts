@@ -31,7 +31,11 @@ import {
   writeBytesAtomic,
   writeTextAtomic,
 } from '../storage/fs-atomic.ts';
-import type { CliIo } from './main.ts';
+/** Minimal CLI I/O stream interface (avoids circular import with main.ts). */
+export interface EfileCliIo {
+  readonly stdout: (text: string) => void;
+  readonly stderr: (text: string) => void;
+}
 import { getFlagValue } from './return-commands.ts';
 
 const ALLOWED_1040_VERSIONS: ReadonlySet<string> = new Set(IRS_1040_SCHEMA_VERSIONS);
@@ -99,7 +103,7 @@ function applyOfficeIpOverride(payload: Record<string, unknown>, officeIp: strin
 
 function dispatchGenerate(
   form: string,
-  payload: Record<string, unknown>,
+  payload: unknown,
   schemaVersion: Irs1040SchemaVersion,
 ): {
   readonly valid: boolean;
@@ -113,19 +117,19 @@ function dispatchGenerate(
   readonly issues: readonly { readonly severity: string; readonly ruleCode: string; readonly field: string; readonly message: string }[];
 } {
   if (form === '1040') {
-    const res = generateTy2026Form1040Mef({ ...(payload as unknown as Ty2026Form1040MefInput), schemaVersion });
+    const res = generateTy2026Form1040Mef({ ...(payload as Ty2026Form1040MefInput), schemaVersion });
     return { ...res, formType: '1040', version: res.returnVersion };
   }
   if (form === '4868') {
-    const res = generateTy2026Form4868Mef(payload as unknown as Ty2026Form4868MefInput);
+    const res = generateTy2026Form4868Mef(payload as Ty2026Form4868MefInput);
     return { ...res, formType: '4868', version: res.returnVersion };
   }
   if (form === 'IT-540') {
-    const res = generateLouisianaIt540Mef(payload as unknown as LouisianaIt540EfileInput);
+    const res = generateLouisianaIt540Mef(payload as LouisianaIt540EfileInput);
     return { ...res, formType: 'IT-540', version: res.stateSchemaVersionNum };
   }
   if (form === 'IT-540B') {
-    const res = generateLouisianaIt540BMef(payload as unknown as LouisianaIt540BEfileInput);
+    const res = generateLouisianaIt540BMef(payload as LouisianaIt540BEfileInput);
     return { ...res, formType: 'IT-540B', version: res.stateSchemaVersionNum };
   }
   fail('INVALID_INPUT', `Unsupported --form "${form}". Expected 1040, 4868, IT-540, or IT-540B.`);
@@ -133,7 +137,7 @@ function dispatchGenerate(
 
 function emitGenerateOutput(
   argv: readonly string[],
-  io: CliIo,
+  io: EfileCliIo,
   result: ReturnType<typeof dispatchGenerate>,
   written?: { readonly manifestPath: string; readonly xmlPath: string; readonly zipPath?: string },
 ): void {
@@ -156,7 +160,7 @@ function emitGenerateOutput(
   io.stdout(`[${tag}] ${result.formType} (${result.version}) SubmissionId=${result.submissionId} sha256=${result.submissionSha256.slice(0, 12)}`);
 }
 
-async function handleGenerate(argv: readonly string[], io: CliIo): Promise<number> {
+async function handleGenerate(argv: readonly string[], io: EfileCliIo): Promise<number> {
   const inputPath = getFlagValue(argv, '--input');
   if (!inputPath) {
     io.stderr('Missing required flag --input <spec.json>.');
@@ -179,7 +183,7 @@ async function handleGenerate(argv: readonly string[], io: CliIo): Promise<numbe
   return result.valid ? 0 : 1;
 }
 
-function handleValidateZip(inputPath: string, asJson: boolean, io: CliIo): number {
+function handleValidateZip(inputPath: string, asJson: boolean, io: EfileCliIo): number {
   const bytes = readSafeBytesOrNull(inputPath);
   if (bytes === null) fail('INVALID_INPUT', `ZIP file not found: ${inputPath}`);
   const report = inspectMefSubmissionZip(bytes);
@@ -188,7 +192,7 @@ function handleValidateZip(inputPath: string, asJson: boolean, io: CliIo): numbe
   return report.valid ? 0 : 1;
 }
 
-function handleValidateAck(inputPath: string, argv: readonly string[], asJson: boolean, io: CliIo): number {
+function handleValidateAck(inputPath: string, argv: readonly string[], asJson: boolean, io: EfileCliIo): number {
   const xml = readSafeTextOrNull(inputPath);
   if (xml === null) fail('INVALID_INPUT', `Acknowledgement XML not found: ${inputPath}`);
   const expectedRefundRaw = getFlagValue(argv, '--expected-refund-cents');
@@ -198,7 +202,7 @@ function handleValidateAck(inputPath: string, argv: readonly string[], asJson: b
   return 0;
 }
 
-function handleValidateSubmission(inputPath: string, asJson: boolean, io: CliIo): number {
+function handleValidateSubmission(inputPath: string, asJson: boolean, io: EfileCliIo): number {
   const xml = readSafeTextOrNull(inputPath);
   if (xml === null) fail('INVALID_INPUT', `XML file not found: ${inputPath}`);
   const report = validateTy2026MefXmlString(xml);
@@ -206,7 +210,7 @@ function handleValidateSubmission(inputPath: string, asJson: boolean, io: CliIo)
   return report.valid ? 0 : 1;
 }
 
-function handleValidate(argv: readonly string[], io: CliIo): number {
+function handleValidate(argv: readonly string[], io: EfileCliIo): number {
   const inputPath = getFlagValue(argv, '--input');
   if (!inputPath) {
     io.stderr('Missing required flag --input <file.xml|file.zip>.');
@@ -220,7 +224,7 @@ function handleValidate(argv: readonly string[], io: CliIo): number {
   fail('INVALID_INPUT', `Unsupported --type "${kind}". Expected submission, zip, or ack.`);
 }
 
-function handleAts(argv: readonly string[], io: CliIo): number {
+function handleAts(argv: readonly string[], io: EfileCliIo): number {
   const suiteRaw = getFlagValue(argv, '--suite') ?? 'all';
   if (!ALLOWED_SUITES.has(suiteRaw)) {
     fail('INVALID_INPUT', `Unsupported --suite "${suiteRaw}". Allowed: all, irs, la.`);
@@ -244,7 +248,7 @@ function handleAts(argv: readonly string[], io: CliIo): number {
 }
 
 /** Execute `stax efile <generate|validate|ats>` subcommands. */
-export async function executeEfileCommand(argv: readonly string[], io: CliIo): Promise<number> {
+export async function executeEfileCommand(argv: readonly string[], io: EfileCliIo): Promise<number> {
   const action = argv[1];
   if (!action || action === '--help' || action === '-h' || action === 'help') {
     io.stdout(formatEfileHelp());

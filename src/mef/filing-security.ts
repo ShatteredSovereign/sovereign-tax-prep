@@ -73,9 +73,14 @@ const RESERVED_IPV4_CIDRS: readonly (readonly [number, number])[] = [
 function parseIpv4Uint32(ip: string): number | null {
   const parts = ip.split('.');
   if (parts.length !== 4) return null;
-  const nums = parts.map((p) => (/^[0-9]{1,3}$/.test(p) ? Number(p) : -1));
-  if (nums.some((n) => n < 0 || n > 255)) return null;
-  return (((nums[0] ?? 0) << 24) | ((nums[1] ?? 0) << 16) | ((nums[2] ?? 0) << 8) | (nums[3] ?? 0)) >>> 0;
+  let value = 0;
+  for (const part of parts) {
+    if (!/^[0-9]{1,3}$/.test(part)) return null;
+    const octet = Number(part);
+    if (octet > 255) return null;
+    value = ((value << 8) | octet) >>> 0;
+  }
+  return value;
 }
 
 function isPrivateOrReservedIpv4(ip: string): boolean {

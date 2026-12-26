@@ -63,12 +63,13 @@ export function buildAtsFilingSecurity(officeIp = ATS_TEST_OFFICE_IP): FilingSec
   };
 }
 
-function makeTaxpayer(firstName: string, lastName: string, ssn: string, dob: string, state = 'LA'): TaxpayerIdentity {
+function makeTaxpayer(p: { readonly firstName: string; readonly lastName: string; readonly ssn: string; readonly dob: string; readonly state?: string }): TaxpayerIdentity {
+  const state = p.state ?? 'LA';
   return {
-    firstName,
-    lastName,
-    ssn,
-    dob,
+    firstName: p.firstName,
+    lastName: p.lastName,
+    ssn: p.ssn,
+    dob: p.dob,
     streetAddress: '400 Test Scenario Way',
     city: state === 'LA' ? 'Lake Charles' : 'Houston',
     state,
@@ -106,7 +107,7 @@ function buildIrsAtsScenarios1To3(schemaVersion: Irs1040SchemaVersion, sec: Fili
         filingSecurity: sec,
         returnInput: base1040({
           filingStatus: 'single',
-          taxpayer: makeTaxpayer('Sadie', 'Long', '400-00-1032', '1980-05-14'),
+          taxpayer: makeTaxpayer({ firstName: 'Sadie', lastName: 'Long', ssn: '400-00-1032', dob: '1980-05-14' }),
           w2s: [
             { employerName: 'Bayou Tech Inc', employerEin: '11-1111111', wagesCents: dollars(58_000), federalWithheldCents: dollars(6_800), socialSecurityWagesCents: dollars(58_000), medicareWagesCents: dollars(58_000) },
             { employerName: 'Gulf Consulting LLC', employerEin: '22-2222222', wagesCents: dollars(14_000), federalWithheldCents: dollars(1_400), socialSecurityWagesCents: dollars(14_000), medicareWagesCents: dollars(14_000) },
@@ -132,8 +133,8 @@ function buildIrsAtsScenarios1To3(schemaVersion: Irs1040SchemaVersion, sec: Fili
         filingSecurity: sec,
         returnInput: base1040({
           filingStatus: 'mfj',
-          taxpayer: makeTaxpayer('James', 'Brown', '400-00-1038', '1978-08-02'),
-          spouse: makeTaxpayer('June', 'Brown', '400-00-1039', '1979-03-19'),
+          taxpayer: makeTaxpayer({ firstName: 'James', lastName: 'Brown', ssn: '400-00-1038', dob: '1978-08-02' }),
+          spouse: makeTaxpayer({ firstName: 'June', lastName: 'Brown', ssn: '400-00-1039', dob: '1979-03-19' }),
           dependents: [{ firstName: 'Sam', lastName: 'Brown', ssn: '400-00-1040', relationship: 'son', ageAtYearEnd: 16, qualifyingChildForCtc: true }],
           w2s: [
             { employerName: 'AgriCoop Services', employerEin: '44-4444444', wagesCents: dollars(92_000), federalWithheldCents: dollars(11_500), socialSecurityWagesCents: dollars(92_000), medicareWagesCents: dollars(92_000) },
@@ -165,7 +166,7 @@ function buildIrsAtsScenario3(schemaVersion: Irs1040SchemaVersion, sec: FilingSe
         filingSecurity: sec,
         returnInput: base1040({
           filingStatus: 'single',
-          taxpayer: makeTaxpayer('Lynette', 'Heather', '400-00-1035', '1968-10-02'),
+          taxpayer: makeTaxpayer({ firstName: 'Lynette', lastName: 'Heather', ssn: '400-00-1035', dob: '1968-10-02' }),
           forms1099R: [{ payerName: 'National Retirement Trust', grossDistributionCents: dollars(32_000), taxableAmountCents: dollars(32_000), federalWithheldCents: dollars(3_200) }],
           forms1099B: [{ description: 'Index ETF', dateAcquired: '2022-01-10', dateSold: '2026-06-15', proceedsCents: dollars(18_000), costBasisCents: dollars(12_000), term: 'long', basisReportedToIrs: true }],
           scheduleEProperties: [{ propertyAddress: '210 Bayou Ln, Lake Charles, LA 70601', rentsReceivedCents: dollars(19_200), expensesCents: dollars(11_400) }],
@@ -195,7 +196,7 @@ function buildIrsAtsScenarios4To6(schemaVersion: Irs1040SchemaVersion, sec: Fili
         filingSecurity: sec,
         returnInput: base1040({
           filingStatus: 'hoh',
-          taxpayer: makeTaxpayer('Elena', 'Vance', '400-00-1044', '1991-04-12'),
+          taxpayer: makeTaxpayer({ firstName: 'Elena', lastName: 'Vance', ssn: '400-00-1044', dob: '1991-04-12' }),
           dependents: [{ firstName: 'Maya', lastName: 'Vance', ssn: '400-00-1045', relationship: 'daughter', ageAtYearEnd: 6, qualifyingChildForCtc: true, qualifyingChildForEitc: true }],
           w2s: [{ employerName: 'Regional Medical Center', employerEin: '55-5555555', wagesCents: dollars(34_500), federalWithheldCents: dollars(2_400), socialSecurityWagesCents: dollars(34_500), medicareWagesCents: dollars(34_500) }],
         }),
@@ -220,7 +221,7 @@ function buildIrsAtsScenarios4To6(schemaVersion: Irs1040SchemaVersion, sec: Fili
         filingSecurity: sec,
         returnInput: base1040({
           filingStatus: 'single',
-          taxpayer: makeTaxpayer('Marcus', 'Reed', '400-00-1055', '1988-11-09'),
+          taxpayer: makeTaxpayer({ firstName: 'Marcus', lastName: 'Reed', ssn: '400-00-1055', dob: '1988-11-09' }),
           w2s: [{ employerName: 'Port Logistics Corp', employerEin: '77-7777777', wagesCents: dollars(48_000), federalWithheldCents: dollars(7_200), socialSecurityWagesCents: dollars(48_000), medicareWagesCents: dollars(48_000) }],
         }),
         supplemental: {
@@ -244,7 +245,7 @@ function buildIrsAtsScenarios4To6(schemaVersion: Irs1040SchemaVersion, sec: Fili
         filingSecurity: sec,
         returnInput: base1040({
           filingStatus: 'single',
-          taxpayer: makeTaxpayer('Jeremy', 'Davidson', '400-00-1059', '2008-01-20'),
+          taxpayer: makeTaxpayer({ firstName: 'Jeremy', lastName: 'Davidson', ssn: '400-00-1059', dob: '2008-01-20' }),
           w2s: [{ employerName: 'Riverfront Gaming LLC', employerEin: '88-8888888', wagesCents: dollars(22_000), federalWithheldCents: dollars(2_200), socialSecurityWagesCents: dollars(22_000), medicareWagesCents: dollars(22_000) }],
           scheduleK1s: [{ entityName: 'Delta Wager Partners LP', entityEin: '72-1234567', entityType: '1065', ordinaryBusinessIncomeCents: dollars(9_500) }],
         }),
@@ -273,7 +274,7 @@ export function buildIrsAtsForm4868Scenario(): { readonly id: string; readonly l
       originatorType: 'ERO',
       software: ATS_SOFTWARE_CONFIG,
       filingSecurity: buildAtsFilingSecurity(),
-      primaryTaxpayer: makeTaxpayer('Teresa', 'Morehouse', '400-00-1042', '1975-06-30'),
+      primaryTaxpayer: makeTaxpayer({ firstName: 'Teresa', lastName: 'Morehouse', ssn: '400-00-1042', dob: '1975-06-30' }),
       totalTaxLiabilityCents: dollars(18_500),
       totalPaymentsCents: dollars(14_500),
       balanceDueCents: dollars(4_000),
@@ -295,7 +296,7 @@ export function buildLouisianaAtsScenarios(linkedFederalXml?: string): {
   readonly it540b: readonly { readonly id: string; readonly label: string; readonly input: LouisianaIt540BEfileInput }[];
 } {
   const sec = buildAtsFilingSecurity();
-  const residentTp = makeTaxpayer('Camille', 'Broussard', '400-00-2001', '1984-02-11', 'LA');
+  const residentTp = makeTaxpayer({ firstName: 'Camille', lastName: 'Broussard', ssn: '400-00-2001', dob: '1984-02-11', state: 'LA' });
   const residentFed = computeForm1040(base1040({
     filingStatus: 'single',
     taxpayer: residentTp,
@@ -330,7 +331,7 @@ export function buildLouisianaAtsScenarios(linkedFederalXml?: string): {
           returnTimestamp: ATS_TEST_TIMESTAMP,
           software: ATS_SOFTWARE_CONFIG,
           filingSecurity: sec,
-          primaryTaxpayer: makeTaxpayer('Travis', 'Galloway', '400-00-2002', '1982-09-05', 'TX'),
+          primaryTaxpayer: makeTaxpayer({ firstName: 'Travis', lastName: 'Galloway', ssn: '400-00-2002', dob: '1982-09-05', state: 'TX' }),
           it540bInput: {
             taxYear: 2026,
             filingStatus: 'single',
@@ -349,8 +350,8 @@ export function buildLouisianaAtsScenarios(linkedFederalXml?: string): {
           returnTimestamp: ATS_TEST_TIMESTAMP,
           software: ATS_SOFTWARE_CONFIG,
           filingSecurity: sec,
-          primaryTaxpayer: makeTaxpayer('Claire', 'Fontenot', '400-00-2003', '1986-07-18', 'LA'),
-          spouse: makeTaxpayer('David', 'Fontenot', '400-00-2004', '1985-12-03', 'LA'),
+          primaryTaxpayer: makeTaxpayer({ firstName: 'Claire', lastName: 'Fontenot', ssn: '400-00-2003', dob: '1986-07-18', state: 'LA' }),
+          spouse: makeTaxpayer({ firstName: 'David', lastName: 'Fontenot', ssn: '400-00-2004', dob: '1985-12-03', state: 'LA' }),
           it540bInput: {
             taxYear: 2026,
             filingStatus: 'mfj',

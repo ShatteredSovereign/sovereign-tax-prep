@@ -230,37 +230,44 @@ function validateZipRequiredEntries(entries: readonly InspectedZipEntry[], error
   }
 }
 
+function readOneZipEntry(
+  bytes: Uint8Array,
+  view: DataView,
+  pos: number,
+): { readonly entry?: InspectedZipEntry; readonly nextPos: number; readonly error?: string } {
+  if (pos + 30 > bytes.byteLength) return { nextPos: bytes.byteLength, error: 'Truncated ZIP local file header.' };
+  const crc = view.getUint32(pos + 14, true);
+  const size = view.getUint32(pos + 18, true);
+  const nameLen = view.getUint16(pos + 26, true);
+  const extraLen = view.getUint16(pos + 28, true);
+  const dataStart = pos + 30 + nameLen + extraLen;
+  if (dataStart + size > bytes.byteLength) return { nextPos: bytes.byteLength, error: 'Truncated ZIP entry payload.' };
+  const name = new TextDecoder().decode(bytes.subarray(pos + 30, pos + 30 + nameLen));
+  const entryBytes = bytes.subarray(dataStart, dataStart + size);
+  const crcValid = computeCrc32(entryBytes) === crc;
+  return {
+    entry: { name, size, crc32: crc, crcValid, bytes: entryBytes },
+    nextPos: dataStart + size,
+    ...(crcValid ? {} : { error: `CRC32 mismatch on entry ${name}.` }),
+  };
+}
+
 /** Inspect and validate a stored MeF submission ZIP archive (entries, CRC32, directory layout, XML declaration). */
 export function inspectMefSubmissionZip(bytes: Uint8Array): InspectedMefZip {
-  const errors: string[] = [];
-  const entries: InspectedZipEntry[] = [];
   if (bytes.byteLength < 22 || bytes.byteLength > MAX_TOTAL_ZIP_BYTES) {
     return { valid: false, entries: [], errors: ['ZIP archive size is invalid or exceeds safety cap.'] };
   }
+  const errors: string[] = [];
+  const entries: InspectedZipEntry[] = [];
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let pos = 0;
-  const decoder = new TextDecoder();
 
   while (pos + 4 <= bytes.byteLength && view.getUint32(pos, true) === LOCAL_FILE_SIG) {
-    if (pos + 30 > bytes.byteLength) {
-      errors.push('Truncated ZIP local file header.');
-      break;
-    }
-    const crc = view.getUint32(pos + 14, true);
-    const size = view.getUint32(pos + 18, true);
-    const nameLen = view.getUint16(pos + 26, true);
-    const extraLen = view.getUint16(pos + 28, true);
-    const dataStart = pos + 30 + nameLen + extraLen;
-    if (dataStart + size > bytes.byteLength) {
-      errors.push('Truncated ZIP entry payload.');
-      break;
-    }
-    const name = decoder.decode(bytes.subarray(pos + 30, pos + 30 + nameLen));
-    const entryBytes = bytes.subarray(dataStart, dataStart + size);
-    const crcValid = computeCrc32(entryBytes) === crc;
-    if (!crcValid) errors.push(`CRC32 mismatch on entry ${name}.`);
-    entries.push({ name, size, crc32: crc, crcValid, bytes: entryBytes });
-    pos = dataStart + size;
+    const step = readOneZipEntry(bytes, view, pos);
+    if (step.error) errors.push(step.error);
+    if (!step.entry) break;
+    entries.push(step.entry);
+    pos = step.nextPos;
   }
 
   validateZipRequiredEntries(entries, errors);
