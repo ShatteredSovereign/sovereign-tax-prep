@@ -218,9 +218,13 @@ export interface Form1040Input {
   readonly foreignTaxCreditCents?: Cents;
   readonly useIrsTaxTable?: boolean;
   readonly otherAdjustmentsToIncomeCents?: Cents;
+  readonly selfEmployedHealthInsuranceCents?: Cents;
+  readonly selfEmployedRetirementPlanCents?: Cents;
   readonly estimatedTaxPaymentsCents?: Cents;
   readonly retirementSaverContributionsCents?: Cents;
   readonly priorYearSaly?: PriorYearSalyInfo;
+  readonly stateWithheldCents?: Cents;
+  readonly stateEstimatedPaymentsCents?: Cents;
 }
 
 /** Type `CalculationTraceEntry`. */

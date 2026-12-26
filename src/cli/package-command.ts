@@ -14,8 +14,8 @@ import {
   type DeliveryPackageFormat,
   type DeliveryPackageType,
 } from '../packages/index.ts';
-import { getStatePlugin } from '../states/catalog.ts';
 import { readSafeTextOrNull } from '../storage/fs-atomic.ts';
+import { computeOptionalStateReturn } from '../states/payments.ts';
 import { getCrossHintForInputPath } from './help-links.ts';
 import { getFlagValue } from './return-commands.ts';
 
@@ -46,17 +46,19 @@ function loadInputJson(filePath: string): Form1040Input {
   if (hint) fail('INVALID_INPUT', hint);
   const raw = readSafeTextOrNull(filePath);
   if (raw === null) fail('INVALID_INPUT', `Input file not found: ${filePath}`);
-  const parsed: unknown = JSON.parse(raw);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch {
+    fail('INVALID_INPUT', `Input file is not valid JSON: ${filePath}`);
+  }
   assertSafeJsonObject(parsed);
   return parsed as Form1040Input;
 }
 
 function buildPackageByType(type: DeliveryPackageType, input: Form1040Input, args: readonly string[]): AnyDeliveryPackage {
   const federal = computeForm1040(input);
-  const stateCode = getFlagValue(args, '--state');
-  const state = stateCode
-    ? getStatePlugin(stateCode).computeIndividual({ taxYear: input.taxYear, filingStatus: input.filingStatus, federal })
-    : undefined;
+  const state = computeOptionalStateReturn(input, federal, getFlagValue(args, '--state'));
   const maskTin = !args.includes('--unmask-tin');
   const pkgInput = {
     federal,

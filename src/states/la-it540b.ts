@@ -4,8 +4,9 @@
  * with src/states/louisiana.ts:
  * - 2024 (FINAL): 1.85% / 3.50% / 4.25% tiered rates with bottom-up combined exemption
  *   ($4,500 Single/MFS, $9,000 MFJ/HOH/QSS + $1,000/dep) prorated by laRatio.
- * - 2025 (FINAL) & 2026 (DRAFT): Act 11 (2024 3rd Ex. Sess., effective Jan 1, 2025) flat 3.0% rate
- *   with $12,500 Single/MFS or $25,000 MFJ/HOH/QSS standard deduction prorated by laRatio.
+ * - 2025 (FINAL): Act 11 flat 3.00% with $12,500 / $25,000 standard deduction prorated by laRatio.
+ * - 2026 (FINAL): Act 11 flat 3.00% Form IT-540 rate with CPI-indexed $12,875 / $25,750 standard
+ *   deduction. 3.09% is Louisiana payroll withholding only, not Form IT-540/IT-540B.
  */
 import { fail } from '../core/errors.ts';
 import { applyRateBps, clampMinZero, computeBracketTax, dollars, roundToDollarCents, type Cents, type RateBracket } from '../core/money.ts';
@@ -28,8 +29,10 @@ const LA_2024_RATE_1_BPS = 185;
 const LA_2024_RATE_2_BPS = 350;
 const LA_2024_RATE_3_BPS = 425;
 
-const LA_ACT11_STD_JOINT = 25_000;
-const LA_ACT11_STD_SINGLE = 12_500;
+const LA_ACT11_STD_JOINT_2025 = 25_000;
+const LA_ACT11_STD_SINGLE_2025 = 12_500;
+const LA_ACT11_STD_JOINT_2026 = 25_750;
+const LA_ACT11_STD_SINGLE_2026 = 12_875;
 const LA_ACT11_FLAT_RATE_BPS = 300;
 
 /** Residency status for Louisiana Form IT-540B. */
@@ -164,7 +167,9 @@ function computeLa2025PlusIt540BTax(
   laRatio: number,
 ): { fullYearDeduction: Cents; proratedDeduction: Cents; taxable: Cents; tax: Cents; note: string } {
   const isJointOrHoh = filingStatus === 'mfj' || filingStatus === 'hoh' || filingStatus === 'qss';
-  const fullYearDeduction = isJointOrHoh ? dollars(LA_ACT11_STD_JOINT) : dollars(LA_ACT11_STD_SINGLE);
+  const jointStd = taxYear === TAX_YEAR_2026 ? LA_ACT11_STD_JOINT_2026 : LA_ACT11_STD_JOINT_2025;
+  const singleStd = taxYear === TAX_YEAR_2026 ? LA_ACT11_STD_SINGLE_2026 : LA_ACT11_STD_SINGLE_2025;
+  const fullYearDeduction = isJointOrHoh ? dollars(jointStd) : dollars(singleStd);
   const proratedDeduction = Math.round(fullYearDeduction * laRatio);
   const taxable = clampMinZero(stateAgiCents - proratedDeduction);
   const tax = applyRateBps(taxable, LA_ACT11_FLAT_RATE_BPS);
@@ -173,7 +178,7 @@ function computeLa2025PlusIt540BTax(
     proratedDeduction,
     taxable,
     tax,
-    note: `${taxYear} LA IT-540B Act 11 reform: flat 3.0% rate with $${isJointOrHoh ? '25,000' : '12,500'} standard deduction prorated by ${(laRatio * 100).toFixed(2)}%.`,
+    note: `${taxYear} LA IT-540B Act 11: flat 3.00% rate with $${isJointOrHoh ? String(jointStd) : String(singleStd)} standard deduction prorated by ${(laRatio * 100).toFixed(2)}%.`,
   };
 }
 
@@ -202,7 +207,7 @@ export function computeLaIt540B(input: LaIt540BInput): LaIt540BResult {
     formId: 'IT-540B',
     residencyStatus: input.residencyStatus,
     taxYear: input.taxYear,
-    packStatus: input.taxYear === TAX_YEAR_2026 ? 'DRAFT' : 'FINAL',
+    packStatus: 'FINAL',
     hasIndividualIncomeTax: true,
     federalAgiCents: input.federalAgiCents,
     louisianaSourceAgiCents: input.louisianaSourceAgiCents,

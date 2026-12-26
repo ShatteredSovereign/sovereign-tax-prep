@@ -69,7 +69,10 @@ export function computeScheduleSe(
   };
 }
 
-/** Form 8995 QBI Deduction: lesser of 20% QBI or 20% of (taxable income before QBI minus net capital gain). */
+/**
+ * Form 8995 QBI Deduction: lesser of 20% QBI or 20% of (taxable income before QBI minus net capital gain).
+ * Callers must pass QBI already reduced by deductible half of SE tax, SE health insurance, and SE retirement (IRC §199A).
+ */
 export function computeQbiDeduction(params: {
   readonly currentYearQbiCents: Cents;
   readonly priorYearQbiLossCents: Cents;

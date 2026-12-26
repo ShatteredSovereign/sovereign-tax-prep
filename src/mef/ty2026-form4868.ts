@@ -23,7 +23,8 @@ const ASCII_ZERO = 48;
 const CHECKSUM_MOD = 10;
 
 /** Strip all non-digit characters from a TIN/phone string. */
-export function digitsOnly(value: string): string {
+export function digitsOnly(value: unknown): string {
+  if (typeof value !== 'string') return '';
   return value.replace(/[^0-9]/g, '');
 }
 
@@ -38,7 +39,7 @@ export function isValidAbaRoutingNumber(rtn: string): boolean {
 }
 
 /** Check IRS Pub 1436 ATS SSN rule (R0000-129-01 / R0000-130-01): 4th and 5th digits must be "00". */
-export function isAtsTestSsn(ssn: string): boolean {
+export function isAtsTestSsn(ssn: unknown): boolean {
   const d = digitsOnly(ssn);
   return isValidSsn(d) && d.slice(3, 5) === '00';
 }
@@ -56,16 +57,24 @@ export function validateSoftwareConfig(software: MefSoftwareConfig, issues: MefV
   }
 }
 
-/** Validate taxpayer identity block including ATS test SSN rule and XML safety. */
-export function validateTaxpayerBlock(
-  tp: TaxpayerIdentity,
-  prefix: string,
-  mode: 'ATS' | 'PRODUCTION',
-  issues: MefValidationIssue[],
-): void {
-  if (!isValidSsn(tp.ssn)) {
-    issues.push({ severity: 'error', ruleCode: 'MEF-SSN-001', field: `${prefix}.ssn`, message: 'Invalid 9-digit SSN.' });
-  } else if (mode === 'ATS' && !isAtsTestSsn(tp.ssn)) {
+function taxpayerSsn(tp: unknown): unknown {
+  if (tp === null || tp === undefined || typeof tp !== 'object') return undefined;
+  return (tp as { readonly ssn?: unknown }).ssn;
+}
+
+function taxpayerTextField(tp: unknown, key: string): string {
+  if (tp === null || tp === undefined || typeof tp !== 'object') return '';
+  const value = (tp as Record<string, unknown>)[key];
+  return typeof value === 'string' ? value : '';
+}
+
+function validateTaxpayerSsn(tp: unknown, prefix: string, mode: 'ATS' | 'PRODUCTION', issues: MefValidationIssue[]): void {
+  const ssn = taxpayerSsn(tp);
+  if (!isValidSsn(ssn)) {
+    issues.push({ severity: 'error', ruleCode: 'MEF-SSN-001', field: `${prefix}.ssn`, message: `${prefix}.ssn is required and must be a valid 9-digit SSN.` });
+    return;
+  }
+  if (mode === 'ATS' && !isAtsTestSsn(ssn)) {
     issues.push({
       severity: 'error',
       ruleCode: 'R0000-129-01',
@@ -73,10 +82,18 @@ export function validateTaxpayerBlock(
       message: 'ATS mode requires IRS test SSNs with "00" as the 4th and 5th digits (Pub 1436).',
     });
   }
-  const fields: readonly (readonly [string, string])[] = [
-    ['firstName', tp.firstName], ['lastName', tp.lastName], ['streetAddress', tp.streetAddress], ['city', tp.city],
-  ];
-  for (const [name, val] of fields) {
+}
+
+/** Validate taxpayer identity block including ATS test SSN rule and XML safety. */
+export function validateTaxpayerBlock(
+  tp: TaxpayerIdentity,
+  prefix: string,
+  mode: 'ATS' | 'PRODUCTION',
+  issues: MefValidationIssue[],
+): void {
+  validateTaxpayerSsn(tp, prefix, mode, issues);
+  for (const name of ['firstName', 'lastName', 'streetAddress', 'city'] as const) {
+    const val = taxpayerTextField(tp, name);
     if (val.trim().length === 0 || containsUnsafeXmlCharacters(val)) {
       issues.push({ severity: 'error', ruleCode: 'MEF-TXT-002', field: `${prefix}.${name}`, message: `Invalid or unsafe XML characters in ${prefix}.${name}.` });
     }

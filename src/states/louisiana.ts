@@ -5,7 +5,8 @@
  *     with bottom-up combined exemption+standard deduction ($4,500/$9,000 + $1,000/dep),
  *     $250 tax-table steps through $51,000 ($101,000 MFJ/QSS), plus 4.25% of excess.
  *   * 2025: Act 11 reform — flat 3.0% rate with $12,500 Single / $25,000 MFJ standard deduction.
- *   * 2026: Draft Act 11 flat 3.0% pack.
+ *   * 2026: Act 11 flat 3.00% Form IT-540 rate with CPI-indexed $12,875 Single / $25,750 MFJ
+ *     standard deduction. 3.09% is Louisiana payroll withholding only, not Form IT-540.
  * - CIFT-620 Corporate Income & Franchise Tax (2024 tiered; 2025 Act 6 flat 5.5%; 2026 franchise tax repeal).
  * - IT-565 Partnership Return.
  */
@@ -29,8 +30,10 @@ const LA_2024_TABLE_HALF_STEP = 125;
 const LA_2024_RATE_1_BPS = 185;
 const LA_2024_RATE_2_BPS = 350;
 const LA_2024_RATE_3_BPS = 425;
-const LA_ACT11_STD_JOINT = 25_000;
-const LA_ACT11_STD_SINGLE = 12_500;
+const LA_ACT11_STD_JOINT_2025 = 25_000;
+const LA_ACT11_STD_SINGLE_2025 = 12_500;
+const LA_ACT11_STD_JOINT_2026 = 25_750;
+const LA_ACT11_STD_SINGLE_2026 = 12_875;
 const LA_ACT11_FLAT_RATE_BPS = 300;
 const LA_CORP_BRACKET_1 = 50_000;
 const LA_CORP_BRACKET_2 = 150_000;
@@ -104,14 +107,16 @@ function computeLa2025PlusIndividual(input: StateIndividualInput, stateAgiCents:
   note: string;
 } {
   const isJointOrHoh = input.filingStatus === 'mfj' || input.filingStatus === 'hoh' || input.filingStatus === 'qss';
-  const deduction = isJointOrHoh ? dollars(LA_ACT11_STD_JOINT) : dollars(LA_ACT11_STD_SINGLE);
+  const jointStd = input.taxYear === TAX_YEAR_2026 ? LA_ACT11_STD_JOINT_2026 : LA_ACT11_STD_JOINT_2025;
+  const singleStd = input.taxYear === TAX_YEAR_2026 ? LA_ACT11_STD_SINGLE_2026 : LA_ACT11_STD_SINGLE_2025;
+  const deduction = isJointOrHoh ? dollars(jointStd) : dollars(singleStd);
   const taxable = clampMinZero(stateAgiCents - deduction);
-  const tax = applyRateBps(taxable, LA_ACT11_FLAT_RATE_BPS); // Flat 3.0% per LA Act 11 (2024 3rd Ex. Sess.)
+  const tax = applyRateBps(taxable, LA_ACT11_FLAT_RATE_BPS); // Flat 3.00% Form IT-540 (not 3.09% payroll withholding)
   return {
     deduction,
     taxable,
     tax,
-    note: `${input.taxYear} LA IT-540 Act 11 reform: flat 3.0% rate with $${isJointOrHoh ? '25,000' : '12,500'} standard deduction.`,
+    note: `${input.taxYear} LA IT-540 Act 11: flat 3.00% rate with $${isJointOrHoh ? String(jointStd) : String(singleStd)} standard deduction.`,
   };
 }
 
@@ -124,7 +129,7 @@ function computeLaIndividual(input: StateIndividualInput): StateIndividualResult
     stateCode: 'LA',
     formId: 'IT-540',
     taxYear: input.taxYear,
-    packStatus: input.taxYear === TAX_YEAR_2026 ? 'DRAFT' : 'FINAL',
+    packStatus: 'FINAL',
     hasIndividualIncomeTax: true,
     stateAgiCents,
     stateDeductionCents: calc.deduction,

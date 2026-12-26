@@ -68,6 +68,16 @@ describe('50-State + DC Plugin Architecture (sovereign.state-tax.v1) & Wave 1', 
     const la2025Mfj = la.computeIndividual({ taxYear: 2025, filingStatus: 'mfj', federal: sampleFederal(2025, 'mfj', 125_000) });
     assert.equal(la2025Mfj.stateDeductionCents, dollars(25_000));
     assert.equal(la2025Mfj.stateTaxCents, dollars(3_000));
+
+    // 2026 Act 11 Form IT-540: 3.00% (not 3.09% withholding) with $12,875 / $25,750 std ded
+    const la2026Single = la.computeIndividual({ taxYear: 2026, filingStatus: 'single', federal: sampleFederal(2026, 'single', 90_000) });
+    assert.equal(la2026Single.packStatus, 'FINAL');
+    assert.equal(la2026Single.stateDeductionCents, dollars(12_875));
+    assert.equal(la2026Single.stateTaxableIncomeCents, dollars(77_125));
+    assert.equal(la2026Single.stateTaxCents, 231_375); // 3.00% of $77,125
+    const la2026Mfj = la.computeIndividual({ taxYear: 2026, filingStatus: 'mfj', federal: sampleFederal(2026, 'mfj', 125_000) });
+    assert.equal(la2026Mfj.stateDeductionCents, dollars(25_750));
+    assert.equal(la2026Mfj.stateTaxCents, 297_750); // 3.00% of $99,250
   });
 
   it('computes Louisiana CIFT-620 (2024 tiered, 2025 Act 6 flat 5.5%, 2026 franchise repeal) & IT-565', () => {

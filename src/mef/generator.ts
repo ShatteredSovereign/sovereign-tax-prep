@@ -3,6 +3,7 @@
  */
 import { createHash } from 'node:crypto';
 import { fail } from '../core/errors.ts';
+import { digitsOnly, isValidSsn } from '../core/identity.ts';
 import { toWholeDollars } from '../core/money.ts';
 import type { BusinessReturnResult } from '../federal/business.ts';
 import type { Form1040Input, Form1040Result } from '../federal/types.ts';
@@ -31,15 +32,7 @@ function xmlTag(name: string, value: string | number): string {
   return `<${name}>${escapeXml(String(value))}</${name}>`;
 }
 
-function digitsOnly(value: string): string {
-  return value.replace(/[^0-9]/g, '');
-}
-
-/** Validate a 9-digit US Social Security Number format. */
-export function isValidSsn(ssn: string): boolean {
-  const d = digitsOnly(ssn);
-  return d.length === 9 && !/^0{9}$/.test(d) && !d.startsWith('000') && !d.startsWith('9');
-}
+export { isValidSsn };
 
 /** Validate a 9-digit Employer Identification Number format. */
 export function isValidEin(ein: string): boolean {
@@ -95,14 +88,23 @@ function validateFilingMode(input: Form1040Input, issues: MefValidationIssue[]):
   }
 }
 
+function identitySsn(value: unknown): unknown {
+  if (value === null || value === undefined || typeof value !== 'object') return undefined;
+  return (value as { readonly ssn?: unknown }).ssn;
+}
+
+function hasValidIdentitySsn(value: unknown): boolean {
+  return isValidSsn(identitySsn(value));
+}
+
 /** Validate Form 1040 input and MeF config against core IRS business rules. */
 export function validateMef1040(input: Form1040Input, config: MefSoftwareConfig): readonly MefValidationIssue[] {
   const issues: MefValidationIssue[] = [];
   validateConfig(config, issues);
-  if (!isValidSsn(input.taxpayer.ssn)) {
-    issues.push({ severity: 'error', ruleCode: 'IND-001', field: 'taxpayer.ssn', message: 'Primary taxpayer SSN must be 9 valid digits.' });
+  if (!hasValidIdentitySsn(input.taxpayer)) {
+    issues.push({ severity: 'error', ruleCode: 'IND-001', field: 'taxpayer.ssn', message: 'taxpayer.ssn is required and must be a valid 9-digit SSN.' });
   }
-  if (input.filingStatus === 'mfj' && (!input.spouse || !isValidSsn(input.spouse.ssn))) {
+  if (input.filingStatus === 'mfj' && !hasValidIdentitySsn(input.spouse)) {
     issues.push({ severity: 'error', ruleCode: 'IND-002', field: 'spouse.ssn', message: 'MFJ return requires valid spouse identity and 9-digit SSN.' });
   }
   validateFilingMode(input, issues);
@@ -131,6 +133,35 @@ function buildSignatureHeaderXml(input: Form1040Input): string {
   return '';
 }
 
+function optionalTaxpayer(input: Form1040Input): Form1040Input['taxpayer'] | undefined {
+  const raw: unknown = input.taxpayer;
+  if (raw === null || raw === undefined || typeof raw !== 'object') return undefined;
+  return input.taxpayer;
+}
+
+function taxpayerText(tp: Form1040Input['taxpayer'] | undefined, key: 'firstName' | 'lastName' | 'streetAddress' | 'city' | 'state' | 'zip' | 'ssn'): string {
+  if (tp === undefined) return '';
+  const value: unknown = tp[key];
+  return typeof value === 'string' ? value : '';
+}
+
+function buildFilerXml(input: Form1040Input): string {
+  const tp = optionalTaxpayer(input);
+  const name = `${taxpayerText(tp, 'firstName')} ${taxpayerText(tp, 'lastName')}`.trim();
+  return [
+    '    <Filer>',
+    `      ${xmlTag('PrimarySSN', digitsOnly(taxpayerText(tp, 'ssn')))}`,
+    `      ${xmlTag('NameLine1Txt', name)}`,
+    '      <USAddress>',
+    `        ${xmlTag('AddressLine1Txt', taxpayerText(tp, 'streetAddress'))}`,
+    `        ${xmlTag('CityNm', taxpayerText(tp, 'city'))}`,
+    `        ${xmlTag('StateAbbreviationCd', taxpayerText(tp, 'state').toUpperCase())}`,
+    `        ${xmlTag('ZIPCd', taxpayerText(tp, 'zip'))}`,
+    '      </USAddress>',
+    '    </Filer>',
+  ].join('\n');
+}
+
 function build1040HeaderXml(input: Form1040Input, config: MefSoftwareConfig): string {
   return [
     '  <ReturnHeader binaryAttachmentCnt="0">',
@@ -143,16 +174,7 @@ function build1040HeaderXml(input: Form1040Input, config: MefSoftwareConfig): st
     `      ${xmlTag('OriginatorTypeCd', input.filingMode === 'diy' ? 'OnlineFiler' : 'ERO')}`,
     '    </OriginatorGrp>',
     `    ${xmlTag('ReturnTypeCd', '1040')}`,
-    '    <Filer>',
-    `      ${xmlTag('PrimarySSN', digitsOnly(input.taxpayer.ssn))}`,
-    `      ${xmlTag('NameLine1Txt', `${input.taxpayer.firstName} ${input.taxpayer.lastName}`)}`,
-    '      <USAddress>',
-    `        ${xmlTag('AddressLine1Txt', input.taxpayer.streetAddress)}`,
-    `        ${xmlTag('CityNm', input.taxpayer.city)}`,
-    `        ${xmlTag('StateAbbreviationCd', input.taxpayer.state.toUpperCase())}`,
-    `        ${xmlTag('ZIPCd', input.taxpayer.zip)}`,
-    '      </USAddress>',
-    '    </Filer>',
+    buildFilerXml(input),
     buildSignatureHeaderXml(input),
     '  </ReturnHeader>',
   ].filter((l) => l.length > 0).join('\n');

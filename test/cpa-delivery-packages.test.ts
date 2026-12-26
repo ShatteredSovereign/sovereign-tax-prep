@@ -39,7 +39,7 @@ function sampleRefund1040Input(): Form1040Input {
     taxYear: 2025,
     filingStatus: 'single',
     filingMode: 'diy',
-    taxpayer: { firstName: 'Elena', lastName: 'Vance', ssn: '987-65-4321', dob: '1991-09-22', streetAddress: '200 Oak Ave', city: 'Lake Charles', state: 'LA', zip: '70601' },
+    taxpayer: { firstName: 'Elena', lastName: 'Vance', ssn: '219-65-4321', dob: '1991-09-22', streetAddress: '200 Oak Ave', city: 'Lake Charles', state: 'LA', zip: '70601' },
     w2s: [{ employerName: 'Northstar Labs', employerEin: '72-2222222', wagesCents: 8_000_000, federalWithheldCents: 2_500_000, socialSecurityWagesCents: 8_000_000, medicareWagesCents: 8_000_000 }],
   };
 }
@@ -286,7 +286,7 @@ describe('CPA Delivery Packages (Client, Accountant, Government) — Assembly, C
     const pkg = buildClientDeliveryPackage({
       federal,
       taxpayerName: '<script>alert("xss")</script> Elena Vance',
-      taxpayerTin: '987-65-4321',
+      taxpayerTin: '219-65-4321',
       deliveryMethod: 'paper-mail',
       bankAccount: {
         routingNumber: '111000025',
@@ -299,7 +299,7 @@ describe('CPA Delivery Packages (Client, Accountant, Government) — Assembly, C
 
     const json = JSON.stringify(pkg);
     const html = renderPackageHtml(pkg);
-    assert.ok(!json.includes('987-65-4321'));
+    assert.ok(!json.includes('219-65-4321'));
     assert.ok(!json.includes('111000025'));
     assert.ok(!json.includes('5550001234'));
     assert.ok(json.includes('***-**-4321'));
@@ -312,7 +312,7 @@ describe('CPA Delivery Packages (Client, Accountant, Government) — Assembly, C
     assert.ok(html.includes('&lt;script&gt;alert'));
     // Helper edge cases
     assert.equal(maskTin('12', true), '****');
-    assert.equal(maskTin('987-65-4321', false), '987-65-4321');
+    assert.equal(maskTin('219-65-4321', false), '219-65-4321');
     assert.equal(normalizeBareDomain('https://infinitesystems.org///'), 'infinitesystems.org');
     const maskedShort = maskBankAccount({ routingNumber: '12', accountNumber: '34', accountType: 'checking', transferType: 'direct-debit', amountCents: 100 });
     assert.equal(maskedShort.routingMasked, '*********');

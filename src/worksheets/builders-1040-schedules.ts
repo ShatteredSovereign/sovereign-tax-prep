@@ -2,7 +2,7 @@
  * Schedule & State Calculation Worksheet builders for Form 1040 Glass-Box engine:
  * Form 4562, Schedules A/B/C/D/E, Form 8995 (QBI), and State Individual Returns.
  */
-import { applyRateBps, clampMinZero, sumCents, type Cents } from '../core/money.ts';
+import { applyRateBps, clampMinZero, roundToDollarCents, sumCents, type Cents } from '../core/money.ts';
 import type { Form1040Input } from '../federal/types.ts';
 import type { FederalTaxPack } from '../tax-packs/types.ts';
 import type {
@@ -267,16 +267,22 @@ export function buildScheduleAWorksheet(
 /** Build Form 8995 QBI Deduction worksheet. */
 export function buildQbiWorksheet(
   input: Form1040Input,
-  upstream: { readonly wsSchedC: CalculationWorksheet; readonly wsAgi: CalculationWorksheet; readonly wsDed: CalculationWorksheet },
+  upstream: {
+    readonly wsSchedC: CalculationWorksheet;
+    readonly wsAgi: CalculationWorksheet;
+    readonly wsDed: CalculationWorksheet;
+    readonly qbiReductionCents: Cents;
+  },
   active: ReadonlyMap<string, GovernedOverride>,
 ): CalculationWorksheet {
-  const { wsSchedC, wsAgi, wsDed } = upstream;
+  const { wsSchedC, wsAgi, wsDed, qbiReductionCents } = upstream;
   const k1Qbi = sumCents((input.scheduleK1s ?? []).map((k) => k.qbiEligibleCents ?? 0));
-  const netQbi = wsSchedC.finalReturnTotalCents + k1Qbi - (input.priorYearSaly?.qbiLossCarryforwardCents ?? 0);
+  const netQbi = clampMinZero(wsSchedC.finalReturnTotalCents + k1Qbi - qbiReductionCents)
+    - (input.priorYearSaly?.qbiLossCarryforwardCents ?? 0);
   const raw20 = applyRateBps(clampMinZero(netQbi), QBI_RATE_BPS);
   const cap20 = applyRateBps(clampMinZero(wsAgi.finalReturnTotalCents - wsDed.finalReturnTotalCents), QBI_RATE_BPS);
   const rows = [
-    makeWsRow(1, '20% of Qualified Business Income (Sched C + K-1 - PY Loss)', { label: 'Schedule C L31 & K-1 QBI', refType: 'worksheet', targetId: 'SchedC:L31' }, ['20% * MAX(0, SchedC + K1_QBI - PY_Loss)', raw20]),
+    makeWsRow(1, '20% of QBI after 1/2 SE tax, SE health, and SE retirement (IRC §199A)', { label: 'Schedule C L31 & K-1 QBI', refType: 'worksheet', targetId: 'SchedC:L31' }, ['20% * MAX(0, SchedC + K1_QBI - HalfSe - SeHealth - SeRetire - PY_Loss)', raw20]),
     makeWsRow(2, '20% of Taxable Income Before QBI Cap', { label: 'Form 1040 L11 - L12', refType: 'worksheet', targetId: '1040:L11' }, ['20% * MAX(0, AGI - Deduction)', cap20]),
   ];
   return finalizeWorksheet({
@@ -287,7 +293,7 @@ export function buildQbiWorksheet(
     ircCitation: 'IRC §199A / Form 8995 Line 15',
     dependsOn: ['SchedC:L31', '1040:L11', '1040:L12'],
     rows,
-    computedTotalCents: Math.min(raw20, cap20),
+    computedTotalCents: roundToDollarCents(Math.min(raw20, cap20)),
     totalExcelFormula: 'MIN(E7,E8)',
   }, active);
 }

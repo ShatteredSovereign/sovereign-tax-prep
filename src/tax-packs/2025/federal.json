@@ -2,14 +2,14 @@
   "meta": {
     "taxYear": 2025,
     "status": "FINAL",
-    "sourceAuthority": "IRS Rev. Proc. 2024-40 & 2025 Form 1040 Instructions",
+    "sourceAuthority": "IRS Rev. Proc. 2024-40 as amended by P.L. 119-21 (OBBBA); IRS Pub 17 (2025); IRS IR-2025-103",
     "sourceUrl": "https://www.irs.gov/pub/irs-drop/rp-24-40.pdf",
     "revisionDate": "2025-12-31",
-    "notes": "Final statutory 2025 federal brackets, deductions, LTCG/QDIV, SE, QBI, CTC, EITC, and Saver Credit tables."
+    "notes": "CPA REVIEW ITEM. Final statutory 2025 Form 1040 pack: post-OBBBA standard deduction $15,750 / $31,500 / $23,625, CTC $2,200, plus Rev. Proc. 2024-40 brackets, EITC, QBI, and Saver Credit tables. 2025 Pub 15-T withholding tables remained on the pre-OBBBA $15,000 / $30,000 / $22,500 amounts."
   },
-  "stdSingle": 15000,
-  "stdMfj": 30000,
-  "stdHoh": 22500,
+  "stdSingle": 15750,
+  "stdMfj": 31500,
+  "stdHoh": 23625,
   "addUnmarried": 2000,
   "addMarried": 1600,
   "ordSingle": [
@@ -63,6 +63,7 @@
   "ssWageBase": 176100,
   "qbiSingle": 197300,
   "qbiMfj": 394600,
+  "ctcPerChild": 2200,
   "eitcRows": [
     [
       649,
@@ -111,5 +112,15 @@
     47500,
     51000,
     79000
-  ]
+  ],
+  "electiveDeferral401k403b457": 23500,
+  "catchUpAge50Plus": 7500,
+  "superCatchUpAge60To63": 11250,
+  "hsaSelfOnly": 4300,
+  "hsaFamily": 8550,
+  "hsaCatchUpAge55Plus": 1000,
+  "healthFsa": 3300,
+  "healthFsaCarryover": 660,
+  "dependentCareFsa": 5000,
+  "dependentCareFsaMfs": 2500
 }

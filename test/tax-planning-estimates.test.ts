@@ -35,7 +35,7 @@ function makeBase1040(overrides: Partial<Form1040Input> = {}): Form1040Input {
     spouse: {
       firstName: 'Taylor',
       lastName: 'Ellis',
-      ssn: '987-65-4321',
+      ssn: '219-65-4321',
       dob: '1972-08-20',
       streetAddress: '100 Main St',
       city: 'Lake Charles',
