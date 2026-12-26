@@ -8,7 +8,7 @@
 [![PR Gate](https://github.com/ShatteredSovereign/sovereign-tax-prep/actions/workflows/pr-gate.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-tax-prep/actions/workflows/pr-gate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Zero-dependency TypeScript US federal (`1040`, `1120-S`, `1065`, `1120`) and 50-state tax preparation engine, CLI (`stax`), and local Web UI — built for **Node.js**, **Grok Build**, standalone local use, and seamless bolting into `sovereign-accounting` via `sovereign.module.v1`.
+Zero-dependency TypeScript US federal (`1040`, `1120-S`, `1065`, `1120`) and 50-state tax preparation engine, CLI (`stax`), and local Web UI, built for **Node.js**, **Grok Build**, standalone local use, and bolting into `sovereign-accounting` via `sovereign.module.v1`.
 
 ## Standalone & Suite Bolt-In
 
@@ -27,7 +27,7 @@ Zero-dependency TypeScript US federal (`1040`, `1120-S`, `1065`, `1120`) and 50-
    - **DIY / Self-Prepared (no PTIN)**: IRS **Self-Select PIN** method (5-digit non-zero PIN + DOB + prior-year AGI/PIN or IP PIN).
    - **CPA / Paid Preparer (PTIN + EFIN)**: IRS **Practitioner PIN** method + **Form 8879 / 8878 / 8879-S / 8879-PE / 8879-CORP**.
 2. **Versioned Year-Indexed Federal Packs**:
-   - `2024` (`FINAL` — IRS Rev. Proc. 2023-34), `2025` (`FINAL` — IRS Rev. Proc. 2024-40), `2026` (`DRAFT`).
+   - `2024` (`FINAL`, IRS Rev. Proc. 2023-34), `2025` (`FINAL`, IRS Rev. Proc. 2024-40), `2026` (`DRAFT`).
    - Form 1040 + Schedules 1, 2, 3, A, B, C, D, E, SE, Form 8949, Form 8995 (QBI), Form 8606, Form 4562 (bolted from `sovereign-fixed-assets`), LTCG/QDIV 0%/15%/20% worksheet, NIIT 3.8%, Additional Medicare 0.9%, CTC/ACTC, EITC, Saver's Credit.
    - Business returns: Form **1120-S** (+ Shareholder K-1s), **1065** (+ Partner K-1s & guaranteed payments), and **1120** (21% flat corporate tax + Schedule M-1).
 3. **50-State + DC Plugin Architecture (`sovereign.state-tax.v1`)**:
