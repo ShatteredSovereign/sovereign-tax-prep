@@ -32,7 +32,7 @@ function xmlTag(name: string, value: string | number): string {
   return `<${name}>${escapeXml(String(value))}</${name}>`;
 }
 
-export { digitsOnly, isValidSsn };
+export { isValidSsn };
 
 /** Validate a 9-digit Employer Identification Number format. */
 export function isValidEin(ein: string): boolean {

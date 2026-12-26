@@ -15,8 +15,9 @@ import {
   type DeliveryPackageType,
 } from '../packages/index.ts';
 import { readSafeTextOrNull } from '../storage/fs-atomic.ts';
+import { computeOptionalStateReturn } from '../states/payments.ts';
 import { getCrossHintForInputPath } from './help-links.ts';
-import { computeOptionalStateReturn, getFlagValue } from './return-commands.ts';
+import { getFlagValue } from './return-commands.ts';
 
 const VALID_TYPES: ReadonlySet<string> = new Set(['client', 'accountant', 'government']);
 const VALID_FORMATS: ReadonlySet<string> = new Set(['json', 'html']);
@@ -57,7 +58,7 @@ function loadInputJson(filePath: string): Form1040Input {
 
 function buildPackageByType(type: DeliveryPackageType, input: Form1040Input, args: readonly string[]): AnyDeliveryPackage {
   const federal = computeForm1040(input);
-  const state = computeOptionalStateReturn(input, federal, args);
+  const state = computeOptionalStateReturn(input, federal, getFlagValue(args, '--state'));
   const maskTin = !args.includes('--unmask-tin');
   const pkgInput = {
     federal,

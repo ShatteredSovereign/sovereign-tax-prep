@@ -51,8 +51,12 @@ function assertDependent(dep: DependentInput, idx: number): void {
   assertValidSsn(dep.ssn, `dependents[${String(idx)}].ssn`);
 }
 
+const TAX_YEAR_2024 = 2024;
+const TAX_YEAR_2025 = 2025;
+const TAX_YEAR_2026 = 2026;
+
 function assertSupportedTaxYear(taxYear: unknown): void {
-  if (taxYear !== 2024 && taxYear !== 2025 && taxYear !== 2026) {
+  if (taxYear !== TAX_YEAR_2024 && taxYear !== TAX_YEAR_2025 && taxYear !== TAX_YEAR_2026) {
     fail('UNSUPPORTED_TAX_YEAR', `Unsupported federal tax year: ${String(taxYear)}. Supported years: 2024, 2025, 2026.`);
   }
 }

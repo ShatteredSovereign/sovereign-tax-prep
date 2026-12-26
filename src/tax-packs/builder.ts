@@ -19,6 +19,10 @@ const CAP_LOSS_MFS = 1_500;
 const QBI_RANGE_SINGLE = 50_000;
 const QBI_RANGE_MFJ = 100_000;
 const CTC_PER_CHILD = 2_000;
+const HEALTH_FSA_2024 = 3_200;
+const HEALTH_FSA_CARRYOVER_2024 = 640;
+const DEPENDENT_CARE_FSA_2024 = 5_000;
+const DEPENDENT_CARE_FSA_MFS_2024 = 2_500;
 const BENEFITS_2024: BenefitsAndRetirementLimits = {
   electiveDeferral401k403b457Cents: dollars(23_000),
   catchUpAge50PlusCents: dollars(7_500),
@@ -26,10 +30,10 @@ const BENEFITS_2024: BenefitsAndRetirementLimits = {
   hsaSelfOnlyCents: dollars(4_150),
   hsaFamilyCents: dollars(8_300),
   hsaCatchUpAge55PlusCents: dollars(1_000),
-  healthFsaCents: dollars(3_200),
-  healthFsaCarryoverCents: dollars(640),
-  dependentCareFsaCents: dollars(5_000),
-  dependentCareFsaMfsCents: dollars(2_500),
+  healthFsaCents: dollars(HEALTH_FSA_2024),
+  healthFsaCarryoverCents: dollars(HEALTH_FSA_CARRYOVER_2024),
+  dependentCareFsaCents: dollars(DEPENDENT_CARE_FSA_2024),
+  dependentCareFsaMfsCents: dollars(DEPENDENT_CARE_FSA_MFS_2024),
 };
 const CTC_OTHER_DEP = 500;
 const ACTC_MAX_CHILD = 1_700;
