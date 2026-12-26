@@ -60,7 +60,7 @@ function computeBracketFillCandidates(input: RothConversionInput): readonly Roth
     clampMinZero(baseResult.capitalGainOrLossCents) + clampMinZero(baseResult.qualifiedDividendsCents),
   );
   const ordinaryTaxable = clampMinZero(baseResult.taxableIncomeCents - prefIncome);
-  const unusedDed = clampMinZero(baseResult.deductionAmountCents - baseResult.agiCents);
+  const unusedDed = clampMinZero(baseResult.deductionAmountCents + baseResult.seniorDeductionCents - baseResult.agiCents);
   const cap = resolveIraCap(input.traditionalIraBalanceCents);
   const out: RothCandidate[] = [];
   for (const rateBps of input.targetBracketRatesBps ?? DEFAULT_TARGET_BRACKETS_BPS) {

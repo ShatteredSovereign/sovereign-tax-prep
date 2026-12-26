@@ -51,7 +51,7 @@ function estimateQbiPhaseoutImpact(result: Form1040Result, input: Form1040Input)
     rawQbi += clampMinZero(k1.qbiEligibleCents ?? k1.ordinaryBusinessIncomeCents);
   }
   if (rawQbi <= 0) return 0;
-  const taxableBeforeQbi = clampMinZero(result.agiCents - result.deductionAmountCents);
+  const taxableBeforeQbi = clampMinZero(result.agiCents - result.deductionAmountCents - result.seniorDeductionCents);
   const netCapGain = clampMinZero(result.capitalGainOrLossCents) + clampMinZero(result.qualifiedDividendsCents);
   const incomeCap = applyRateBps(clampMinZero(taxableBeforeQbi - netCapGain), QBI_FULL_RATE_BPS);
   const unphasedQbi = Math.min(applyRateBps(rawQbi, QBI_FULL_RATE_BPS), incomeCap);

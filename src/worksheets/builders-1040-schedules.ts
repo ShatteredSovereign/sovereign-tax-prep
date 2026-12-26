@@ -264,6 +264,26 @@ export function buildScheduleAWorksheet(
   }, active);
 }
 
+/** Build Schedule 1-A Part V enhanced deduction for seniors worksheet (Form 1040 line 13b). */
+export function buildSeniorDeductionWorksheet(
+  seniorDeductionCents: Cents,
+  active: ReadonlyMap<string, GovernedOverride>,
+): CalculationWorksheet {
+  return finalizeWorksheet({
+    worksheetId: '1040:L13b',
+    formName: 'Schedule 1-A',
+    lineNumber: '37',
+    lineLabel: 'Enhanced Deduction for Seniors',
+    ircCitation: 'IRC §151(d)(5)(C) / Schedule 1-A Part V / Form 1040 Line 13b',
+    dependsOn: ['1040:L11'],
+    rows: [
+      makeWsRow(1, 'OBBBA Senior Deduction (age 65+, MAGI phaseout)', { label: 'Schedule 1-A Line 37', refType: 'tax-pack' }, ['SeniorDeduction(MAGI, FilingStatus, Age65)', seniorDeductionCents]),
+    ],
+    computedTotalCents: seniorDeductionCents,
+    totalExcelFormula: 'SUM(E7:E7)',
+  }, active);
+}
+
 /** Build Form 8995 QBI Deduction worksheet. */
 export function buildQbiWorksheet(
   input: Form1040Input,
@@ -272,18 +292,21 @@ export function buildQbiWorksheet(
     readonly wsAgi: CalculationWorksheet;
     readonly wsDed: CalculationWorksheet;
     readonly qbiReductionCents: Cents;
+    readonly seniorDeductionCents?: Cents;
   },
   active: ReadonlyMap<string, GovernedOverride>,
 ): CalculationWorksheet {
   const { wsSchedC, wsAgi, wsDed, qbiReductionCents } = upstream;
+  const seniorDeductionCents = upstream.seniorDeductionCents ?? 0;
   const k1Qbi = sumCents((input.scheduleK1s ?? []).map((k) => k.qbiEligibleCents ?? 0));
   const netQbi = clampMinZero(wsSchedC.finalReturnTotalCents + k1Qbi - qbiReductionCents)
     - (input.priorYearSaly?.qbiLossCarryforwardCents ?? 0);
   const raw20 = applyRateBps(clampMinZero(netQbi), QBI_RATE_BPS);
-  const cap20 = applyRateBps(clampMinZero(wsAgi.finalReturnTotalCents - wsDed.finalReturnTotalCents), QBI_RATE_BPS);
+  const taxableBeforeQbi = clampMinZero(wsAgi.finalReturnTotalCents - wsDed.finalReturnTotalCents - seniorDeductionCents);
+  const cap20 = applyRateBps(taxableBeforeQbi, QBI_RATE_BPS);
   const rows = [
     makeWsRow(1, '20% of QBI after 1/2 SE tax, SE health, and SE retirement (IRC §199A)', { label: 'Schedule C L31 & K-1 QBI', refType: 'worksheet', targetId: 'SchedC:L31' }, ['20% * MAX(0, SchedC + K1_QBI - HalfSe - SeHealth - SeRetire - PY_Loss)', raw20]),
-    makeWsRow(2, '20% of Taxable Income Before QBI Cap', { label: 'Form 1040 L11 - L12', refType: 'worksheet', targetId: '1040:L11' }, ['20% * MAX(0, AGI - Deduction)', cap20]),
+    makeWsRow(2, '20% of Taxable Income Before QBI Cap', { label: 'Form 1040 L11 - L12e - L13b', refType: 'worksheet', targetId: '1040:L11' }, ['20% * MAX(0, AGI - Deduction - SeniorDeduction)', cap20]),
   ];
   return finalizeWorksheet({
     worksheetId: 'Form8995:L15',
@@ -291,7 +314,7 @@ export function buildQbiWorksheet(
     lineNumber: '15',
     lineLabel: 'Qualified Business Income Deduction (IRC §199A)',
     ircCitation: 'IRC §199A / Form 8995 Line 15',
-    dependsOn: ['SchedC:L31', '1040:L11', '1040:L12'],
+    dependsOn: ['SchedC:L31', '1040:L11', '1040:L12', '1040:L13b'],
     rows,
     computedTotalCents: roundToDollarCents(Math.min(raw20, cap20)),
     totalExcelFormula: 'MIN(E7,E8)',

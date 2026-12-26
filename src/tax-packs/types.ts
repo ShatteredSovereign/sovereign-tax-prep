@@ -58,6 +58,9 @@ export interface FederalTaxPack {
   readonly standardDeduction: Readonly<Record<FilingStatus, Cents>>;
   readonly additionalStdDedUnmarriedCents: Cents;
   readonly additionalStdDedMarriedCents: Cents;
+  readonly seniorDeductionPerPersonCents: Cents;
+  readonly seniorDeductionPhaseoutRateBps: number;
+  readonly seniorDeductionPhaseoutThreshold: Readonly<Record<FilingStatus, Cents>>;
   readonly ordinaryBrackets: Readonly<Record<FilingStatus, readonly RateBracket[]>>;
   readonly ltcgBrackets: Readonly<Record<FilingStatus, readonly RateBracket[]>>;
   readonly niitThreshold: Readonly<Record<FilingStatus, Cents>>;

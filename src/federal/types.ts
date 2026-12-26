@@ -276,6 +276,7 @@ export interface Form1040Result {
   readonly itemizedDeductionCents: Cents;
   readonly deductionUsed: 'standard' | 'itemized';
   readonly deductionAmountCents: Cents;
+  readonly seniorDeductionCents: Cents;
   readonly qbiDeductionCents: Cents;
   readonly taxableIncomeCents: Cents;
   readonly regularAndLtcgTaxCents: Cents;

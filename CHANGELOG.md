@@ -2,6 +2,7 @@
 
 ## Unreleased — 2026-12-26
 
+- OBBBA enhanced deduction for seniors (IRC §151(d)(5)(C), P.L. 119-21, TY2025–TY2028): `$6,000` per qualifying taxpayer/spouse age 65+, available to standard-deduction and itemizing filers, in addition to the IRC §63(f) age-65 additional standard deduction. Each `$6,000` phases out by 6% of MAGI over `$75,000` (`$150,000` MFJ) and floors at `$0`. Married filing separately is ineligible. Computed `seniorDeductionCents` is exposed on Form 1040 results, the calculation trace (line 13b), and Glass-Box worksheets, and is subtracted before the Form 8995 QBI limitation.
 - TY2025 / TY2026 statutory alignment (CPA REVIEW ITEM): post-OBBBA Form 1040 standard deduction `$15,750 / $31,500 / $23,625` (2025) and `$16,100 / $32,200 / $24,150` (2026); Child Tax Credit `$2,200` per qualifying child; 2026 pack is FINAL (Rev. Proc. 2025-32) with full brackets, EITC, QBI, OASDI `$184,500`, and retirement/HSA/FSA limits. Form 8995 QBI is reduced by deductible half of SE tax plus SE health insurance and SE retirement before the 20% calculation (IRC §199A).
 - Louisiana Form IT-540 / IT-540B TY2026: flat **3.00%** income-tax rate with `$12,875` Single / `$25,750` MFJ standard deduction. 3.09% is Louisiana payroll withholding only.
 - `stax compute --state LA` now credits W-2 Box 17 `stateWithheldCents` (and estimated state payments). Negative wages/withholding, invalid SSNs, impossible calendar dates, unknown state codes, and invalid filing status fail closed. `stax compute --help` prints usage. `stax mef` exits non-zero when `valid: false`.

@@ -5,13 +5,17 @@
     "sourceAuthority": "IRS Rev. Proc. 2024-40 as amended by P.L. 119-21 (OBBBA); IRS Pub 17 (2025); IRS IR-2025-103",
     "sourceUrl": "https://www.irs.gov/pub/irs-drop/rp-24-40.pdf",
     "revisionDate": "2025-12-31",
-    "notes": "CPA REVIEW ITEM. Final statutory 2025 Form 1040 pack: post-OBBBA standard deduction $15,750 / $31,500 / $23,625, CTC $2,200, plus Rev. Proc. 2024-40 brackets, EITC, QBI, and Saver Credit tables. 2025 Pub 15-T withholding tables remained on the pre-OBBBA $15,000 / $30,000 / $22,500 amounts."
+    "notes": "CPA REVIEW ITEM. Final statutory 2025 Form 1040 pack: post-OBBBA standard deduction $15,750 / $31,500 / $23,625, CTC $2,200, OBBBA senior deduction $6,000 per qualifying individual with 6% MAGI phaseout, plus Rev. Proc. 2024-40 brackets, EITC, QBI, and Saver Credit tables. 2025 Pub 15-T withholding tables remained on the pre-OBBBA $15,000 / $30,000 / $22,500 amounts."
   },
   "stdSingle": 15750,
   "stdMfj": 31500,
   "stdHoh": 23625,
   "addUnmarried": 2000,
   "addMarried": 1600,
+  "seniorDedPerPerson": 6000,
+  "seniorDedPhaseoutBps": 600,
+  "seniorDedPhaseoutSingle": 75000,
+  "seniorDedPhaseoutMfj": 150000,
   "ordSingle": [
     11925,
     48475,
