@@ -2,6 +2,7 @@
  * Standalone CLI (stax / sovereign-tax-prep).
  */
 import { checkTermsStatus, recordTermsAcceptance } from '../compliance/terms.ts';
+import { TaxPrepError } from '../core/errors.ts';
 import { TAX_PREP_MODULE_MANIFEST } from '../module/contract.ts';
 import { listAllStates, listImplementedStateCodes } from '../states/catalog.ts';
 import { listFederalTaxPacks } from '../tax-packs/registry.ts';
@@ -80,7 +81,7 @@ function renderHelp(interactive: boolean): string {
     '  terms --data-dir <dir> [--accept Name]       Check or record Terms clickwrap',
     '  deadlines <sub> ...                           Busy-season deadline board, review queue, risk buckets, extensions',
     '  estimates <input.json>                        Quarterly estimated tax safe-harbor, 2210 AI & mid-year true-up',
-    '  plan <scenarios|exit|roth|entity> <in.json>   Multi-scenario What-If & wealth advisory projections (+ HTML)',
+    '  plan <scenarios|exit|roth|entity|flow-through> <in.json>  Multi-scenario What-If, K-1 flow-through & advisory (+ HTML)',
     '  esign <sub> ...                                Zero-SaaS client e-signature packets (8879, engagement letters)',
     '  compliance <sub> ...                         Engagement letters, 7216 consents, GLBA, consent gate',
     '  ui --data-dir <dir> [--port 4173] [--host 127.0.0.1]  Start loopback-only Flagship Web UI',
@@ -176,7 +177,8 @@ export async function runCli(argv: readonly string[], io: CliIo = defaultIo()): 
   try {
     return await handler(argv, io);
   } catch (err: unknown) {
-    io.stderr(err instanceof Error ? err.message : String(err));
+    const msg = err instanceof TaxPrepError ? `${err.code}: ${err.message}` : (err instanceof Error ? err.message : String(err));
+    io.stderr(msg);
     return 1;
   }
 }
