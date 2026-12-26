@@ -2,300 +2,162 @@
  * sovereign-tax-prep explicit public API surface.
  */
 export { TaxPrepError, fail, type TaxPrepErrorCode } from './core/errors.ts';
-export {
-  assertCents, dollars, toWholeDollars, roundToDollarCents, applyRateBps,
-  sumCents, clampMinZero, computeBracketTax, formatUsd, type Cents, type RateBracket,
+export { assertCents, dollars, toWholeDollars, roundToDollarCents, applyRateBps, sumCents, clampMinZero,
+  computeBracketTax, formatUsd, type Cents, type RateBracket,
 } from './core/money.ts';
 export { sanitizeText, neutralizeSpreadsheetCell, assertSafeJsonObject } from './core/sanitizer.ts';
-export {
-  assertNotSymlink, assertContainedPath, ensureSafeDir, writeTextAtomic, writeBytesAtomic,
-  writeJsonAtomic, readSafeTextOrNull, readSafeBytesOrNull, readJsonFileOrNull,
+export { assertNotSymlink, assertContainedPath, ensureSafeDir, writeTextAtomic, writeBytesAtomic, writeJsonAtomic,
+  readSafeTextOrNull, readSafeBytesOrNull, readJsonFileOrNull,
 } from './storage/fs-atomic.ts';
-export {
-  SOVEREIGN_MODULE_CONTRACT, TAX_PREP_CONTRACT_TAG, TAX_PREP_MODULE_ID,
-  TAX_PREP_MODULE_MANIFEST, createStandaloneContext, resolveTaxPrepStorageDir,
-  type ContextSeatRole, type SuiteContextState, type SovereignModuleManifest,
+export { SOVEREIGN_MODULE_CONTRACT, TAX_PREP_CONTRACT_TAG, TAX_PREP_MODULE_ID, TAX_PREP_MODULE_MANIFEST,
+  createStandaloneContext, resolveTaxPrepStorageDir, type ContextSeatRole, type SuiteContextState,
+  type SovereignModuleManifest,
 } from './module/contract.ts';
-export {
-  TERMS_VERSION, TERMS_ENTITY, BUNDLED_TERMS_TEXT, computeTermsHash,
-  recordTermsAcceptance, checkTermsStatus, assertTermsAccepted,
-  type TermsAcceptanceRecord, type TermsStatus,
+export { TERMS_VERSION, TERMS_ENTITY, BUNDLED_TERMS_TEXT, computeTermsHash, recordTermsAcceptance, checkTermsStatus,
+  assertTermsAccepted, type TermsAcceptanceRecord, type TermsStatus,
 } from './compliance/terms.ts';
-export {
-  PRE_FILING_STATEMENT, createPreFilingAttestation, verifyPreFilingAttestation,
-  evaluateIrc7216Warning, type PreFilingAttestation, type CreateAttestationInput, type Irc7216WarningResult,
+export { PRE_FILING_STATEMENT, createPreFilingAttestation, verifyPreFilingAttestation, evaluateIrc7216Warning,
+  type PreFilingAttestation, type CreateAttestationInput, type Irc7216WarningResult,
 } from './compliance/attestation.ts';
 export { getFederalTaxPack, listFederalTaxPacks, type FederalTaxPack, type FormPackMeta, type TaxYear } from './tax-packs/registry.ts';
 export type { FilingStatus, PackStatus, EitcTier, SaversCreditTier } from './tax-packs/types.ts';
-export type {
-  FilingMode, SelfSelectPinSignature, PaidPreparerCredentials, TaxpayerIdentity, DependentInput,
-  W2Input, Form1099Int, Form1099Div, Form1099B, Form1099Nec, Form1099R, ScheduleK1Input,
-  Form5498Input, FixedAssetDepreciationInput, ScheduleCInput, ScheduleEPropertyInput,
-  ScheduleAInput, Form8606Input, PriorYearSalyInfo, Form1040Input, CalculationTraceEntry,
-  TaxDiagnostic, SalyCarryforwards, Form1040Result,
+export type { FilingMode, SelfSelectPinSignature, PaidPreparerCredentials, TaxpayerIdentity, DependentInput, W2Input,
+  Form1099Int, Form1099Div, Form1099B, Form1099Nec, Form1099R, ScheduleK1Input, Form5498Input,
+  FixedAssetDepreciationInput, ScheduleCInput, ScheduleEPropertyInput, ScheduleAInput, Form8606Input,
+  PriorYearSalyInfo, Form1040Input, CalculationTraceEntry, TaxDiagnostic, SalyCarryforwards, Form1040Result,
 } from './federal/types.ts';
 export { computeForm1040 } from './federal/form1040.ts';
 export { computeQbiDeduction, computeScheduleSe, computeIrsTaxTableTax, computeRegularAndLtcgTax, computeForeignTaxCredit, computeNiit, computeAdditionalMedicareTax } from './federal/schedules-tax.ts';
 export { computeSaversCredit, computeCtcAndActc, computeDeduction, computeEitc } from './federal/schedules-credits.ts';
 export { computeForm1120S, computeForm1065, computeForm1120, type BusinessIncomeInput, type BusinessReturnResult, type GeneratedK1, type OwnerShareInput } from './federal/business.ts';
-export {
-  STATE_TAX_CONTRACT, type StateWave, type StateIndividualInput, type StateIndividualResult,
+export { STATE_TAX_CONTRACT, type StateWave, type StateIndividualInput, type StateIndividualResult,
   type StateBusinessInput, type StateBusinessResult, type StateCatalogEntry, type StateTaxPlugin,
 } from './states/types.ts';
 export { LOUISIANA_STATE_PLUGIN } from './states/louisiana.ts';
 export { STATE_CATALOG, registerStatePlugin, getStatePlugin, listImplementedStateCodes, listAllStates } from './states/catalog.ts';
-export {
-  IRS_KBA_MAX_ATTEMPTS, createEsignPacket, signInPersonWithPhotoId, runRemoteKbaAttempt,
+export { IRS_KBA_MAX_ATTEMPTS, createEsignPacket, signInPersonWithPhotoId, runRemoteKbaAttempt,
 } from './esign/engine.ts';
-export type {
-  AuthorizationFormType, SignerVerificationMethod, EsignPacketStatus, InPersonPhotoIdRecord,
+export type { AuthorizationFormType, SignerVerificationMethod, EsignPacketStatus, InPersonPhotoIdRecord,
   KbaAnswerSubmission, KbaVerificationOutcome, KbaAdapter, Pub1345AuditEntry, EsignPacket,
 } from './esign/types.ts';
-export {
-  escapeXml, isValidSsn, isValidEin, isValidPtin, isValidPin5,
-  validateMef1040, generateMef1040Xml, generateMefBusinessXml, transmitMefReturn,
+export { escapeXml, isValidSsn, isValidEin, isValidPtin, isValidPin5, validateMef1040, generateMef1040Xml,
+  generateMefBusinessXml, transmitMefReturn,
 } from './mef/generator.ts';
-export type {
-  MefSoftwareConfig, MefValidationIssue, MefGenerationResult, MefTransmissionReceipt, MefTransmitterAdapter,
+export type { MefSoftwareConfig, MefValidationIssue, MefGenerationResult, MefTransmissionReceipt,
+  MefTransmitterAdapter,
 } from './mef/types.ts';
 export { generateClientCopy, generateAccountantCopy, type ClientCopyPacket, type AccountantCopyPacket } from './reports/copies.ts';
 export { renderPrintableReturnHtml } from './reports/printable.ts';
-export {
-  assertLoopbackHost,
-  startLocalUiServer,
-  type StartLocalUiOptions,
-  type StartedUiServer,
+export { assertLoopbackHost, startLocalUiServer, type StartLocalUiOptions, type StartedUiServer,
 } from './ui/server.ts';
-export {
-  SOVEREIGN_DARK_TOKENS,
-  SOVEREIGN_LIGHT_TOKENS,
-  TAX_PREP_TUTORIAL_STEPS,
-  escapeHtml,
-  renderSovereignEmblemSvg,
+export { SOVEREIGN_DARK_TOKENS, SOVEREIGN_LIGHT_TOKENS, TAX_PREP_TUTORIAL_STEPS, escapeHtml, renderSovereignEmblemSvg,
   type TaxPrepTutorialStep,
 } from './ui/brand.ts';
 export { renderWebUiHtml } from './ui/html.ts';
-export {
-  buildWorkspaceSnapshot,
-  loadEngagements,
-  loadStoredEsignPackets,
-  saveEngagements,
-  saveStoredEsignPackets,
-  type EvaluatedEsignPacket,
-  type PacketStatusBadge,
-  type StoredEsignPacket,
-  type WorkspaceSnapshot,
+export { buildWorkspaceSnapshot, loadEngagements, loadStoredEsignPackets, saveEngagements, saveStoredEsignPackets,
+  type EvaluatedEsignPacket, type PacketStatusBadge, type StoredEsignPacket, type WorkspaceSnapshot,
   type WorkspaceSnapshotOptions,
 } from './ui/workspace-store.ts';
 export { runCli, type CliIo } from './cli/main.ts';
-
-export {
-  TAX_HANDOFF_SCHEMA_VERSION,
-  verifyTaxHandoffSeal,
-  importTaxHandoff,
-  computeReturnFromTaxHandoff,
-  type TaxHandoffTrialBalanceRow,
-  type TaxHandoffLineMapping,
-  type SealedTaxHandoffContract,
-  type TaxHandoffImportOptions,
-  type TaxHandoffScheduleCSummary,
-  type ImportedTaxHandoff,
-  type TaxHandoffReturnBundle,
+export { TAX_HANDOFF_SCHEMA_VERSION, verifyTaxHandoffSeal, importTaxHandoff, computeReturnFromTaxHandoff,
+  type TaxHandoffTrialBalanceRow, type TaxHandoffLineMapping, type SealedTaxHandoffContract,
+  type TaxHandoffImportOptions, type TaxHandoffScheduleCSummary, type ImportedTaxHandoff, type TaxHandoffReturnBundle,
 } from './handoff/import-tax-handoff.ts';
-export {
-  generateEngagementLetter, assertNoConsentSignatureLines,
+export { generateEngagementLetter, assertNoConsentSignatureLines,
 } from './compliance/documents/generate-engagement.ts';
-export {
-  generate7216Consent, DEFAULT_CLOUD_AI_INFORMATION, DEFAULT_CLOUD_AI_PURPOSE, type GeneratedConsent,
+export { generate7216Consent, DEFAULT_CLOUD_AI_INFORMATION, DEFAULT_CLOUD_AI_PURPOSE, type GeneratedConsent,
 } from './compliance/documents/generate-consent.ts';
 export { generateGlbaPrivacyNotice, FULL_NOTICE_REQUIRED } from './compliance/documents/generate-glba.ts';
-export {
-  mandatoryPlan, mandatoryVariantFor, verifyMandatoryBlocks, offshoreStatementFor, type MandatoryPlan,
+export { mandatoryPlan, mandatoryVariantFor, verifyMandatoryBlocks, offshoreStatementFor, type MandatoryPlan,
 } from './compliance/documents/mandatory-blocks.ts';
-export {
-  MANDATORY_STATEMENTS, MANDATORY_STATEMENT_SHA256, verifyMandatoryStatementPins, sha256Hex,
+export { MANDATORY_STATEMENTS, MANDATORY_STATEMENT_SHA256, verifyMandatoryStatementPins, sha256Hex,
 } from './compliance/documents/verbatim.ts';
 export { canonicalizeText, hasHiddenCharacters } from './compliance/documents/canonical.ts';
 export { renderTemplate, type RenderContext, type TemplateValue } from './compliance/documents/render-template.ts';
-export type {
-  OutputFormat, TaxpayerKind, EngagementKind, ProviderId, FirmProfile, EngagementClient, ApiCostPassthrough,
-  EngagementLetterInput, ConsentKind, DisclosureContext, MandatoryVariant, ConsentSelection, Consent7216Input,
-  GlbaNoticeInput, GeneratedDocument,
+export type { OutputFormat, TaxpayerKind, EngagementKind, ProviderId, FirmProfile, EngagementClient,
+  ApiCostPassthrough, EngagementLetterInput, ConsentKind, DisclosureContext, MandatoryVariant, ConsentSelection,
+  Consent7216Input, GlbaNoticeInput, GeneratedDocument,
 } from './compliance/documents/types.ts';
-export {
-  evaluateConsent7216Gate, type GateRequest, type GateDecision, type GateDenyReason,
+export { evaluateConsent7216Gate, type GateRequest, type GateDecision, type GateDenyReason,
 } from './compliance/consent/consent-gate.ts';
-export {
-  recordSignedConsent, revokeConsent, recordEngagementAcceptance, type RecordSignedConsentInput,
+export { recordSignedConsent, revokeConsent, recordEngagementAcceptance, type RecordSignedConsentInput,
 } from './compliance/consent/record-consent.ts';
 export { loadLedger, appendLedgerEntry, type LoadedLedger } from './compliance/consent/consent-store.ts';
-export {
-  listConsentStatus, appendGateAudit, type ConsentStatusRow, type ConsentStatusBadge,
+export { listConsentStatus, appendGateAudit, type ConsentStatusRow, type ConsentStatusBadge,
 } from './compliance/consent/consent-status.ts';
-export {
-  canonicalJson, computeEntryHash, displayedTextHash, computeExpiresOn, LEDGER_GENESIS,
-  type Consent7216Record, type ConsentSigner, type ConsentRevocation, type EngagementAcceptance, type LedgerEntry, type SignatureMethod,
+export { canonicalJson, computeEntryHash, displayedTextHash, computeExpiresOn, LEDGER_GENESIS, type Consent7216Record,
+  type ConsentSigner, type ConsentRevocation, type EngagementAcceptance, type LedgerEntry, type SignatureMethod,
 } from './compliance/consent/consent-record.ts';
-export {
-  lookupProvider, listProviders, isLoopbackHost, normalizeRecipient, type ProviderDescriptor,
+export { lookupProvider, listProviders, isLoopbackHost, normalizeRecipient, type ProviderDescriptor,
 } from './compliance/consent/providers.ts';
-
-export {
-  SIGNING_KEYFILE_SCHEMA,
-  SIGNING_RECORD_SCHEMA,
-  SIGNING_LEDGER_SCHEMA,
-  SIGNING_LEDGER_GENESIS,
-  VALID_MILESTONE_TYPES,
-  deriveKeyId,
-  maskPtinLast4,
-  summarizePreparerKeyfile,
-  generatePreparerKeyfile,
-  assertValidKeyfileStructure,
-  decryptPreparerPrivateKey,
-  rotatePreparerKey,
-  signPayloadWithKeyfile,
-  verifyPayloadSignature,
-  savePreparerKeyfile,
-  loadPreparerKeyfile,
-  createEmptySignOffLedger,
-  computeSignOffRecordHash,
-  registerPreparerKey,
-  revokePreparerKey,
-  rotateLedgerPreparerKey,
-  appendSignOffRecord,
-  verifySignOffChain,
-  verifyMilestoneSignOff,
-  loadSignOffLedger,
-  saveSignOffLedger,
-  serializeSignOffRecordsJsonl,
-  type MilestoneType,
-  type KeyfileKdfParams,
-  type KeyfileCipherParams,
-  type PreparerKeyfile,
-  type PreparerKeySummary,
-  type GeneratePreparerKeyInput,
-  type RotatePreparerKeyInput,
-  type KeyRegistryEntry,
-  type SignOffPayload,
-  type SignOffRecord,
-  type SignOffLedger,
-  type AppendSignOffInput,
-  type SignOffIssueCode,
-  type SignOffVerificationIssue,
-  type SignOffChainVerification,
-  type MilestoneVerificationResult,
+export { SIGNING_KEYFILE_SCHEMA, SIGNING_RECORD_SCHEMA, SIGNING_LEDGER_SCHEMA, SIGNING_LEDGER_GENESIS,
+  VALID_MILESTONE_TYPES, deriveKeyId, maskPtinLast4, summarizePreparerKeyfile, generatePreparerKeyfile,
+  assertValidKeyfileStructure, decryptPreparerPrivateKey, rotatePreparerKey, signPayloadWithKeyfile,
+  verifyPayloadSignature, savePreparerKeyfile, loadPreparerKeyfile, createEmptySignOffLedger,
+  computeSignOffRecordHash, registerPreparerKey, revokePreparerKey, rotateLedgerPreparerKey, appendSignOffRecord,
+  verifySignOffChain, verifyMilestoneSignOff, loadSignOffLedger, saveSignOffLedger, serializeSignOffRecordsJsonl,
+  type MilestoneType, type KeyfileKdfParams, type KeyfileCipherParams, type PreparerKeyfile, type PreparerKeySummary,
+  type GeneratePreparerKeyInput, type RotatePreparerKeyInput, type KeyRegistryEntry, type SignOffPayload,
+  type SignOffRecord, type SignOffLedger, type AppendSignOffInput, type SignOffIssueCode,
+  type SignOffVerificationIssue, type SignOffChainVerification, type MilestoneVerificationResult,
 } from './signing/index.ts';
-export {
-  computeLaApportionmentRatio,
-  computeLaIt540B,
-  type LaResidencyStatus,
-  type LaIt540BInput,
+export { computeLaApportionmentRatio, computeLaIt540B, type LaResidencyStatus, type LaIt540BInput,
   type LaIt540BResult,
 } from './states/la-it540b.ts';
-export {
-  isValidOfficeIp,
-  hasUnsafeXmlText,
-  buildMefEnvelopeXml,
-  type MefSchemaVersion,
-  type MefEnvelopeReturnType,
-  type MefPreparerFirmInput,
-  type MefFilerInput,
-  type MefReturnSummaryInput,
-  type MefSignOffGateInput,
-  type MefConsentGateInput,
-  type MefEnvelopeInput,
-  type MefEnvelopeResult,
+export { isValidOfficeIp, hasUnsafeXmlText, buildMefEnvelopeXml, type MefSchemaVersion, type MefEnvelopeReturnType,
+  type MefPreparerFirmInput, type MefFilerInput, type MefReturnSummaryInput, type MefSignOffGateInput,
+  type MefConsentGateInput, type MefEnvelopeInput, type MefEnvelopeResult,
 } from './mef/envelope.ts';
-export {
-  CLIENT_ESIGN_PACKET_SCHEMA,
-  createClientEsignPacket,
-  evaluateEfileSignaturePreflight,
-  hashDocumentBytes,
-  recordClientSignature,
-  revokeClientEsignPacket,
-  verifyClientEsignPacket,
-  verifyEsignPacket,
-  type ClientEsignDocumentKind,
-  type ClientEsignPacket,
-  type ClientEsignRevocation,
-  type ClientEsignVerification,
-  type ClientIdentityMethod,
-  type ClientSignatureCertificate,
-  type ClientSignerRole,
-  type ClientSignerSlot,
-  type CreateClientEsignPacketInput,
-  type EfileSignaturePreflightInput,
-  type EfileSignaturePreflightResult,
-  type PractitionerPinFields,
-  type RecordClientSignatureInput,
-  type VerifyClientEsignOptions,
+export { CLIENT_ESIGN_PACKET_SCHEMA, createClientEsignPacket, evaluateEfileSignaturePreflight, hashDocumentBytes,
+  recordClientSignature, revokeClientEsignPacket, verifyClientEsignPacket, verifyEsignPacket,
+  type ClientEsignDocumentKind, type ClientEsignPacket, type ClientEsignRevocation, type ClientEsignVerification,
+  type ClientIdentityMethod, type ClientSignatureCertificate, type ClientSignerRole, type ClientSignerSlot,
+  type CreateClientEsignPacketInput, type EfileSignaturePreflightInput, type EfileSignaturePreflightResult,
+  type PractitionerPinFields, type RecordClientSignatureInput, type VerifyClientEsignOptions,
 } from './esign/packet-api.ts';
-export {
-  DEADLINE_RETURN_TYPES,
-  DEFAULT_DOCUMENT_LABELS,
-  STAGE_TRANSITIONS,
-  addChecklistItem,
-  adjustForWeekendsAndHolidays,
-  assertTaxYear,
-  blockerCount,
-  buildDeadlineBoard,
-  createEngagement,
-  daysBetween,
-  generateExtensionDraft,
-  markExtended,
-  missingDocumentSummary,
-  observedEmancipationDay,
-  parseIsoDate,
-  partnerReviewQueue,
-  riskBuckets,
-  setDocumentStatus,
-  statutoryDeadline,
-  transitionStage,
-  type BoardRow,
-  type ChecklistItem,
-  type CreateEngagementInput,
-  type DeadlineEngagement,
-  type DeadlineJurisdiction,
-  type DeadlineReturnType,
-  type DocumentStatus,
-  type ExtensionDraft,
-  type ExtensionDraftInput,
-  type ExtensionForm,
-  type ExtensionPayload,
-  type OwnershipChain,
-  type RiskBuckets,
-  type StatutoryDeadline,
-  type WorkflowStage,
+export { DEADLINE_RETURN_TYPES, DEFAULT_DOCUMENT_LABELS, STAGE_TRANSITIONS, addChecklistItem,
+  adjustForWeekendsAndHolidays, assertTaxYear, blockerCount, buildDeadlineBoard, createEngagement, daysBetween,
+  generateExtensionDraft, markExtended, missingDocumentSummary, observedEmancipationDay, parseIsoDate,
+  partnerReviewQueue, riskBuckets, setDocumentStatus, statutoryDeadline, transitionStage, type BoardRow,
+  type ChecklistItem, type CreateEngagementInput, type DeadlineEngagement, type DeadlineJurisdiction,
+  type DeadlineReturnType, type DocumentStatus, type ExtensionDraft, type ExtensionDraftInput, type ExtensionForm,
+  type ExtensionPayload, type OwnershipChain, type RiskBuckets, type StatutoryDeadline, type WorkflowStage,
 } from './deadlines/index.ts';
-
-export {
-  isPartnerRole, assertPreparerRole, createGovernedOverride, approveOverride, revertOverride,
+export { isPartnerRole, assertPreparerRole, createGovernedOverride, approveOverride, revertOverride,
   detectCircularDependencies, indexActiveOverrides, buildOverrideReport, formatOverrideReportCsv,
   buildForm1040Worksheets, buildBusinessWorksheets, redactPiiForSupport, buildOverrideSupportPackage,
-  assertReviewTier, assertCellNoteStatus, makeTargetKey, toggleReviewTickmark,
-  evaluateTickmarksForStaleness, createCellReviewNote, addCellReviewNoteReply,
-  updateCellReviewNoteStatus, buildReviewSummary, exportWorksheetsToXlsx, readXlsxArchiveEntries,
-  type PreparerRole, type OverrideReviewStatus, type WorksheetSourceRef, type WorksheetRow,
-  type GovernedOverride, type OverrideInput, type CalculationWorksheet, type OverrideReportEntry,
-  type OverrideReport, type WorksheetBundle, type ZeroPiiSupportHeader, type ScrubbedOverrideDiagnostic,
-  type OverrideSupportPackage, type Build1040WorksheetsOptions, type BuildBusinessWorksheetsOptions,
-  type BuildSupportPackageOptions, type ReviewTier, type CellNoteStatus, type ReviewTickmark,
-  type CellReviewNoteReply, type CellReviewNote, type ToggleTickmarkInput, type CreateCellNoteInput,
-  type AddCellNoteReplyInput, type ReviewSummary,
+  assertReviewTier, assertCellNoteStatus, makeTargetKey, toggleReviewTickmark, evaluateTickmarksForStaleness,
+  createCellReviewNote, addCellReviewNoteReply, updateCellReviewNoteStatus, buildReviewSummary,
+  exportWorksheetsToXlsx, readXlsxArchiveEntries, type PreparerRole, type OverrideReviewStatus,
+  type WorksheetSourceRef, type WorksheetRow, type GovernedOverride, type OverrideInput, type CalculationWorksheet,
+  type OverrideReportEntry, type OverrideReport, type WorksheetBundle, type ZeroPiiSupportHeader,
+  type ScrubbedOverrideDiagnostic, type OverrideSupportPackage, type Build1040WorksheetsOptions,
+  type BuildBusinessWorksheetsOptions, type BuildSupportPackageOptions, type ReviewTier, type CellNoteStatus,
+  type ReviewTickmark, type CellReviewNoteReply, type CellReviewNote, type ToggleTickmarkInput,
+  type CreateCellNoteInput, type AddCellNoteReplyInput, type ReviewSummary,
 } from './worksheets/index.ts';
-export {
-  buildAccountantCopyPackage, buildCarryforwardSummary, buildClientDeliveryPackage, buildGovernmentCopyPackage,
+export { buildAccountantCopyPackage, buildCarryforwardSummary, buildClientDeliveryPackage, buildGovernmentCopyPackage,
   buildGovernmentMailingSlips, buildK1OwnerPackets, buildSignatureAndPaymentPacket, buildTwoYearComparison,
   computeEffectiveRateBps, computeMarginalRateBps, computeVarianceBps, formatBpsPercent, getFilingDueDate,
-  maskBankAccount, maskTin, normalizeBareDomain, renderK1OwnerHtmlSection, renderPackageHtml,
-  sanitizeFirmHeader, splitQuarterlyCents,
-  type AccountantCopyPackage, type ActionChecklistItem, type AnyDeliveryPackage, type BankAccountSummaryInput,
-  type CarryforwardExtraInput, type CarryforwardItem, type CarryforwardSummary, type CellReviewNoteEntry,
-  type ClientDeliveryPackage, type DeliveryPackageFormat, type DeliveryPackageInput, type DeliveryPackageType,
-  type FeeInvoiceSummary, type FirmHeader, type FirmHeaderInput, type GovernmentAttachmentItem,
-  type GovernmentCopyPackage, type GovernmentMailingSlip, type InternalFirmWorkpapers, type K1OwnerPacket,
-  type MaskedBankAccount, type MefAcceptanceReceipt, type OverrideAuditEntry, type OwnerBasisInput,
-  type PaymentVoucherItem, type PriorYearTaxSummary, type ResearchMemoRef, type ReturnCopySection,
-  type ReviewTickmarkEntry, type SignatureAndPaymentPacket, type SignatureAuthorizationItem,
+  maskBankAccount, maskTin, normalizeBareDomain, renderK1OwnerHtmlSection, renderPackageHtml, sanitizeFirmHeader,
+  splitQuarterlyCents, type AccountantCopyPackage, type ActionChecklistItem, type AnyDeliveryPackage,
+  type BankAccountSummaryInput, type CarryforwardExtraInput, type CarryforwardItem, type CarryforwardSummary,
+  type CellReviewNoteEntry, type ClientDeliveryPackage, type DeliveryPackageFormat, type DeliveryPackageInput,
+  type DeliveryPackageType, type FeeInvoiceSummary, type FirmHeader, type FirmHeaderInput,
+  type GovernmentAttachmentItem, type GovernmentCopyPackage, type GovernmentMailingSlip, type InternalFirmWorkpapers,
+  type K1OwnerPacket, type MaskedBankAccount, type MefAcceptanceReceipt, type OverrideAuditEntry,
+  type OwnerBasisInput, type PaymentVoucherItem, type PriorYearTaxSummary, type ResearchMemoRef,
+  type ReturnCopySection, type ReviewTickmarkEntry, type SignatureAndPaymentPacket, type SignatureAuthorizationItem,
   type TransmittalLetter, type TwoYearComparison, type TwoYearComparisonRow, type WorkpaperIndexEntry,
 } from './packages/index.ts';
+export {
+  assessIrmaa, buildBusinessExitScenarios, buildEntityComparisonScenarios, buildRothConversionScenarios,
+  compareTaxScenarios, computeQuarterlyEstimates, renderPlanningReportHtml, splitExactCents,
+  type AnnualizedPeriodInput, type AnnualizedQuarterDetail, type BusinessExitComparison, type BusinessExitInput,
+  type CompareScenariosInput, type EntityCandidateDetail, type EntityComparisonInput, type EntityComparisonResult,
+  type InstallmentMultiYearSummary, type IrmaaAssessment, type IrmaaTier, type MidYearActualPayments,
+  type PlanningReportInput, type QuarterInstallment, type QuarterNumber, type QuarterlyEstimatesInput,
+  type QuarterlyEstimatesResult, type RothConversionComparison, type RothConversionInput,
+  type RothConversionScenarioDetail, type ScenarioComparisonMatrix, type ScenarioComparisonRow,
+  type StateEstimateSchedule, type WhatIfScenarioInput,
+} from './planning/index.ts';

@@ -1,0 +1,228 @@
+{
+  "2025": {
+    "single": [
+      {
+        "tier": 0,
+        "label": "Standard (No IRMAA)",
+        "threshold": 0,
+        "partB": 0,
+        "partD": 0
+      },
+      {
+        "tier": 1,
+        "label": "IRMAA Tier 1",
+        "threshold": 106000,
+        "partB": 74,
+        "partD": 13.7
+      },
+      {
+        "tier": 2,
+        "label": "IRMAA Tier 2",
+        "threshold": 133000,
+        "partB": 185,
+        "partD": 35.3
+      },
+      {
+        "tier": 3,
+        "label": "IRMAA Tier 3",
+        "threshold": 167000,
+        "partB": 295.9,
+        "partD": 57
+      },
+      {
+        "tier": 4,
+        "label": "IRMAA Tier 4",
+        "threshold": 200000,
+        "partB": 406.9,
+        "partD": 78.6
+      },
+      {
+        "tier": 5,
+        "label": "IRMAA Tier 5 (Max)",
+        "threshold": 500000,
+        "partB": 443.9,
+        "partD": 85.8
+      }
+    ],
+    "mfj": [
+      {
+        "tier": 0,
+        "label": "Standard (No IRMAA)",
+        "threshold": 0,
+        "partB": 0,
+        "partD": 0
+      },
+      {
+        "tier": 1,
+        "label": "IRMAA Tier 1",
+        "threshold": 212000,
+        "partB": 74,
+        "partD": 13.7
+      },
+      {
+        "tier": 2,
+        "label": "IRMAA Tier 2",
+        "threshold": 266000,
+        "partB": 185,
+        "partD": 35.3
+      },
+      {
+        "tier": 3,
+        "label": "IRMAA Tier 3",
+        "threshold": 334000,
+        "partB": 295.9,
+        "partD": 57
+      },
+      {
+        "tier": 4,
+        "label": "IRMAA Tier 4",
+        "threshold": 400000,
+        "partB": 406.9,
+        "partD": 78.6
+      },
+      {
+        "tier": 5,
+        "label": "IRMAA Tier 5 (Max)",
+        "threshold": 750000,
+        "partB": 443.9,
+        "partD": 85.8
+      }
+    ],
+    "mfs": [
+      {
+        "tier": 0,
+        "label": "Standard (No IRMAA)",
+        "threshold": 0,
+        "partB": 0,
+        "partD": 0
+      },
+      {
+        "tier": 4,
+        "label": "IRMAA Tier 4 (MFS)",
+        "threshold": 106000,
+        "partB": 406.9,
+        "partD": 78.6
+      },
+      {
+        "tier": 5,
+        "label": "IRMAA Tier 5 (MFS Max)",
+        "threshold": 394000,
+        "partB": 443.9,
+        "partD": 85.8
+      }
+    ]
+  },
+  "2026": {
+    "single": [
+      {
+        "tier": 0,
+        "label": "Standard (No IRMAA)",
+        "threshold": 0,
+        "partB": 0,
+        "partD": 0
+      },
+      {
+        "tier": 1,
+        "label": "IRMAA Tier 1",
+        "threshold": 109000,
+        "partB": 81.2,
+        "partD": 14.5
+      },
+      {
+        "tier": 2,
+        "label": "IRMAA Tier 2",
+        "threshold": 137000,
+        "partB": 202.9,
+        "partD": 37.5
+      },
+      {
+        "tier": 3,
+        "label": "IRMAA Tier 3",
+        "threshold": 171000,
+        "partB": 324.6,
+        "partD": 60.4
+      },
+      {
+        "tier": 4,
+        "label": "IRMAA Tier 4",
+        "threshold": 205000,
+        "partB": 446.3,
+        "partD": 83.3
+      },
+      {
+        "tier": 5,
+        "label": "IRMAA Tier 5 (Max)",
+        "threshold": 500000,
+        "partB": 487,
+        "partD": 91
+      }
+    ],
+    "mfj": [
+      {
+        "tier": 0,
+        "label": "Standard (No IRMAA)",
+        "threshold": 0,
+        "partB": 0,
+        "partD": 0
+      },
+      {
+        "tier": 1,
+        "label": "IRMAA Tier 1",
+        "threshold": 218000,
+        "partB": 81.2,
+        "partD": 14.5
+      },
+      {
+        "tier": 2,
+        "label": "IRMAA Tier 2",
+        "threshold": 274000,
+        "partB": 202.9,
+        "partD": 37.5
+      },
+      {
+        "tier": 3,
+        "label": "IRMAA Tier 3",
+        "threshold": 342000,
+        "partB": 324.6,
+        "partD": 60.4
+      },
+      {
+        "tier": 4,
+        "label": "IRMAA Tier 4",
+        "threshold": 410000,
+        "partB": 446.3,
+        "partD": 83.3
+      },
+      {
+        "tier": 5,
+        "label": "IRMAA Tier 5 (Max)",
+        "threshold": 750000,
+        "partB": 487,
+        "partD": 91
+      }
+    ],
+    "mfs": [
+      {
+        "tier": 0,
+        "label": "Standard (No IRMAA)",
+        "threshold": 0,
+        "partB": 0,
+        "partD": 0
+      },
+      {
+        "tier": 4,
+        "label": "IRMAA Tier 4 (MFS)",
+        "threshold": 109000,
+        "partB": 446.3,
+        "partD": 83.3
+      },
+      {
+        "tier": 5,
+        "label": "IRMAA Tier 5 (MFS Max)",
+        "threshold": 391000,
+        "partB": 487,
+        "partD": 91
+      }
+    ]
+  }
+}

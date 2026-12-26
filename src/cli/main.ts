@@ -10,6 +10,8 @@ import { formatInteractiveHelpFooter } from './help-links.ts';
 import {
   executeComplianceCommand,
   executeDeadlinesCommand,
+  executeEstimatesCommand,
+  executePlanCommand,
   executeEsignCommand,
   executeImportHandoffCommand,
   executeIt540BCommand,
@@ -77,6 +79,8 @@ function renderHelp(interactive: boolean): string {
     '  manifest [--json]                            Print sovereign.module.v1 manifest',
     '  terms --data-dir <dir> [--accept Name]       Check or record Terms clickwrap',
     '  deadlines <sub> ...                           Busy-season deadline board, review queue, risk buckets, extensions',
+    '  estimates <input.json>                        Quarterly estimated tax safe-harbor, 2210 AI & mid-year true-up',
+    '  plan <scenarios|exit|roth|entity> <in.json>   Multi-scenario What-If & wealth advisory projections (+ HTML)',
     '  esign <sub> ...                                Zero-SaaS client e-signature packets (8879, engagement letters)',
     '  compliance <sub> ...                         Engagement letters, 7216 consents, GLBA, consent gate',
     '  ui --data-dir <dir> [--port 4173] [--host 127.0.0.1]  Start loopback-only Flagship Web UI',
@@ -115,6 +119,8 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
     return Promise.resolve(0);
   }],
   ['deadlines', (args, io) => Promise.resolve(executeDeadlinesCommand(args, io))],
+  ['estimates', (args, io) => Promise.resolve(executeEstimatesCommand(args, io))],
+  ['plan', (args, io) => Promise.resolve(executePlanCommand(args, io))],
   ['esign', (args, io) => Promise.resolve(executeEsignCommand(args, io))],
   ['compliance', (args, io) => Promise.resolve(executeComplianceCommand(args, io))],
   ['sign', (args, io) => Promise.resolve(executeSignCommand(args, io))],
