@@ -169,7 +169,7 @@ describe('Changelog delta and What\'s New state', () => {
       const first = await run(['whats-new']);
       assert.equal(first.code, 0);
       assert.ok(first.stdout.includes("What's New"));
-      assert.equal(readLastSeenVersion(statePath), '0.1.0');
+      assert.equal(readLastSeenVersion(statePath), '0.2.0');
 
       const second = await run(['whats-new']);
       assert.equal(second.stdout, 'No unseen release notes.');
@@ -177,7 +177,7 @@ describe('Changelog delta and What\'s New state', () => {
       assert.equal(peek.code, 0);
       assert.ok(peek.stdout.includes("What's New"));
       const json = await run(['whats-new', '--json', '--all']);
-      assert.equal(JSON.parse(json.stdout).version, '0.1.0');
+      assert.equal(JSON.parse(json.stdout).version, '0.2.0');
       assert.equal((await run(['whats-new', '--bogus'])).code, 1);
       assert.equal((await run(['check-update', '--from'])).code, 1);
 

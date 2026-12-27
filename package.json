@@ -1,6 +1,6 @@
 {
   "name": "sovereign-tax-prep",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-dependency standalone & bolted-in TypeScript US federal (1040/1120-S/1065/1120) and 50-state tax preparation engine with IRS Software Developer MeF XML, native Pub 1345 Form 8879 e-sign, Client/Accountant copies, CLI, and local Web UI for Grok Build and Node.js.",
   "license": "MIT",
   "author": "Tyler Tolbert <Infinite Systems LLC>",

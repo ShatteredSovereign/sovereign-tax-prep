@@ -20,7 +20,7 @@ import {
 } from '../dist/index.js';
 
 const cliVersion = execFileSync(process.execPath, ['dist/cli/bin.js', '--version'], { encoding: 'utf8' }).trim();
-assert.equal(cliVersion, '0.1.0');
+assert.equal(cliVersion, '0.2.0');
 
 const cliManifest = JSON.parse(execFileSync(process.execPath, ['dist/cli/bin.js', 'manifest'], { encoding: 'utf8' }));
 assert.equal(cliManifest.contract, 'sovereign.module.v1');
