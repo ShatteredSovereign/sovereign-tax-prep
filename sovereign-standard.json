@@ -1,0 +1,5 @@
+{
+  "security": {
+    "allowChildProcess": ["src/cli/browser-open.ts"]
+  }
+}

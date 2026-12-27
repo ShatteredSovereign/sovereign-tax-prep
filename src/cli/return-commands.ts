@@ -2,17 +2,17 @@
  * CLI Return Pipeline Commands (compute, mef, client-copy, accountant-copy).
  */
 import { fail } from '../core/errors.ts';
-import { assertSafeJsonObject } from '../core/sanitizer.ts';
 import { computeForm1040 } from '../federal/form1040.ts';
 import type { Form1040Input } from '../federal/types.ts';
 import { generateMef1040Xml } from '../mef/generator.ts';
 import { generateAccountantCopy, generateClientCopy } from '../reports/copies.ts';
 import { computeOptionalStateReturn } from '../states/payments.ts';
-import { readSafeTextOrNull } from '../storage/fs-atomic.ts';
-import { getCrossHintForInputPath } from './help-links.ts';
+import { executeProfileCommand, loadReturnInput } from './return-input.ts';
+
+export { executeProfileCommand };
 import { PACKAGE_VERSION } from './update-notice.ts';
 
-const VALUE_FLAGS: ReadonlySet<string> = new Set(['--state', '--software-id', '--etin', '--efin', '--type', '--format']);
+const VALUE_FLAGS: ReadonlySet<string> = new Set(['--state', '--software-id', '--etin', '--efin', '--type', '--format', '--entity-profile']);
 
 /** Extract a CLI flag value (e.g. --state LA). */
 export function getFlagValue(args: readonly string[], flag: string): string | undefined {
@@ -28,7 +28,7 @@ export function isCliHelpRequest(args: readonly string[]): boolean {
 /** Usage string for compute / mef / copy commands. */
 export function returnCommandUsage(cmd: string): string {
   if (cmd === 'mef') return 'Usage: stax mef <input.json> --software-id <8d> [--etin <5d>] [--efin <6d>] [--json]';
-  return `Usage: stax ${cmd} <input.json> [--state LA] [--json]`;
+  return `Usage: stax ${cmd} <input.json> [--state LA] [--entity-profile <path>] [--json]`;
 }
 
 function isHelpToken(token: string): boolean {
@@ -45,21 +45,6 @@ export function assertKnownCliFlags(args: readonly string[], allowed: ReadonlySe
   }
 }
 
-function loadInputJson(filePath: string): Form1040Input {
-  const hint = getCrossHintForInputPath(filePath);
-  if (hint) fail('INVALID_INPUT', hint);
-  const raw = readSafeTextOrNull(filePath);
-  if (raw === null) fail('INVALID_INPUT', `Input file not found: ${filePath}`);
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw) as unknown;
-  } catch {
-    fail('INVALID_INPUT', `Input file is not valid JSON: ${filePath}`);
-  }
-  assertSafeJsonObject(parsed);
-  return parsed as Form1040Input;
-}
-
 function buildMefOutput(input: Form1040Input, federal: ReturnType<typeof computeForm1040>, args: readonly string[]): string {
   return JSON.stringify(
     generateMef1040Xml(input, federal, {
@@ -74,21 +59,31 @@ function buildMefOutput(input: Form1040Input, federal: ReturnType<typeof compute
   );
 }
 
-const RETURN_FLAGS: ReadonlySet<string> = new Set(['--state', '--json']);
+const RETURN_FLAGS: ReadonlySet<string> = new Set(['--state', '--json', '--entity-profile']);
 const MEF_FLAGS: ReadonlySet<string> = new Set(['--software-id', '--etin', '--efin', '--json']);
+
+function formatReturnOutput(view: {
+  readonly cmd: string;
+  readonly input: Form1040Input;
+  readonly federal: ReturnType<typeof computeForm1040>;
+  readonly state: ReturnType<typeof computeOptionalStateReturn>;
+  readonly args: readonly string[];
+}): string {
+  if (view.cmd === 'client-copy') return JSON.stringify(generateClientCopy(view.federal, view.state), null, 2);
+  if (view.cmd === 'accountant-copy') return JSON.stringify(generateAccountantCopy(view.federal, view.state), null, 2);
+  if (view.cmd === 'mef') return buildMefOutput(view.input, view.federal, view.args);
+  return JSON.stringify({ federal: view.federal, state: view.state ?? null }, null, 2);
+}
 
 /** Execute compute / mef / client-copy / accountant-copy and return JSON output. */
 export function executeReturnCommand(cmd: string, args: readonly string[]): string {
   const filePath = args[1];
   if (!filePath || filePath.startsWith('-')) fail('INVALID_INPUT', returnCommandUsage(cmd));
   assertKnownCliFlags(args, cmd === 'mef' ? MEF_FLAGS : RETURN_FLAGS);
-  const input = loadInputJson(filePath);
+  const input = loadReturnInput(filePath, getFlagValue(args, '--entity-profile'));
   const federal = computeForm1040(input);
   const state = computeOptionalStateReturn(input, federal, getFlagValue(args, '--state'));
-  if (cmd === 'client-copy') return JSON.stringify(generateClientCopy(federal, state), null, 2);
-  if (cmd === 'accountant-copy') return JSON.stringify(generateAccountantCopy(federal, state), null, 2);
-  if (cmd === 'mef') return buildMefOutput(input, federal, args);
-  return JSON.stringify({ federal, state: state ?? null }, null, 2);
+  return formatReturnOutput({ cmd, input, federal, state, args });
 }
 
 /** Exit 1 when MeF generation reports valid: false. */

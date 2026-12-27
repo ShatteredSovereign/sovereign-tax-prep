@@ -47,8 +47,10 @@ npx stax --help
 npx stax states
 npx stax packs
 npx stax compute ./return.json --state LA
+npx stax profile import ./entity-profile.json
+npx stax compute ./return.json --state LA --entity-profile ./entity-profile.json
 npx stax mef ./return.json --software-id 12345678 --etin 54321 --efin 720001
-npx stax ui --data-dir ./my-tax-data --port 4173
+npx stax ui --data-dir ./my-tax-data --port 4173 --host 127.0.0.1 --no-open
 npx stax check-update
 npx stax whats-new
 ```

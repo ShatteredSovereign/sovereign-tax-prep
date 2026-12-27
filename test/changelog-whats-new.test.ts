@@ -32,7 +32,7 @@ const MULTI_VERSION = `# Changelog
 
 ### Features
 
-- Unreleased note that deltas ignore.
+- Unreleased note that What's New includes at the latest release.
 
 ## [0.3.0] - 2026-12-26
 
@@ -66,17 +66,47 @@ describe('Changelog delta and What\'s New state', () => {
     const releases = parseChangelogMarkdown(MULTI_VERSION);
     assert.equal(releases[0]?.version, 'unreleased');
     const delta = computeChangelogDelta(MULTI_VERSION, '0.1.0', '0.3.0');
-    assert.deepEqual(delta.releases.map((r) => r.version), ['0.3.0', '0.2.0']);
+    assert.deepEqual(delta.releases.map((r) => r.version), ['unreleased', '0.3.0', '0.2.0']);
     assert.ok(delta.features.includes('Added collated print packages.'));
     assert.ok(delta.features.includes('Added entity-to-owner K-1 flow-through.'));
     assert.ok(delta.bugFixes.includes('Fixed Louisiana withholding credit.'));
     assert.ok(delta.taxLawUpdates.includes('TY2026 OBBBA senior deduction on Form 1040 line 13a.'));
-    assert.equal(delta.features.includes('Unreleased note that deltas ignore.'), false);
+    assert.ok(delta.features.includes('Unreleased note that What\'s New includes at the latest release.'));
+    assert.equal(delta.releases[0]?.version, 'unreleased');
     const text = formatChangelogDelta(delta, 'text');
     assert.ok(text.includes("What's New (v0.1.0 -> v0.3.0)"));
     assert.ok(text.includes('Tax-Law / Statutory Updates'));
     assert.equal(computeChangelogDelta('not a changelog', '0.1.0', '0.2.0').features.length, 0);
     assert.equal(computeChangelogDelta(MULTI_VERSION, 'nope', '0.2.0').releases.length, 0);
+  });
+
+  it('includes Unreleased notes when the package version is still the latest release', () => {
+    const currentChangelog = `# Changelog
+
+## [Unreleased]
+
+### Features
+
+- Shared entity-profile.json import landed after 0.1.0.
+
+## [0.1.0] - 2026-12-25
+
+### Features
+
+- Initial release.
+`;
+    const current = computeChangelogDelta(currentChangelog, '0.1.0', '0.1.0');
+    assert.equal(current.releases[0]?.version, 'unreleased');
+    assert.ok(current.features.includes('Shared entity-profile.json import landed after 0.1.0.'));
+    assert.equal(changelogDeltaHasNotes(current), true);
+    const fromScratch = computeChangelogDelta(currentChangelog, '0.0.0', '0.1.0');
+    assert.ok(fromScratch.features.includes('Shared entity-profile.json import landed after 0.1.0.'));
+    assert.ok(fromScratch.features.includes('Initial release.'));
+    const historical = computeChangelogDelta(MULTI_VERSION, '0.1.0', '0.2.0');
+    assert.equal(historical.features.includes('Unreleased note that What\'s New includes at the latest release.'), false);
+    assert.deepEqual(historical.releases.map((r) => r.version), ['0.2.0']);
+    const onlyUnreleased = computeChangelogDelta('## [Unreleased]\n\n### Features\n\n- Draft highlight.\n', '0.1.0', '0.1.0');
+    assert.ok(onlyUnreleased.features.includes('Draft highlight.'));
   });
 
   it('parses GitHub Release objects and formats markdown or json', () => {
@@ -129,7 +159,12 @@ describe('Changelog delta and What\'s New state', () => {
       assert.equal(check.code, 0);
       assert.ok(check.stdout.includes('Zero-telemetry mode'));
       assert.ok(check.stdout.includes("What's New"));
+      assert.ok(check.stdout.includes('entity-profile.json'));
       assert.equal(readLastSeenVersion(statePath), null);
+
+      const sameVersion = await run(['check-update', '--from', '0.1.0']);
+      assert.equal(sameVersion.code, 0);
+      assert.ok(sameVersion.stdout.includes('entity-profile.json'));
 
       const first = await run(['whats-new']);
       assert.equal(first.code, 0);
@@ -179,7 +214,7 @@ describe('Changelog delta and What\'s New state', () => {
       const html = await (await fetch(`${started.url}/`)).text();
       assert.ok(html.includes('id="whats-new-banner"'));
       assert.ok(html.includes("What's New"));
-      assert.ok(html.includes("['deadlines', 'esign', 'compute', 'worksheets', 'compliance']"));
+      assert.ok(html.includes("['deadlines', 'esign', 'entity', 'compute', 'worksheets', 'compliance']"));
       const status = await (await fetch(`${started.url}/api/whats-new`)).json() as { show: boolean };
       assert.equal(status.show, true);
       const dismissed = await fetch(`${started.url}/api/whats-new/dismiss`, { method: 'POST' });
@@ -246,7 +281,7 @@ describe('Changelog delta and What\'s New state', () => {
     assert.equal(computeChangelogDelta(42, '0.1.0', '0.2.0').releases.length, 0);
     assert.equal(computeChangelogDelta(MULTI_VERSION, 1, '0.3.0').releases.length, 0);
     assert.equal(changelogDeltaHasNotes(computeChangelogDelta('', '0.1.0', '0.2.0')), false);
-    assert.equal(computeChangelogDelta([{ tag_name: 'v0.3.0', body: MULTI_VERSION }], '0.2.0', '0.3.0').releases[0]?.version, '0.3.0');
+    assert.equal(computeChangelogDelta([{ tag_name: 'v0.3.0', body: MULTI_VERSION }], '0.2.0', '0.3.0').releases[0]?.version, 'unreleased');
     assert.ok(formatChangelogDelta(null).includes('No documented changes'));
     assert.ok(formatChangelogDelta({ features: ['Only feature.'] }, 'markdown').includes('### New Features'));
     assert.ok(formatChangelogDelta({ fromVersion: 'custom', toVersion: 'also-custom', changed: ['Keep raw.'] }).includes('custom -> also-custom'));

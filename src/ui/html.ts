@@ -15,6 +15,7 @@ import { renderStylesheet } from './styles.ts';
 import { renderWorksheetsPanelHtml } from './worksheet-panel.ts';
 import type { EvaluatedEsignPacket, PacketStatusBadge, WorkspaceSnapshot } from './workspace-store.ts';
 import { renderWhatsNewBanner, type WhatsNewView } from './whats-new-panel.ts';
+import { renderEntityProfilePanelHtml } from './entity-profile-panel.ts';
 
 const TOPBAR_EMBLEM_SIZE = 28;
 const SHA_PREVIEW_LEN = 16;
@@ -250,12 +251,14 @@ export function renderWebUiHtml(
     '<nav class="tabs" role="tablist">',
     '<button type="button" class="tab active" data-tab="deadlines">Busy-Season Deadline Board</button>',
     '<button type="button" class="tab" data-tab="esign">Form 8879 &amp; E-Sign Packets</button>',
+    '<button type="button" class="tab" data-tab="entity">Entity Profile</button>',
     '<button type="button" class="tab" data-tab="compute">Quick Compute (1040 + State)</button>',
     '<button type="button" class="tab" data-tab="worksheets">Glass-Box Worksheets &amp; Overrides</button>',
     '<button type="button" class="tab" data-tab="compliance">Compliance &amp; §7216</button>',
     '</nav>',
     renderDeadlinePanel(snapshot),
     renderEsignPanel(snapshot),
+    renderEntityProfilePanelHtml(),
     COMPUTE_PANEL_HTML,
     renderWorksheetsPanelHtml(),
     COMPLIANCE_PANEL_HTML,

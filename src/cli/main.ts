@@ -6,7 +6,6 @@ import { TaxPrepError } from '../core/errors.ts';
 import { TAX_PREP_MODULE_MANIFEST } from '../module/contract.ts';
 import { listAllStates, listImplementedStateCodes } from '../states/catalog.ts';
 import { listFederalTaxPacks } from '../tax-packs/registry.ts';
-import { startLocalUiServer } from '../ui/server.ts';
 import { formatInteractiveHelpFooter } from './help-links.ts';
 import {
   executeComplianceCommand,
@@ -29,8 +28,10 @@ import {
   executeOverridesCommand,
   executeSignCommand,
   executeWorksheetCommand,
+  executeProfileCommand,
   getFlagValue,
 } from './subcommands.ts';
+import { executeUiCommand } from './ui-command.ts';
 import {
   PACKAGE_NAME,
   PACKAGE_VERSION,
@@ -66,7 +67,7 @@ function renderHelp(interactive: boolean): string {
     'Standalone & bolted-in US federal (1040/1120-S/1065/1120) & 50-state tax prep CLI.',
     '',
     'Commands:',
-    '  compute <input.json> [--state LA] [--json]   Compute Form 1040 (+ optional state)',
+    '  compute <input.json> [--state LA] [--entity-profile <path>] [--json]  Compute Form 1040 (+ optional state)',
     '  worksheet <input.json> <form> <line>         Inspect Glass-Box Calculation Worksheet',
     '  overrides <input.json> [--overrides <f>]     List governed overrides & partner review status',
     '  override-report <input.json> [--format csv]  Generate ProSystem-style Override Report',
@@ -74,6 +75,7 @@ function renderHelp(interactive: boolean): string {
     '  export-worksheets <input.json> --out <xlsx>  Export live-formula .xlsx Calculation Workbook',
     '  it540b <input.json> [--json]                 Compute Louisiana Form IT-540B (Nonresident/Part-Year)',
     '  import-handoff <file> [--state LA] [--json]  Verify & compute from sovereign.tax-handoff.v1',
+    '  profile import <entity-profile.json>         Validate sovereign.entity-profile.v1 (EIN masked)',
     '  mef <input.json> --software-id <8d> [--json] Generate & validate IRS MeF XML',
     '  mef-envelope <input.json> [--office-ip <ip>] Build deterministic IRS MeF XML envelope (ty2026)',
     '  efile <generate|validate|ats> [options]      TY 2026 IRS MeF (1040/4868) + LA IT-540/IT-540B XML & ATS',
@@ -91,7 +93,7 @@ function renderHelp(interactive: boolean): string {
     '  plan <scenarios|exit|roth|entity|flow-through> <in.json>  Multi-scenario What-If, K-1 flow-through & advisory (+ HTML)',
     '  esign <sub> ...                                Zero-SaaS client e-signature packets (8879, engagement letters)',
     '  compliance <sub> ...                         Engagement letters, 7216 consents, GLBA, consent gate',
-    '  ui --data-dir <dir> [--port 4173] [--host 127.0.0.1]  Start loopback-only Flagship Web UI',
+    '  ui --data-dir <dir> [--port 4173] [--host 127.0.0.1] [--entity-profile <path>] [--open|--no-open]  Start loopback-only Flagship Web UI',
     '  check-update [--from <version>]              Show zero-telemetry update guide + local changelog delta',
     '  whats-new [--all] [--peek] [--json]          Show dismissible local What\'s New notes',
     '  feedback                                     Print feedback & bug report link',
@@ -100,8 +102,6 @@ function renderHelp(interactive: boolean): string {
     formatInteractiveHelpFooter(interactive),
   ].join('\n');
 }
-
-const DEFAULT_UI_PORT = 4173;
 
 type CmdHandler = (args: readonly string[], io: CliIo) => Promise<number>;
 
@@ -151,6 +151,11 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
   ['override-support-package', executeOverrideSupportPackageCommand],
   ['export-worksheets', executeExportWorksheetsCommand],
   ['import-handoff', (args, io) => { io.stdout(executeImportHandoffCommand(args)); return Promise.resolve(0); }],
+  ['profile', (args, io) => {
+    if (isCliHelpRequest(args) || args[1] === undefined) { io.stdout(executeProfileCommand(['profile', '--help'])); return Promise.resolve(0); }
+    io.stdout(executeProfileCommand(args));
+    return Promise.resolve(0);
+  }],
   ['client-copy', (args, io) => { io.stdout(executePackageCommand('client-copy', args)); return Promise.resolve(0); }],
   ['accountant-copy', (args, io) => { io.stdout(executePackageCommand('accountant-copy', args)); return Promise.resolve(0); }],
   ['government-copy', (args, io) => { io.stdout(executePackageCommand('government-copy', args)); return Promise.resolve(0); }],
@@ -161,21 +166,7 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
     io.stdout(out);
     return Promise.resolve(mefCommandExitCode(out));
   }],
-  ['ui', async (args, io) => {
-    const dir = getFlagValue(args, '--data-dir') ?? './sovereign-tax-data';
-    const port = Number(getFlagValue(args, '--port') ?? DEFAULT_UI_PORT);
-    const host = getFlagValue(args, '--host') ?? '127.0.0.1';
-    const started = await startLocalUiServer({ dataDir: dir, port, host });
-    const onStop = (): void => { void started.close(); };
-    process.once('SIGINT', onStop);
-    process.once('SIGTERM', onStop);
-    started.server.once('close', () => {
-      process.off('SIGINT', onStop);
-      process.off('SIGTERM', onStop);
-    });
-    io.stdout(`Sovereign Tax Prep Web UI listening at ${started.url}`);
-    return 0;
-  }],
+  ['ui', (args, io) => executeUiCommand(args, io)],
 ]);
 
 function cliWhatsNewIo(io: CliIo): CliIo & { readonly cwd: string; readonly env: Readonly<Record<string, string | undefined>> } {

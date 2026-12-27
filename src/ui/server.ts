@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { fail } from '../core/errors.ts';
 import { assertSafeJsonObject } from '../core/sanitizer.ts';
 import { complianceRoutes } from './compliance-routes.ts';
-import { coreRoutes } from './compute-routes.ts';
+import { bindUiEntityProfilePath, coreRoutes, unbindUiEntityProfilePath } from './compute-routes.ts';
 import { renderWebUiHtml } from './html.ts';
 import { worksheetRoutes } from './worksheet-routes.ts';
 import { whatsNewRoutes } from './whats-new-routes.ts';
@@ -44,6 +44,7 @@ export interface StartLocalUiOptions {
   readonly port?: number;
   readonly host?: string;
   readonly dataDir: string;
+  readonly entityProfilePath?: string;
 }
 
 /** Running local Web UI HTTP server handle. */
@@ -170,7 +171,8 @@ function dispatchHttp(req: IncomingMessage, res: ServerResponse, dataDir: string
   void handler(req, res, dataDir).catch((err: unknown) => { sendError(res, err); });
 }
 
-function closeServer(server: Server): Promise<void> {
+function closeServer(server: Server, dataDir: string): Promise<void> {
+  unbindUiEntityProfilePath(dataDir);
   return new Promise<void>((ok, failClose) => {
     server.close((err) => { if (err) failClose(err); else ok(); });
     server.closeAllConnections();
@@ -181,11 +183,18 @@ function closeServer(server: Server): Promise<void> {
 export async function startLocalUiServer(options: StartLocalUiOptions): Promise<StartedUiServer> {
   const bindHost = assertLoopbackHost(options.host ?? '127.0.0.1');
   const requestedPort = assertValidPort(options.port ?? 0);
+  bindUiEntityProfilePath(options.dataDir, options.entityProfilePath);
   const iconBuf = loadCrownIcon();
   const server = createServer((req, res) => { dispatchHttp(req, res, options.dataDir, iconBuf); });
   await new Promise<void>((resolveListen) => { server.listen(requestedPort, bindHost, () => { resolveListen(); }); });
   const addr = server.address();
   const boundPort = typeof addr === 'object' && addr !== null ? addr.port : 0;
   const urlHost = bindHost === '::1' ? '[::1]' : bindHost;
-  return { server, url: `http://${urlHost}:${boundPort}`, host: bindHost, port: boundPort, close: () => closeServer(server) };
+  return {
+    server,
+    url: `http://${urlHost}:${boundPort}`,
+    host: bindHost,
+    port: boundPort,
+    close: () => closeServer(server, options.dataDir),
+  };
 }
