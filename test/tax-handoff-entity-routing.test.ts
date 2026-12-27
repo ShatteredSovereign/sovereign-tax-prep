@@ -54,6 +54,7 @@ function sCorpHandoff(overrides: Record<string, unknown> = {}): Record<string, u
       taxBalanced: true,
       rows: [
         { account: '1010', name: 'Operating Cash', class: 'A', unadjusted: '42000.00', aje: '0.00', rje: '0.00', tje: '0.00', adjusted: '42000.00', tax: '42000.00' },
+        { account: '1500', name: 'Equipment', class: 'A', unadjusted: '77150.00', aje: '0.00', rje: '0.00', tje: '0.00', adjusted: '77150.00', tax: '77150.00' },
         { account: '2000', name: 'Accounts Payable', class: 'L', unadjusted: '-8000.00', aje: '0.00', rje: '0.00', tje: '0.00', adjusted: '-8000.00', tax: '-8000.00' },
         { account: '3000', name: 'Retained Earnings', class: 'Q', unadjusted: '-34000.00', aje: '0.00', rje: '0.00', tje: '0.00', adjusted: '-34000.00', tax: '-34000.00' },
         { account: '4000', name: 'Fabrication Revenue', class: 'R', unadjusted: '-180000.00', aje: '0.00', rje: '0.00', tje: '0.00', adjusted: '-180000.00', tax: '-180000.00' },
@@ -115,7 +116,10 @@ describe('Wave 2 P1 entity handoff routing and PII integrity', () => {
     assert.equal(bundle.selfEmploymentTaxCents, 0);
     assert.equal(bundle.federal.ordinaryBusinessIncomeCents, 7_715_000);
     assert.equal(bundle.scheduleL.cashCents, 4_200_000);
-    assert.equal(bundle.scheduleL.totalAssetsCents, 4_200_000);
+    assert.equal(bundle.scheduleL.totalAssetsCents, 11_915_000);
+    assert.equal(bundle.scheduleL.liabilitiesAndEquityCents, 11_915_000);
+    assert.equal(bundle.scheduleL.retainedEarningsCents, 11_115_000);
+    assert.equal(bundle.scheduleL.balanced, true);
     assert.equal(bundle.scheduleK.ordinaryBusinessIncomeCents, 7_715_000);
     assert.equal('scheduleCNetProfitCents' in bundle.federal, false);
     assert.equal('selfEmploymentTaxCents' in bundle.federal, false);
@@ -285,6 +289,7 @@ describe('Wave 2 P1 entity handoff routing and PII integrity', () => {
         sixColumnTrialBalance: {
           asOf: '2025-12-31', unadjustedBalanced: true, adjustedBalanced: true, taxBalanced: true,
           rows: [
+            { account: '1010', name: 'Operating Cash', class: 'A', unadjusted: '12600.00', aje: '0.00', rje: '0.00', tje: '0.00', adjusted: '12600.00', tax: '12600.00' },
             { account: '4000', name: 'Revenue', class: 'R', unadjusted: '-10000.00', aje: '0.00', rje: '0.00', tje: '0.00', adjusted: '-10000.00', tax: '-10000.00' },
             { account: '5000', name: 'Cost of Goods Sold', class: 'X', unadjusted: '1000.00', aje: '0.00', rje: '0.00', tje: '0.00', adjusted: '1000.00', tax: '1000.00' },
             { account: '6000', name: 'Officer Compensation', class: 'X', unadjusted: '2000.00', aje: '0.00', rje: '0.00', tje: '0.00', adjusted: '2000.00', tax: '2000.00' },
@@ -298,7 +303,10 @@ describe('Wave 2 P1 entity handoff routing and PII integrity', () => {
       if (fromProfile.form !== '1120-S') throw new Error('expected 1120-S');
       assert.equal(fromProfile.input.officerCompensationCents, 200_000);
       assert.equal(fromProfile.input.rentExpenseCents, 50_000);
-      assert.equal(fromProfile.scheduleL.totalEquityCents, 630_000);
+      assert.equal(fromProfile.scheduleL.totalEquityCents, 1_260_000);
+      assert.equal(fromProfile.scheduleL.totalAssetsCents, 1_260_000);
+      assert.equal(fromProfile.scheduleL.liabilitiesAndEquityCents, 1_260_000);
+      assert.equal(fromProfile.scheduleL.balanced, true);
 
       const usage = await run(['import-handoff']);
       assert.equal(usage.code, 1);

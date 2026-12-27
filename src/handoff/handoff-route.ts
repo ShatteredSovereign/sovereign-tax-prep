@@ -44,11 +44,13 @@ function readStringField(obj: Record<string, unknown>, key: string): string | un
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 }
 
-function nestedEntity(obj: Record<string, unknown>): Record<string, unknown> | undefined {
-  const entity = obj['entity'];
-  if (entity === null || typeof entity !== 'object' || Array.isArray(entity)) return undefined;
-  return entity as Record<string, unknown>;
+function nestedRecord(obj: Record<string, unknown>, key: string): Record<string, unknown> | undefined {
+  const value = obj[key];
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  return value as Record<string, unknown>;
 }
+
+const HINT_NESTS: readonly string[] = ['entity', 'profile', 'entityProfile', 'company'];
 
 function firstDefinedForm(candidates: readonly (HandoffReturnForm | undefined)[]): HandoffReturnForm | undefined {
   for (const form of candidates) {
@@ -57,8 +59,15 @@ function firstDefinedForm(candidates: readonly (HandoffReturnForm | undefined)[]
   return undefined;
 }
 
-function hintFrom(obj: Record<string, unknown>, entity: Record<string, unknown> | undefined, key: string): string | undefined {
-  return readStringField(obj, key) ?? (entity !== undefined ? readStringField(entity, key) : undefined);
+function hintFrom(obj: Record<string, unknown>, key: string): string | undefined {
+  const direct = readStringField(obj, key);
+  if (direct !== undefined) return direct;
+  for (const nest of HINT_NESTS) {
+    const rec = nestedRecord(obj, nest);
+    const nested = rec !== undefined ? readStringField(rec, key) : undefined;
+    if (nested !== undefined) return nested;
+  }
+  return undefined;
 }
 
 function putHint(
@@ -75,11 +84,10 @@ function readHandoffFormHints(obj: Record<string, unknown>): {
   readonly returnType?: string;
   readonly entityType?: string;
 } {
-  const entity = nestedEntity(obj);
   const hints: { form?: string; returnType?: string; entityType?: string } = {};
-  putHint(hints, 'form', hintFrom(obj, entity, 'form'));
-  putHint(hints, 'returnType', hintFrom(obj, entity, 'returnType'));
-  putHint(hints, 'entityType', hintFrom(obj, entity, 'entityType'));
+  putHint(hints, 'form', hintFrom(obj, 'form'));
+  putHint(hints, 'returnType', hintFrom(obj, 'returnType'));
+  putHint(hints, 'entityType', hintFrom(obj, 'entityType'));
   return hints;
 }
 
