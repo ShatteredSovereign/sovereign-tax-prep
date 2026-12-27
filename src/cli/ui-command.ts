@@ -2,9 +2,12 @@
  * Hardened `stax ui` launcher: loopback bind, port, optional browser open.
  */
 import { fail } from '../core/errors.ts';
+import { resolveLicensePublicKey } from '../support/license-public-key.ts';
 import { startLocalUiServer, type StartedUiServer } from '../ui/server.ts';
 import { getFlagValue } from './return-commands.ts';
 import { openLocalUiBrowser } from './browser-open.ts';
+
+export { executeLicenseCommand, LICENSE_HELP } from './license-command.ts';
 
 const DEFAULT_UI_PORT = 4173;
 
@@ -12,6 +15,7 @@ const DEFAULT_UI_PORT = 4173;
 export interface UiCommandIo {
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
+  readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
 function parsePort(raw: string | undefined): number {
@@ -68,10 +72,12 @@ export async function launchUiFromCli(args: readonly string[], io: UiCommandIo):
   const host = flagOrDefault(args, '--host', '127.0.0.1');
   const entityProfilePath = readEntityProfileFlag(args);
   const openBrowser = wantsOpen(args);
+  const publicKeyFile = getFlagValue(args, '--public-key-file');
   const started = await startLocalUiServer({
     dataDir: dir,
     port,
     host,
+    licensePublicKey: resolveLicensePublicKey(publicKeyFile, io.env?.['SOVEREIGN_LICENSE_PUBLIC_KEY']),
     ...(entityProfilePath !== undefined ? { entityProfilePath } : {}),
   });
   attachUiShutdown(started);

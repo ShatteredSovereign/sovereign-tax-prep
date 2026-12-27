@@ -31,7 +31,7 @@ import {
   executeProfileCommand,
   getFlagValue,
 } from './subcommands.ts';
-import { executeUiCommand } from './ui-command.ts';
+import { executeLicenseCommand, executeUiCommand, LICENSE_HELP } from './ui-command.ts';
 import {
   PACKAGE_NAME,
   PACKAGE_VERSION,
@@ -94,6 +94,7 @@ function renderHelp(interactive: boolean): string {
     '  esign <sub> ...                                Zero-SaaS client e-signature packets (8879, engagement letters)',
     '  compliance <sub> ...                         Engagement letters, 7216 consents, GLBA, consent gate',
     '  ui --data-dir <dir> [--port 4173] [--host 127.0.0.1] [--entity-profile <path>] [--open|--no-open]  Start loopback-only Flagship Web UI',
+    LICENSE_HELP,
     '  check-update [--from <version>]              Show zero-telemetry update guide + local changelog delta',
     '  whats-new [--all] [--peek] [--json]          Show dismissible local What\'s New notes',
     '  feedback                                     Print feedback & bug report link',
@@ -167,6 +168,7 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
     return Promise.resolve(mefCommandExitCode(out));
   }],
   ['ui', (args, io) => executeUiCommand(args, io)],
+  ['license', (args, io) => Promise.resolve(executeLicenseCommand(args, io))],
 ]);
 
 function cliWhatsNewIo(io: CliIo): CliIo & { readonly cwd: string; readonly env: Readonly<Record<string, string | undefined>> } {

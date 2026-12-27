@@ -13,4 +13,5 @@
 - `src/mef/` — Phase 1 IRS Software Developer MeF XML generator, business-rule validator, and `MefTransmitterAdapter` interface.
 - `src/reports/` — Client Copy, Accountant/Preparer Copy (with IRS citations & SALY carryforwards), and print-ready HTML/PDF-ready output.
 - `src/profile/` — Fail-closed canonical `sovereign.entity-profile.v1` reader/writer, Version-Invariant Exchange of unknown keys, TIN and account-number masking, and Form 1040 identity overlay.
-- `src/cli/` & `src/ui/` — Standalone `stax` CLI and local `127.0.0.1` Web UI.
+- `src/support/` — Zero-PII Support Info, offline Ed25519 `SOV1` verification, embedded production public key, and tamper-evident `license-activation.json`.
+- `src/cli/` & `src/ui/` — Standalone `stax` CLI and local `127.0.0.1` Web UI, including `stax license` and CSRF-protected `/api/license`.
