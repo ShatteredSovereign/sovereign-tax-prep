@@ -47,6 +47,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 - Spec A statutory tables: post-OBBBA Form 1040 standard deduction `$15,750 / $31,500 / $23,625` (2025) and `$16,100 / $32,200 / $24,150` (2026); Child Tax Credit `$2,200` per qualifying child; 2026 pack is FINAL (Rev. Proc. 2025-32) with full brackets, EITC, QBI, OASDI `$184,500`, and retirement/HSA/FSA limits. Form 8995 QBI is reduced by deductible half of SE tax plus SE health insurance and SE retirement before the 20% calculation (IRC §199A).
 - Louisiana Form IT-540 / IT-540B TY2026: flat **3.00%** income-tax rate with `$12,875` Single / `$25,750` MFJ standard deduction. 3.09% is Louisiana payroll withholding only.
 
+## [0.2.1] - 2026-12-27
+
+- Release fix: the npm tarball contents test now accepts both the npm 11 array and the npm 12 object-keyed `npm pack --dry-run --json` output, so the OIDC publish workflow passes on `npm@latest`.
+
 ## [0.2.0] - 2026-12-27
 
 - Clean Alpha release. Includes the Wave 1-3 fresh-buyer fixes: accounting handoff import reads the EIN and entity type from the handoff, routes S-Corps to Form 1120-S with $0 self-employment tax, keeps Schedule L balanced, and stops fabricating PII.

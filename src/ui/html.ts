@@ -232,7 +232,7 @@ const MODALS_HTML = [
   '<div id="tutorial-body"></div></div></div>',
 ].join('');
 
-const HIDDEN_WHATS_NEW: WhatsNewView = { show: false, version: '0.2.0', text: '' };
+const HIDDEN_WHATS_NEW: WhatsNewView = { show: false, version: '0.2.1', text: '' };
 
 const COMMUNITY_LICENSE: ActiveLicenseStatus = {
   status: 'community', tier: 'free', licenseType: 'community', entitledThrough: null,
