@@ -40,6 +40,7 @@ const BINDER_CSS = `
     .voucher-card { border-color: #333333; }
     .page-section { break-before: page; page-break-before: always; margin-bottom: 0; }
     .page-section:first-of-type { break-before: auto; page-break-before: auto; }
+    .voucher-card { break-before: page; page-break-before: always; }
   }
 `;
 

@@ -27,6 +27,14 @@ import {
   verifySealStrict,
   verifyTaxHandoffSeal,
 } from './seal.ts';
+import {
+  importLegacyTaxSummary,
+  isLegacyTaxSummary,
+  normalizeTaxHandoffV1,
+  resolveHandoffSchemaVersion,
+  unwrapAccountingEnvelope,
+  unrecognizedHandoffMessage,
+} from './normalize-handoff.ts';
 
 export { TAX_HANDOFF_SCHEMA_VERSION, verifyTaxHandoffSeal };
 
@@ -144,13 +152,22 @@ function validateEntityAndYear(obj: Record<string, unknown>): { readonly entityN
   return { entityName: entityName.trim(), ...(ein !== undefined ? { ein } : {}), taxYear: pack.meta.taxYear };
 }
 
-function validateHandoffStructure(obj: Record<string, unknown>): SealedTaxHandoffContract {
+function prepareVerifiedV1(raw: Record<string, unknown>): { readonly obj: Record<string, unknown>; readonly payloadSha256: string } {
+  const unwrapped = unwrapAccountingEnvelope(raw);
+  if (unwrapped['sixColumnTrialBalance'] === undefined && !Array.isArray(unwrapped['trialBalance']) && !isLegacyTaxSummary(unwrapped)) {
+    fail('INVALID_INPUT', unrecognizedHandoffMessage(unwrapped));
+  }
+  resolveHandoffSchemaVersion(unwrapped);
+  const payloadSha256 = verifySealStrict(unwrapped);
+  return { obj: normalizeTaxHandoffV1(unwrapped), payloadSha256 };
+}
+
+function validateHandoffStructure(obj: Record<string, unknown>, payloadSha256: string): SealedTaxHandoffContract {
   const sv = obj['schemaVersion'];
   if (sv !== TAX_HANDOFF_SCHEMA_VERSION) {
     const got = typeof sv === 'string' ? sv : 'missing';
     fail('INVALID_INPUT', `Unsupported tax handoff schemaVersion: expected "${TAX_HANDOFF_SCHEMA_VERSION}", got "${got}"`);
   }
-  const payloadSha256 = verifySealStrict(obj);
   const sixColumnTrialBalance = validateTrialBalanceField(obj);
   const { entityName, ein, taxYear } = validateEntityAndYear(obj);
   const mappings = Array.isArray(obj['taxLineMappings']) ? (obj['taxLineMappings'] as TaxHandoffLineMapping[]) : [];
@@ -250,9 +267,25 @@ function buildScheduleCInput(summary: TaxHandoffScheduleCSummary, options: TaxHa
   };
 }
 
+function importedFromLegacy(obj: Record<string, unknown>, options: TaxHandoffImportOptions): ImportedTaxHandoff {
+  const legacy = importLegacyTaxSummary(obj, options);
+  return {
+    schemaVersion: TAX_HANDOFF_SCHEMA_VERSION,
+    verifiedSealSha256: legacy.verifiedSealSha256,
+    booksHeadHash: legacy.booksHeadHash,
+    taxYear: legacy.taxYear,
+    entityName: legacy.entityName,
+    scheduleCSummary: legacy.scheduleCSummary,
+    form1040Input: legacy.form1040Input,
+  };
+}
+
 /** Verifies a sealed `sovereign.tax-handoff.v1` JSON packet and maps it into Form 1040 + Schedule C input. */
 export function importTaxHandoff(payload: unknown, options: TaxHandoffImportOptions = {}): ImportedTaxHandoff {
-  const contract = validateHandoffStructure(decodeHandoffObject(payload));
+  const decoded = unwrapAccountingEnvelope(decodeHandoffObject(payload));
+  if (isLegacyTaxSummary(decoded)) return importedFromLegacy(decoded, options);
+  const prepared = prepareVerifiedV1(decoded);
+  const contract = validateHandoffStructure(prepared.obj, prepared.payloadSha256);
   const scheduleCSummary = buildScheduleCSummary(contract);
   const form1040Input: Form1040Input = {
     taxYear: contract.taxYear,

@@ -26,6 +26,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Bug fixes
 
+- The local Web UI now exposes Delivery Package, What-If Tax Planning, and Quarterly Estimates tabs wired to the existing engine, with one-click print/save PDF for collated packages.
+- Quick Compute now renders a CPA summary card (filing status, AGI, tax, refund/balance due, effective rate, marginal bracket) and keeps the raw JSON/audit trace in a collapsible details block.
+- `stax --help` now documents a real `stax 1120-s` command, and `stax compute --form 1120-S` computes Form 1120-S plus shareholder K-1s.
+- `stax import-handoff` accepts current `sovereign-accounting` `sovereign.tax-handoff.v1` packets (including structured trial-balance rows and CLI envelopes) and legacy Accounting JSON that omitted `schemaVersion`.
 - The local Web UI Glass-Box Worksheets tab now shows the worksheets panel instead of leaving it hidden.
 - `stax compute --state LA` now credits W-2 Box 17 `stateWithheldCents` and estimated state payments. Negative wages/withholding, invalid SSNs, impossible calendar dates, unknown state codes, and invalid filing status fail closed.
 - `stax override-support-package` now reports the same short build SHA as `stax support-info`.

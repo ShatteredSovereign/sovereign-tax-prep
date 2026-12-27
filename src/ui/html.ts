@@ -11,7 +11,7 @@ import {
 } from './brand.ts';
 import { renderClientScript } from './client-script.ts';
 import { renderStylesheet } from './styles.ts';
-import { renderWorksheetsPanelHtml } from './worksheet-panel.ts';
+import { renderPlanningPanelsHtml, renderWorksheetsPanelHtml } from './worksheet-panel.ts';
 import type { EvaluatedEsignPacket, PacketStatusBadge, WorkspaceSnapshot } from './workspace-store.ts';
 import { renderWhatsNewBanner, type WhatsNewView } from './whats-new-panel.ts';
 import { renderEntityProfilePanelHtml } from './entity-profile-panel.ts';
@@ -217,7 +217,8 @@ const COMPUTE_PANEL_HTML = [
   '<div class="field"><label for="qc-fed">Fed Withheld ($)</label><input id="qc-fed" type="number" value="13000" /></div>',
   '<div class="field"><label for="qc-st">State Withheld ($)</label><input id="qc-st" type="number" value="2500" /></div>',
   '</div><button id="compute-btn" class="btn-accent" type="button">Compute Federal + State Return</button>',
-  '<pre id="compute-out" class="out" style="margin-top:12px;">Click Compute to run the deterministic Form 1040 + State engine.</pre></section>',
+  '<div id="compute-summary" class="cpa-summary" style="margin-top:12px;"><div class="mono">Click Compute to run the deterministic Form 1040 + State engine.</div></div>',
+  '<details id="compute-audit" style="margin-top:12px;"><summary>Inspect JSON / audit trace</summary><pre id="compute-out" class="out">Underlying engine JSON appears here after Compute.</pre></details></section>',
 ].join('');
 
 const MODALS_HTML = [
@@ -269,6 +270,9 @@ export function renderWebUiHtml(
     '<button type="button" class="tab" data-tab="esign">Form 8879 &amp; E-Sign Packets</button>',
     '<button type="button" class="tab" data-tab="entity">Entity Profile</button>',
     '<button type="button" class="tab" data-tab="compute">Quick Compute (1040 + State)</button>',
+    '<button type="button" class="tab" data-tab="package">Delivery Package</button>',
+    '<button type="button" class="tab" data-tab="whatif">What-If Tax Planning</button>',
+    '<button type="button" class="tab" data-tab="estimates">Quarterly Estimates</button>',
     '<button type="button" class="tab" data-tab="worksheets">Glass-Box Worksheets &amp; Overrides</button>',
     '<button type="button" class="tab" data-tab="compliance">Compliance &amp; §7216</button>',
     '<button type="button" class="tab" data-tab="license">License &amp; Updates</button>',
@@ -277,6 +281,7 @@ export function renderWebUiHtml(
     renderEsignPanel(snapshot),
     renderEntityProfilePanelHtml(),
     COMPUTE_PANEL_HTML,
+    renderPlanningPanelsHtml(),
     renderWorksheetsPanelHtml(),
     COMPLIANCE_PANEL_HTML,
     renderLicensePanelHtml(license.status, license.csrf),

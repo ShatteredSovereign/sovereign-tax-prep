@@ -9,6 +9,7 @@ import { TAX_PREP_MODULE_MANIFEST } from '../module/contract.ts';
 import { generateClientCopy } from '../reports/copies.ts';
 import { getStatePlugin, listAllStates } from '../states/catalog.ts';
 import type { FilingStatus, TaxYear } from '../tax-packs/types.ts';
+import { buildCpaReturnSummary } from './cpa-summary.ts';
 import { checkTermsStatus, recordTermsAcceptance } from './compliance-routes.ts';
 import {
   bindUiEntityProfilePath,
@@ -54,7 +55,12 @@ async function handleQuickCompute(req: IncomingMessage, res: ServerResponse, dep
   const state = getStatePlugin(stateCode).computeIndividual({
     taxYear, filingStatus, federal, stateWithheldCents: dollars(readInt(body, 'stateWithheldDollars', 0)),
   });
-  deps.sendJson(res, HTTP_OK, { federal, state, clientCopy: generateClientCopy(federal, state) });
+  deps.sendJson(res, HTTP_OK, {
+    federal,
+    state,
+    clientCopy: generateClientCopy(federal, state),
+    summary: buildCpaReturnSummary(federal, state, stateCode),
+  });
 }
 
 async function handleImportHandoff(req: IncomingMessage, res: ServerResponse, deps: CoreRouteDeps): Promise<void> {

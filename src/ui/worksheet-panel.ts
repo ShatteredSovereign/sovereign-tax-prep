@@ -8,6 +8,7 @@
  *   zero-PII Override Support Package, and Copy Formula/IRS Citation
  * - Hover (when Hover Tooltips toggle is ON): formula + data flow + IRS citation preview
  */
+export { renderPlanningPanelsHtml } from './planning-panels.ts';
 
 /** Render the Glass-Box Calculation Worksheets & Override Audit HTML panel. */
 export function renderWorksheetsPanelHtml(): string {
