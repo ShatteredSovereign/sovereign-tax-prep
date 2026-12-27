@@ -10,6 +10,13 @@ import { generateClientCopy } from '../reports/copies.ts';
 import { getStatePlugin, listAllStates } from '../states/catalog.ts';
 import type { FilingStatus, TaxYear } from '../tax-packs/types.ts';
 import { checkTermsStatus, recordTermsAcceptance } from './compliance-routes.ts';
+import {
+  bindUiEntityProfilePath,
+  entityProfileRoutes,
+  unbindUiEntityProfilePath,
+} from './entity-profile-routes.ts';
+
+export { bindUiEntityProfilePath, unbindUiEntityProfilePath };
 
 const DEFAULT_TAX_YEAR = 2025;
 const HTTP_OK = 200;
@@ -80,5 +87,6 @@ export function coreRoutes(deps: CoreRouteDeps): readonly (readonly [string, Rou
     }],
     ['POST /api/quick-compute', (req, res) => handleQuickCompute(req, res, deps)],
     ['POST /api/import-handoff', (req, res) => handleImportHandoff(req, res, deps)],
+    ...entityProfileRoutes(deps),
   ];
 }

@@ -8,9 +8,12 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Added a fail-closed reader for the Sovereign Suite shared `entity-profile.json` (`sovereign.entity-profile.v1`). `stax profile import <path>` validates the file and prints masked EIN/SSN values (`**-***XXXX`). `stax compute --entity-profile <path>` fills blank taxpayer address and Schedule C identity fields. The local Web UI loads the same file from `--entity-profile` or `<data-dir>/entity-profile.json` and autofills entity metadata. Symlinks, oversized files, invalid JSON, prototype-pollution keys, and unknown schema versions are rejected.
+- Hardened `stax ui` launch: `--host` defaults to `127.0.0.1` and still fails closed on non-loopback binds; `--port` is validated as an integer; `--open` / `--no-open` launch the loopback URL with `spawn` (`shell: false`, detached, unref) on Linux, macOS, and Windows.
 - Added year-gated Form 1040 deduction line labels: TY2025 keeps the senior deduction on line 13b, and TY2026 reports Schedule 1-A additional deductions (including the OBBBA senior deduction) on line 13a with QBI on line 13b.
 - Added optional Schedule 1-A MAGI add-backs for the senior deduction: `foreignEarnedIncomeExclusionCents` (IRC §911), `section931ExclusionCents` (IRC §931), and `section933ExclusionCents` (IRC §933). Omitted fields default to `$0`.
 - Added a structured Keep a Changelog parser, multi-version `check-update` changelog delta (spanning skipped versions), and dismissible first-launch What's New state. `stax check-update` and `stax whats-new` are user-initiated, read local files only, refuse vault paths, and never phone home in the background.
+- What's New and `stax check-update` now include `[Unreleased]` changelog notes when the requested target version is the latest release, so in-progress highlights remain visible while the package version stays `0.1.0`.
 - Added Glass-Box Calculation Worksheets, governed overrides, 3-tier tickmarks, cell notes, zero-PII support packages, and live-formula `.xlsx` export.
 - Added CPA Client Delivery Package, Accountant Copy, Government Copy, and one-click collated print packages.
 - Added quarterly estimated-tax planning, multi-scenario what-if advisory, and linked entity-to-owner K-1 flow-through with multi-owner quarterly estimates.

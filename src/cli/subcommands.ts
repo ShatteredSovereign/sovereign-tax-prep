@@ -1,7 +1,7 @@
 /** Aggregated CLI subcommand handlers to keep main.ts fan-out low. */
 export { executeComplianceCommand } from './compliance-command.ts';
 export { executeImportHandoffCommand } from './handoff-command.ts';
-export { executeReturnCommand, getFlagValue, isCliHelpRequest, mefCommandExitCode, returnCommandUsage } from './return-commands.ts';
+export { executeProfileCommand, executeReturnCommand, getFlagValue, isCliHelpRequest, mefCommandExitCode, returnCommandUsage } from './return-commands.ts';
 export { executeIt540BCommand, executeMefEnvelopeCommand, executeSignCommand } from './signing-command.ts';
 export { executeDeadlinesCommand } from './deadlines-command.ts';
 export { executeEsignCommand } from './esign-command.ts';

@@ -54,6 +54,14 @@ export { generateClientCopy, generateAccountantCopy, type ClientCopyPacket, type
 export { renderPrintableReturnHtml } from './reports/printable.ts';
 export { assertLoopbackHost, startLocalUiServer, type StartLocalUiOptions, type StartedUiServer,
 } from './ui/server.ts';
+export { ENTITY_PROFILE_SCHEMA_VERSION, MAX_ENTITY_PROFILE_BYTES, type EntityProfile, type MaskedEntityProfile,
+  type EntityProfileAutofill, type EntityProfileAddress, type EntityProfileOwner, type EntityProfileEntityType,
+  type EntityProfileAccountingMethod, type EntityProfileStateRegistration,
+} from './profile/entity-profile-types.ts';
+export { maskEntityTin, parseEntityProfile, parseEntityProfileText, redactTinText } from './profile/entity-profile.ts';
+export { maskEntityProfile, entityProfileAutofill, overlayForm1040FromEntityProfile } from './profile/entity-profile-apply.ts';
+export { readEntityProfileFile, readEntityProfileIfPresent, resolveEntityProfilePath } from './profile/read-entity-profile.ts';
+export { assertSafeUiOpenUrl, planBrowserOpen, openLocalUiBrowser, type BrowserOpenPlan } from './cli/browser-open.ts';
 export { SOVEREIGN_DARK_TOKENS, SOVEREIGN_LIGHT_TOKENS, TAX_PREP_TUTORIAL_STEPS, escapeHtml, renderSovereignEmblemSvg,
   type TaxPrepTutorialStep,
 } from './ui/brand.ts';

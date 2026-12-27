@@ -28,7 +28,10 @@ const GROUP_TITLES = [
 
 /**
  * Aggregate every release strictly greater than `fromVersion` and less than or
- * equal to `toVersion`. `source` may be Keep a Changelog markdown or GitHub Releases.
+ * equal to `toVersion`. When `toVersion` is the latest released version (or the
+ * changelog has no released versions), `[Unreleased]` notes are included so
+ * in-progress highlights remain visible while the package version is unchanged.
+ * `source` may be Keep a Changelog markdown or GitHub Releases.
  */
 export function computeChangelogDelta(source: unknown, fromVersion: unknown, toVersion: unknown): ChangelogDelta {
   const from = typeof fromVersion === 'string' ? fromVersion : '';
@@ -63,16 +66,43 @@ function selectDeltaReleases(
   fromNorm: string,
   toNorm: string,
 ): ChangelogRelease[] {
-  const selected = releases.filter((release) => isReleaseInDelta(release, fromNorm, toNorm));
-  selected.sort((a, b) => compareSemver(b.version, a.version));
+  const includeUnreleased = shouldIncludeUnreleased(toNorm, latestReleasedVersion(releases));
+  const selected = releases.filter((release) => isReleaseInDelta(release, fromNorm, toNorm, includeUnreleased));
+  selected.sort(compareDeltaReleases);
   return selected;
 }
 
-function isReleaseInDelta(release: ChangelogRelease, fromNorm: string, toNorm: string): boolean {
-  if (release.version === 'unreleased') return false;
+function latestReleasedVersion(releases: readonly ChangelogRelease[]): string | null {
+  let latest: string | null = null;
+  for (const release of releases) {
+    const version = normalizeVersion(release.version);
+    if (version === null) continue;
+    if (latest === null || compareSemver(version, latest) > 0) latest = version;
+  }
+  return latest;
+}
+
+function shouldIncludeUnreleased(toNorm: string, latestReleased: string | null): boolean {
+  if (latestReleased === null) return true;
+  return compareSemver(toNorm, latestReleased) >= 0;
+}
+
+function isReleaseInDelta(
+  release: ChangelogRelease,
+  fromNorm: string,
+  toNorm: string,
+  includeUnreleased: boolean,
+): boolean {
+  if (release.version === 'unreleased') return includeUnreleased;
   const version = normalizeVersion(release.version);
   if (version === null) return false;
   return compareSemver(version, fromNorm) > 0 && compareSemver(version, toNorm) <= 0;
+}
+
+function compareDeltaReleases(a: ChangelogRelease, b: ChangelogRelease): number {
+  if (a.version === 'unreleased') return -1;
+  if (b.version === 'unreleased') return 1;
+  return compareSemver(b.version, a.version);
 }
 
 function buildDelta(from: string, to: string, releases: readonly ChangelogRelease[]): ChangelogDelta {

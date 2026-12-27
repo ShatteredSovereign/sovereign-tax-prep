@@ -6,6 +6,7 @@
  */
 import type { TaxPrepTutorialStep } from './brand.ts';
 import { WORKSHEETS_CLIENT_SCRIPT } from './worksheet-panel.ts';
+import { ENTITY_PROFILE_CLIENT_SCRIPT } from './entity-profile-panel.ts';
 
 const CORE_HELPERS_JS = `
   function esc(s) {
@@ -38,7 +39,7 @@ const TABS_AND_FILTERS_JS = `
     document.querySelectorAll('.tab').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-tab') === name);
     });
-    ['deadlines', 'esign', 'compute', 'worksheets', 'compliance'].forEach(function (id) {
+    ['deadlines', 'esign', 'entity', 'compute', 'worksheets', 'compliance'].forEach(function (id) {
       var el = document.getElementById('panel-' + id);
       if (el) el.classList.toggle('hidden', id !== name);
     });
@@ -180,6 +181,7 @@ const PALETTE_AND_TUTORIAL_JS = `
     var items = [
       { label: 'View: Busy-Season Deadline Board', meta: 'Tab', act: function () { switchTab('deadlines'); } },
       { label: 'View: Form 8879 & Engagement E-Sign Packets', meta: 'Tab', act: function () { switchTab('esign'); } },
+      { label: 'View: Shared Entity Profile', meta: 'Tab', act: function () { switchTab('entity'); } },
       { label: 'View: Quick Compute (Form 1040 + State)', meta: 'Tab', act: function () { switchTab('compute'); } },
       { label: 'Action: Replay Onboarding Tutorial', meta: 'Walkthrough', act: function () { openTutorial(0); } },
       { label: 'Action: Toggle Dark Obsidian / Paper-Light', meta: 'Theme', act: function () { if (themeBtn) themeBtn.click(); } }
@@ -261,6 +263,7 @@ export function renderClientScript(steps: readonly TaxPrepTutorialStep[]): strin
     EXTENSION_AND_COMPUTE_JS,
     PALETTE_AND_TUTORIAL_JS,
     WORKSHEETS_CLIENT_SCRIPT,
+    ENTITY_PROFILE_CLIENT_SCRIPT,
     '})();',
   ].join('\n');
 }
