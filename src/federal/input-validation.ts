@@ -26,14 +26,37 @@ function assertOptionalNonNegativeCents(value: unknown, field: string): void {
   assertNonNegativeCents(value, field);
 }
 
-function assertTaxpayerIdentity(tp: unknown, prefix: string): asserts tp is TaxpayerIdentity {
+function isBlankIdentityField(value: unknown): boolean {
+  return value === undefined || value === null || value === '';
+}
+
+function requireTaxpayerRecord(tp: unknown, prefix: string): TaxpayerIdentity {
   if (tp === undefined || tp === null || typeof tp !== 'object') {
     fail('INVALID_INPUT', `${prefix} is required`);
   }
-  const rec = tp as TaxpayerIdentity;
+  return tp as TaxpayerIdentity;
+}
+
+function assertCompleteTaxpayerIdentity(rec: TaxpayerIdentity, prefix: string): void {
   assertValidSsn(rec.ssn, `${prefix}.ssn`);
   assertCalendarDate(rec.dob, `${prefix}.dob`);
   assertUsStateCode(rec.state, `${prefix}.state`);
+}
+
+function assertDraftTaxpayerIdentity(rec: TaxpayerIdentity, prefix: string): void {
+  if (!isBlankIdentityField(rec.ssn)) assertValidSsn(rec.ssn, `${prefix}.ssn`);
+  if (!isBlankIdentityField(rec.dob)) assertCalendarDate(rec.dob, `${prefix}.dob`);
+  if (!isBlankIdentityField(rec.state)) assertUsStateCode(rec.state, `${prefix}.state`);
+}
+
+function assertTaxpayerIdentity(
+  tp: unknown,
+  prefix: string,
+  allowIncompleteIdentity: boolean,
+): asserts tp is TaxpayerIdentity {
+  const rec = requireTaxpayerRecord(tp, prefix);
+  if (allowIncompleteIdentity) assertDraftTaxpayerIdentity(rec, prefix);
+  else assertCompleteTaxpayerIdentity(rec, prefix);
 }
 
 function assertW2(w2: W2Input, idx: number): void {
@@ -89,11 +112,17 @@ function assertOptionalArray(value: unknown, field: string): void {
   if (!Array.isArray(value)) fail('INVALID_INPUT', `${field} must be an array`);
 }
 
+/** Options for Form 1040 input validation. */
+export interface Form1040ValidationOptions {
+  readonly allowIncompleteIdentity?: boolean;
+}
+
 /** Validate Form 1040 JSON before any tax computation or MeF generation. */
-export function assertForm1040Input(input: Form1040Input): void {
+export function assertForm1040Input(input: Form1040Input, options: Form1040ValidationOptions = {}): void {
+  const allowIncompleteIdentity = options.allowIncompleteIdentity === true;
   assertForm1040Header(input);
-  assertTaxpayerIdentity(input.taxpayer, 'taxpayer');
-  if (input.spouse !== undefined) assertTaxpayerIdentity(input.spouse, 'spouse');
+  assertTaxpayerIdentity(input.taxpayer, 'taxpayer', allowIncompleteIdentity);
+  if (input.spouse !== undefined) assertTaxpayerIdentity(input.spouse, 'spouse', allowIncompleteIdentity);
   assertOptionalArray(input.w2s, 'w2s');
   assertOptionalArray(input.dependents, 'dependents');
   for (const [idx, w2] of (input.w2s ?? []).entries()) assertW2(w2, idx);

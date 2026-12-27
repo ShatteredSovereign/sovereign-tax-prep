@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { runCli } from '../src/cli/main.ts';
+import { computeReturnFromTaxHandoff } from '../src/handoff/handoff-compute.ts';
 import {
   TAX_HANDOFF_SCHEMA_VERSION,
-  computeReturnFromTaxHandoff,
   importTaxHandoff,
   verifyTaxHandoffSeal,
 } from '../src/handoff/import-tax-handoff.ts';
@@ -89,11 +89,15 @@ describe('sealed sovereign.tax-handoff.v1 importer', () => {
     assert.equal(imported.scheduleCSummary.mappedLineCount, 4);
 
     const bundle = computeReturnFromTaxHandoff(packet, { filingStatus: 'single', stateCode: 'LA' });
+    assert.equal(bundle.form, '1040');
+    if (bundle.form !== '1040') throw new Error('expected Form 1040');
     assert.equal(bundle.federal.scheduleCNetProfitCents, 9_500_000);
     assert.ok(bundle.federal.totalTaxCents > 0);
     assert.ok(bundle.state !== null);
     assert.equal(bundle.state.stateCode, 'LA');
     assert.ok(bundle.state.stateTaxCents > 0);
+    assert.equal(JSON.stringify(bundle).includes('123-45-6789'), false);
+    assert.equal(JSON.stringify(bundle).includes('100 Harbor Blvd'), false);
   });
 
   it('rejects tampered payloads, invalid seals, unsupported schema versions, unbalanced TB, and prototype pollution', () => {
@@ -239,6 +243,7 @@ describe('sealed sovereign.tax-handoff.v1 importer', () => {
       principalBusinessCode: '541211',
       w2s: [],
     });
+    assert.equal(noState.form, '1040');
     assert.equal(noState.state, null);
     assert.equal(noState.handoff.scheduleCSummary.returnsAndAllowancesCents, 200_000);
     const withWh = computeReturnFromTaxHandoff(withExpReturns, { stateCode: 'LA', stateWithheldCents: 100_000 });

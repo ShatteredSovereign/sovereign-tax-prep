@@ -49,6 +49,13 @@ function requireString(obj: Record<string, unknown>, key: string): string {
   return v.trim();
 }
 
+function optionalIdentityString(obj: Record<string, unknown>, key: string): string {
+  const v = obj[key];
+  if (v === undefined || v === null) return '';
+  if (typeof v !== 'string') fail('INVALID_INPUT', `Form 1120-S input.${key} must be a string`);
+  return v.trim();
+}
+
 function requireCents(obj: Record<string, unknown>, key: string): number {
   const v = obj[key];
   if (typeof v !== 'number' || !Number.isSafeInteger(v)) {
@@ -76,7 +83,7 @@ function parseOwners(raw: unknown): BusinessIncomeInput['owners'] {
     }
     return {
       name: requireString(o, 'name'),
-      tin: requireString(o, 'tin'),
+      tin: optionalIdentityString(o, 'tin'),
       ownershipBps,
     };
   });
@@ -101,18 +108,27 @@ function optionalCentsFields(obj: Record<string, unknown>): Partial<BusinessInco
   return extra;
 }
 
+function unwrapBusinessDocument(obj: Record<string, unknown>): Record<string, unknown> {
+  const nested = obj['input'];
+  if (nested !== null && typeof nested === 'object' && !Array.isArray(nested) && obj['form'] === '1120-S') {
+    return nested as Record<string, unknown>;
+  }
+  return obj;
+}
+
 function parseBusinessInput(obj: Record<string, unknown>): BusinessIncomeInput {
-  const taxYear = obj['taxYear'];
+  const rec = unwrapBusinessDocument(obj);
+  const taxYear = rec['taxYear'];
   if (typeof taxYear !== 'number' || !Number.isSafeInteger(taxYear)) {
     fail('INVALID_INPUT', 'Form 1120-S input.taxYear must be an integer');
   }
-  const owners = parseOwners(obj['owners']);
+  const owners = parseOwners(rec['owners']);
   return {
     taxYear: getFederalTaxPack(taxYear).meta.taxYear,
-    entityName: requireString(obj, 'entityName'),
-    ein: requireString(obj, 'ein'),
-    grossReceiptsCents: requireCents(obj, 'grossReceiptsCents'),
-    ...optionalCentsFields(obj),
+    entityName: requireString(rec, 'entityName'),
+    ein: optionalIdentityString(rec, 'ein'),
+    grossReceiptsCents: requireCents(rec, 'grossReceiptsCents'),
+    ...optionalCentsFields(rec),
     ...(owners !== undefined ? { owners } : {}),
   };
 }

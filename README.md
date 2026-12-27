@@ -49,6 +49,7 @@ npx stax packs
 npx stax compute ./return.json --state LA
 npx stax 1120-s ./scorp.json
 npx stax import-handoff ./handoff.json --state LA
+npx stax import-handoff --file ./handoff.json --entity-profile ./entity-profile.json --out ./return.json
 npx stax profile import ./entity-profile.json
 npx stax compute ./return.json --state LA --entity-profile ./entity-profile.json
 npx stax mef ./return.json --software-id 12345678 --etin 54321 --efin 720001
