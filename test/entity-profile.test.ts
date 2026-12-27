@@ -331,6 +331,22 @@ describe('canonical sovereign.entity-profile.v1 checklist', () => {
   it('case 5: validates ein/tin, normalizes to XX-XXXXXXX, and masks invalid values in errors', () => {
     assert.equal(parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'A', ein: '123456789' }).ein, '12-3456789');
     assert.equal(parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'A', tin: '12-3456789' }).tin, '12-3456789');
+    assert.equal(parseEntityProfile({
+      schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION,
+      legalName: 'A',
+      taxIds: { ein: '72-1234567' },
+    }).ein, '72-1234567');
+    assert.equal(parseEntityProfile({
+      schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION,
+      legalName: 'A',
+      taxIds: { ein: '721234567' },
+    }).ein, '72-1234567');
+    assert.throws(() => parseEntityProfile({
+      schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION,
+      legalName: 'A',
+      ein: '72-1234567',
+      taxIds: { ein: '98-7654321' },
+    }), /must match/);
     try {
       parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'A', ein: '72-123456' });
       assert.fail('expected invalid EIN to throw');

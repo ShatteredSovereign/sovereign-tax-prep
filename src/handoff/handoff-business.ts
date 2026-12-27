@@ -15,6 +15,7 @@ import type { EntityProfile } from '../profile/entity-profile-types.ts';
 import type { TaxYear } from '../tax-packs/registry.ts';
 import type { HandoffIdentity } from './handoff-identity.ts';
 import type { HandoffReturnForm } from './handoff-route.ts';
+import { buildHandoffScheduleL, type HandoffScheduleL } from './handoff-schedule-l.ts';
 import { parseMoneyStringToCents } from './seal.ts';
 
 /** Trial-balance row used by the business mapper. */
@@ -23,15 +24,6 @@ export interface BusinessTrialBalanceRow {
   readonly name: string;
   readonly class: string;
   readonly tax: string;
-}
-
-/** Schedule L totals derived from asset, liability, and equity trial-balance rows. */
-export interface HandoffScheduleL {
-  readonly cashCents: Cents;
-  readonly totalAssetsCents: Cents;
-  readonly totalLiabilitiesCents: Cents;
-  readonly totalEquityCents: Cents;
-  readonly liabilitiesAndEquityCents: Cents;
 }
 
 /** Computed entity return plus the input JSON that `stax 1120-s` can reload. */
@@ -56,10 +48,6 @@ interface BusinessAccumulator {
   rentExpenseCents: number;
   depreciationForm4562Cents: number;
   otherDeductionsCents: number;
-  cashCents: number;
-  totalAssetsCents: number;
-  totalLiabilitiesCents: number;
-  totalEquityCents: number;
 }
 
 function emptyAccumulator(): BusinessAccumulator {
@@ -72,10 +60,6 @@ function emptyAccumulator(): BusinessAccumulator {
     rentExpenseCents: 0,
     depreciationForm4562Cents: 0,
     otherDeductionsCents: 0,
-    cashCents: 0,
-    totalAssetsCents: 0,
-    totalLiabilitiesCents: 0,
-    totalEquityCents: 0,
   };
 }
 
@@ -89,22 +73,6 @@ function classifyExpense(name: string, taxCents: Cents, acc: BusinessAccumulator
   else acc.otherDeductionsCents += taxCents;
 }
 
-function absCents(taxCents: Cents): Cents {
-  return taxCents < 0 ? -taxCents : taxCents;
-}
-
-function accumulateAssetRow(row: BusinessTrialBalanceRow, taxCents: Cents, acc: BusinessAccumulator): void {
-  acc.totalAssetsCents += taxCents;
-  if (/cash/i.test(row.name) || row.account.startsWith('10')) acc.cashCents += taxCents;
-}
-
-function accumulateBalanceSheet(row: BusinessTrialBalanceRow, taxCents: Cents, acc: BusinessAccumulator): void {
-  const cls = row.class.trim().toUpperCase();
-  if (cls === 'A') accumulateAssetRow(row, taxCents, acc);
-  else if (cls === 'L') acc.totalLiabilitiesCents += absCents(taxCents);
-  else if (cls === 'Q' || cls === 'E') acc.totalEquityCents += absCents(taxCents);
-}
-
 function accumulateBusinessRow(row: BusinessTrialBalanceRow, acc: BusinessAccumulator): void {
   const taxCents = parseMoneyStringToCents(row.tax, `row.${row.account}.tax`);
   if (row.class === 'R') {
@@ -112,11 +80,7 @@ function accumulateBusinessRow(row: BusinessTrialBalanceRow, acc: BusinessAccumu
     else if (taxCents > 0) acc.returnsAndAllowancesCents += taxCents;
     return;
   }
-  if (row.class === 'X') {
-    classifyExpense(row.name, taxCents, acc);
-    return;
-  }
-  accumulateBalanceSheet(row, taxCents, acc);
+  if (row.class === 'X') classifyExpense(row.name, taxCents, acc);
 }
 
 function ownersFromProfile(profile: EntityProfile | undefined): readonly OwnerShareInput[] | undefined {
@@ -154,14 +118,17 @@ function optionalBusinessCents(acc: BusinessAccumulator): Partial<BusinessIncome
   return extra;
 }
 
-function scheduleLFromAcc(acc: BusinessAccumulator): HandoffScheduleL {
-  return {
-    cashCents: acc.cashCents,
-    totalAssetsCents: acc.totalAssetsCents,
-    totalLiabilitiesCents: acc.totalLiabilitiesCents,
-    totalEquityCents: acc.totalEquityCents,
-    liabilitiesAndEquityCents: acc.totalLiabilitiesCents + acc.totalEquityCents,
-  };
+function ordinaryIncomeFromAcc(acc: BusinessAccumulator): Cents {
+  return (
+    acc.grossReceiptsCents -
+    acc.returnsAndAllowancesCents -
+    acc.costOfGoodsSoldCents -
+    acc.officerCompensationCents -
+    acc.salariesAndWagesCents -
+    acc.rentExpenseCents -
+    acc.depreciationForm4562Cents -
+    acc.otherDeductionsCents
+  );
 }
 
 /** Build Form 1120-S / 1065 / 1120 input from trial-balance rows and resolved identity. */
@@ -182,7 +149,7 @@ export function buildBusinessInputFromHandoff(
     ...optionalBusinessCents(acc),
     ...(owners !== undefined ? { owners } : {}),
   };
-  return { input, scheduleL: scheduleLFromAcc(acc) };
+  return { input, scheduleL: buildHandoffScheduleL(rows, ordinaryIncomeFromAcc(acc)) };
 }
 
 function computeBusinessForm(form: '1120-S' | '1065' | '1120', input: BusinessIncomeInput): BusinessReturnResult {

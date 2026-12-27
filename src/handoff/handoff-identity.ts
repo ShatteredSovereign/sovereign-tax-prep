@@ -58,6 +58,12 @@ function readHandoffEin(obj: Record<string, unknown>): string | undefined {
   ]);
 }
 
+function readProfileEin(profile: EntityProfile | undefined): string | undefined {
+  if (profile === undefined) return undefined;
+  const taxIds = asRecord(profile['taxIds']);
+  return firstText([readText(taxIds, 'ein'), readText(taxIds, 'EIN'), profile.ein]);
+}
+
 function readHandoffLegalName(obj: Record<string, unknown>): string | undefined {
   const entity = asRecord(obj['entity']);
   return firstText([
@@ -105,7 +111,20 @@ function mergeAddress(primary: StructuredHandoffAddress, fallback: StructuredHan
 
 function readHandoffAddress(obj: Record<string, unknown>): StructuredHandoffAddress {
   const entity = asRecord(obj['entity']);
-  return mergeAddress(addressFromUnknown(obj['address']), addressFromUnknown(entity?.['address']));
+  const profile = asRecord(obj['profile']);
+  return mergeAddress(
+    mergeAddress(addressFromUnknown(obj['address']), addressFromUnknown(entity?.['address'])),
+    mergeAddress(addressFromUnknown(profile?.['address']), domicileAddress(profile)),
+  );
+}
+
+function domicileAddress(source: EntityProfile | Record<string, unknown> | undefined): StructuredHandoffAddress {
+  if (source === undefined) return {};
+  const domicile = firstText([
+    typeof source['domicile'] === 'string' ? source['domicile'].trim() : undefined,
+    typeof source['state'] === 'string' ? source['state'].trim() : undefined,
+  ]);
+  return domicile === undefined || domicile === '' ? {} : { state: domicile };
 }
 
 function pushIfMissing(missingFields: string[], field: string, present: boolean): void {
@@ -144,8 +163,11 @@ export function resolveHandoffIdentity(
 ): HandoffIdentity {
   const obj = asHandoffRecord(payload);
   const legalName = firstText([profile?.legalName, readHandoffLegalName(obj)]) ?? '';
-  const ein = firstText([profile?.ein, readHandoffEin(obj)]) ?? '';
-  const address = mergeAddress(addressFromUnknown(profile?.address), readHandoffAddress(obj));
+  const ein = firstText([readProfileEin(profile), readHandoffEin(obj)]) ?? '';
+  const address = mergeAddress(
+    mergeAddress(addressFromUnknown(profile?.address), domicileAddress(profile)),
+    readHandoffAddress(obj),
+  );
   const missing = collectMissing(legalName, ein, address, formIsBusiness);
   return { legalName, ein, address, missingFields: missing.missingFields, warnings: missing.warnings };
 }

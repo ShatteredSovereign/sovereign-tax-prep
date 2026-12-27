@@ -117,16 +117,53 @@ function readTinField(rec: EntityProfileRawDoc, key: 'ein' | 'tin'): string | un
   return normalizeTin(raw, key);
 }
 
-/** Optional ein/tin; both accepted and required to match after normalization. */
-export function readEinTin(rec: EntityProfileRawDoc): { ein?: string; tin?: string } {
-  const ein = readTinField(rec, 'ein');
-  const tin = readTinField(rec, 'tin');
-  if (ein !== undefined && tin !== undefined && ein !== tin) {
-    fail('INVALID_INPUT', `ein and tin must match (${maskEntityTin(ein)})`);
+function asProfileRecord(value: unknown): EntityProfileRawDoc | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  return value as EntityProfileRawDoc;
+}
+
+function readTaxIdsRecord(rec: EntityProfileRawDoc): EntityProfileRawDoc | undefined {
+  const taxIds = rec['taxIds'];
+  if (taxIds === undefined || taxIds === null) return undefined;
+  const nested = asProfileRecord(taxIds);
+  if (nested === undefined) fail('INVALID_INPUT', 'taxIds must be a JSON object');
+  return nested;
+}
+
+function readTaxIdsTin(rec: EntityProfileRawDoc, key: 'ein' | 'tin'): string | undefined {
+  const taxIds = readTaxIdsRecord(rec);
+  if (taxIds === undefined) return undefined;
+  const direct = readTinField(taxIds, key);
+  if (direct !== undefined) return direct;
+  if (key !== 'ein') return undefined;
+  const upper = taxIds['EIN'];
+  if (upper === undefined || upper === null || upper === '') return undefined;
+  if (typeof upper !== 'string') fail('INVALID_INPUT', 'taxIds.EIN must be a string');
+  return normalizeTin(upper, 'taxIds.EIN');
+}
+
+function firstConsistentTin(values: readonly (string | undefined)[], label: string): string | undefined {
+  let found: string | undefined;
+  for (const value of values) {
+    if (value === undefined) continue;
+    if (found !== undefined && found !== value) {
+      fail('INVALID_INPUT', `${label} values must match (${maskEntityTin(found)})`);
+    }
+    found = value;
   }
+  return found;
+}
+
+/** Optional ein/tin, including nested taxIds.ein; sources must match after normalization. */
+export function readEinTin(rec: EntityProfileRawDoc): { ein?: string; tin?: string } {
+  const ein = firstConsistentTin(
+    [readTaxIdsTin(rec, 'ein'), readTinField(rec, 'ein'), readTaxIdsTin(rec, 'tin'), readTinField(rec, 'tin')],
+    'ein',
+  );
+  const tin = firstConsistentTin([readTinField(rec, 'tin'), readTaxIdsTin(rec, 'tin'), ein], 'tin');
   const out: { ein?: string; tin?: string } = {};
-  put(out, 'ein', ein ?? tin);
-  put(out, 'tin', tin ?? ein);
+  put(out, 'ein', ein);
+  put(out, 'tin', tin);
   return out;
 }
 
