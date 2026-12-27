@@ -3,12 +3,14 @@
  * Emits schemaVersion and preserves unknown keys plus original disk spellings.
  */
 import { writeJsonAtomic } from '../storage/fs-atomic.ts';
+import { assignOwn } from './entity-profile-safe.ts';
 import {
   ENTITY_PROFILE_SCHEMA_VERSION,
   type EntityProfile,
+  type EntityProfileRawDoc,
 } from './entity-profile-types.ts';
 
-const SOURCE_DOCS = new WeakMap<object, Record<string, unknown>>();
+const SOURCE_DOCS = new WeakMap<object, EntityProfileRawDoc>();
 
 const CANONICAL_WRITE_KEYS: ReadonlySet<string> = new Set([
   'schemaVersion', 'legalName', 'dbaName', 'companyId', 'clientId', 'ein', 'tin',
@@ -21,15 +23,11 @@ function cloneJson<T>(value: T): T {
 }
 
 /** Remember the original on-disk document so writers do not rewrite sibling spellings. */
-export function rememberEntityProfileSource(profile: EntityProfile, source: Record<string, unknown>): void {
+export function rememberEntityProfileSource(profile: EntityProfile, source: EntityProfileRawDoc): void {
   SOURCE_DOCS.set(profile, cloneJson(source));
 }
 
-function sourceOf(profile: EntityProfile): Record<string, unknown> | undefined {
-  return SOURCE_DOCS.get(profile);
-}
-
-function overlayCanonical(target: Record<string, unknown>, profile: EntityProfile, source: Record<string, unknown>): void {
+function overlayCanonical(target: EntityProfileRawDoc, profile: EntityProfile, source: EntityProfileRawDoc): void {
   target['schemaVersion'] = ENTITY_PROFILE_SCHEMA_VERSION;
   target['legalName'] = profile.legalName;
   overlayIfPresent(target, 'dbaName', profile.dbaName);
@@ -44,11 +42,11 @@ function overlayCanonical(target: Record<string, unknown>, profile: EntityProfil
   overlayIfPresent(target, 'taxYear', profile.taxYear);
 }
 
-function overlayIfPresent(target: Record<string, unknown>, key: string, value: unknown): void {
-  if (value !== undefined) target[key] = value;
+function overlayIfPresent(target: EntityProfileRawDoc, key: string, value: unknown): void {
+  if (value !== undefined) assignOwn(target, key, value);
 }
 
-function overlayTin(target: Record<string, unknown>, source: Record<string, unknown>, profile: EntityProfile): void {
+function overlayTin(target: EntityProfileRawDoc, source: EntityProfileRawDoc, profile: EntityProfile): void {
   if (profile.ein === undefined) return;
   if (typeof source['ein'] === 'string') return;
   if (typeof source['tin'] === 'string') return;
@@ -56,38 +54,43 @@ function overlayTin(target: Record<string, unknown>, source: Record<string, unkn
 }
 
 function overlayEntityType(
-  target: Record<string, unknown>,
-  source: Record<string, unknown>,
+  target: EntityProfileRawDoc,
+  source: EntityProfileRawDoc,
   profile: EntityProfile,
 ): void {
   if (typeof source['entityType'] === 'string') return;
   if (profile.entityType !== undefined) target['entityType'] = profile.entityType;
 }
 
-function overlayFiscal(target: Record<string, unknown>, source: Record<string, unknown>, profile: EntityProfile): void {
+function overlayFiscal(target: EntityProfileRawDoc, source: EntityProfileRawDoc, profile: EntityProfile): void {
   if (typeof source['fiscalYearEnd'] === 'string' || typeof source['fiscalYearStart'] === 'string') return;
   target['fiscalYearEnd'] = profile.fiscalYearEnd;
 }
 
 function overlayAccounting(
-  target: Record<string, unknown>,
-  source: Record<string, unknown>,
+  target: EntityProfileRawDoc,
+  source: EntityProfileRawDoc,
   profile: EntityProfile,
 ): void {
   if (typeof source['accountingMethod'] === 'string' || typeof source['accountingBasis'] === 'string') return;
   target['accountingMethod'] = profile.accountingMethod;
 }
 
-function fromProfile(profile: EntityProfile): Record<string, unknown> {
-  const out: Record<string, unknown> = {
+function shouldCopyProfileKey(key: string, out: EntityProfileRawDoc): boolean {
+  if (key === 'schema') return false;
+  if (key === '__proto__' || key === 'constructor' || key === 'prototype') return false;
+  return CANONICAL_WRITE_KEYS.has(key) || out[key] === undefined;
+}
+
+function fromProfile(profile: EntityProfile): EntityProfileRawDoc {
+  const out: EntityProfileRawDoc = {
     schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION,
     legalName: profile.legalName,
     fiscalYearEnd: profile.fiscalYearEnd,
     accountingMethod: profile.accountingMethod,
   };
   for (const key of Object.keys(profile)) {
-    if (key === 'schema') continue;
-    if (CANONICAL_WRITE_KEYS.has(key) || out[key] === undefined) out[key] = cloneJson(profile[key]);
+    if (shouldCopyProfileKey(key, out)) assignOwn(out, key, cloneJson(profile[key]));
   }
   out['schemaVersion'] = ENTITY_PROFILE_SCHEMA_VERSION;
   return out;
@@ -97,8 +100,8 @@ function fromProfile(profile: EntityProfile): Record<string, unknown> {
  * Serialize a parsed profile for disk. Unknown keys stay verbatim.
  * Original entityType / EIN / fiscal / accounting spellings are kept unless absent.
  */
-export function serializeEntityProfile(profile: EntityProfile): Record<string, unknown> {
-  const source = sourceOf(profile);
+export function serializeEntityProfile(profile: EntityProfile): EntityProfileRawDoc {
+  const source = SOURCE_DOCS.get(profile);
   if (source === undefined) return fromProfile(profile);
   const out = cloneJson(source);
   overlayCanonical(out, profile, source);
@@ -109,7 +112,7 @@ export function serializeEntityProfile(profile: EntityProfile): Record<string, u
 export function serializeEntityProfileEdit(
   profile: EntityProfile,
   edits: { readonly legalName?: string; readonly entityType?: string },
-): Record<string, unknown> {
+): EntityProfileRawDoc {
   const out = serializeEntityProfile(profile);
   if (edits.legalName !== undefined) out['legalName'] = edits.legalName;
   if (edits.entityType !== undefined) out['entityType'] = edits.entityType;

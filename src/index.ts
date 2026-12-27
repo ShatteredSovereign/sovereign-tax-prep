@@ -55,7 +55,7 @@ export { renderPrintableReturnHtml } from './reports/printable.ts';
 export { assertLoopbackHost, startLocalUiServer, type StartLocalUiOptions, type StartedUiServer,
 } from './ui/server.ts';
 export { ENTITY_PROFILE_SCHEMA_VERSION, MAX_ENTITY_PROFILE_BYTES, DEFAULT_FISCAL_YEAR_END, DEFAULT_ACCOUNTING_METHOD,
-  type EntityProfile, type MaskedEntityProfile,
+  type EntityProfile, type MaskedEntityProfile, type EntityProfileRawDoc,
   type EntityProfileAutofill, type EntityProfileAddress, type EntityProfileOwner, type EntityProfileEntityType,
   type EntityProfileAccountingMethod, type EntityProfileStateRegistration,
 } from './profile/entity-profile-types.ts';

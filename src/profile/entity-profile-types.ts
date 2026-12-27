@@ -23,6 +23,37 @@ export type EntityProfileEntityType =
 /** cash, accrual, or hybrid books. */
 export type EntityProfileAccountingMethod = 'cash' | 'accrual' | 'hybrid';
 
+/** Unvalidated or serialized entity-profile JSON object. Extra keys are allowed. */
+export interface EntityProfileRawDoc {
+  schemaVersion?: unknown;
+  schema?: unknown;
+  legalName?: unknown;
+  entityName?: unknown;
+  dbaName?: unknown;
+  dba?: unknown;
+  companyId?: unknown;
+  clientId?: unknown;
+  ein?: unknown;
+  tin?: unknown;
+  entityType?: unknown;
+  fiscalYearEnd?: unknown;
+  fiscalYearStart?: unknown;
+  accountingMethod?: unknown;
+  accountingBasis?: unknown;
+  address?: unknown;
+  state?: unknown;
+  filingState?: unknown;
+  taxYear?: unknown;
+  phone?: unknown;
+  email?: unknown;
+  naicsCode?: unknown;
+  stateRegistrations?: unknown;
+  stateTaxIds?: unknown;
+  payrollAccountIds?: unknown;
+  owners?: unknown;
+  [extra: string]: unknown;
+}
+
 /** Postal address block on the shared entity profile. */
 export interface EntityProfileAddress {
   line1?: string;
@@ -31,6 +62,7 @@ export interface EntityProfileAddress {
   state?: string;
   postalCode?: string;
   country?: string;
+  [extra: string]: unknown;
 }
 
 /** Optional owner / member / shareholder row. TIN fields stay in-memory only. */
@@ -39,14 +71,16 @@ export interface EntityProfileOwner {
   tin?: string;
   ownershipPercent?: number;
   role?: string;
+  [extra: string]: unknown;
 }
 
 /** Optional state registration row. */
 export interface EntityProfileStateRegistration {
-  readonly state: string;
-  readonly accountType: string;
-  readonly accountNumber: string;
-  readonly effectiveDate?: string;
+  state: string;
+  accountType: string;
+  accountNumber: string;
+  effectiveDate?: string;
+  [extra: string]: unknown;
 }
 
 /** Validated sovereign.entity-profile.v1 document. Extra keys are preserved. */

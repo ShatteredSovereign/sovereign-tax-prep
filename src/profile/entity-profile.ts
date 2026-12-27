@@ -7,11 +7,8 @@
 import { fail } from '../core/errors.ts';
 import { assertSafeJsonObject } from '../core/sanitizer.ts';
 import {
-  addressLine1,
-  maskAccountNumber,
-  maskEntityTin,
+  optionalText,
   put,
-  readAccountMaps,
   readAccountingMethod,
   readAddress,
   readDbaName,
@@ -21,43 +18,42 @@ import {
   readFiscalYear,
   readLegalName,
   readNaics,
-  readOptionalId,
-  readOwners,
   readPhone,
   readSchema,
   readState,
-  readStateRegistrations,
   readTaxYear,
-  redactTinText,
   requireRecord,
 } from './entity-profile-fields.ts';
+import { maskAccountNumber, maskEntityTin, redactTinText } from './entity-profile-mask.ts';
+import { readAccountMaps, readOwners, readStateRegistrations } from './entity-profile-regs.ts';
 import {
   ENTITY_PROFILE_SCHEMA_VERSION,
   MAX_ENTITY_PROFILE_BYTES,
   type EntityProfile,
+  type EntityProfileRawDoc,
 } from './entity-profile-types.ts';
 import { rememberEntityProfileSource } from './entity-profile-write.ts';
 
-export { maskAccountNumber, maskEntityTin, redactTinText, addressLine1 };
+export { maskAccountNumber, maskEntityTin, redactTinText };
 
 function cloneJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-function overlayIdentity(profile: EntityProfile, rec: Record<string, unknown>): void {
+function overlayIdentity(profile: EntityProfile, rec: EntityProfileRawDoc): void {
   profile.schemaVersion = readSchema(rec);
   profile.schema = ENTITY_PROFILE_SCHEMA_VERSION;
   profile.legalName = readLegalName(rec);
   put(profile, 'dbaName', readDbaName(rec));
-  put(profile, 'companyId', readOptionalId(rec, 'companyId'));
-  put(profile, 'clientId', readOptionalId(rec, 'clientId'));
+  put(profile, 'companyId', optionalText(rec, 'companyId', 'companyId'));
+  put(profile, 'clientId', optionalText(rec, 'clientId', 'clientId'));
   const tins = readEinTin(rec);
   put(profile, 'ein', tins.ein);
   put(profile, 'tin', tins.tin);
   put(profile, 'entityType', readEntityType(rec));
 }
 
-function overlayBooks(profile: EntityProfile, rec: Record<string, unknown>): void {
+function overlayBooks(profile: EntityProfile, rec: EntityProfileRawDoc): void {
   const address = readAddress(rec['address']);
   put(profile, 'address', address);
   put(profile, 'state', readState(rec, address));
@@ -68,7 +64,7 @@ function overlayBooks(profile: EntityProfile, rec: Record<string, unknown>): voi
   put(profile, 'taxYear', readTaxYear(rec));
 }
 
-function overlayContacts(profile: EntityProfile, rec: Record<string, unknown>): void {
+function overlayContacts(profile: EntityProfile, rec: EntityProfileRawDoc): void {
   put(profile, 'phone', readPhone(rec));
   put(profile, 'email', readEmail(rec));
   put(profile, 'naicsCode', readNaics(rec));

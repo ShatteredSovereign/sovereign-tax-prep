@@ -1,13 +1,16 @@
 /**
  * Masked display, UI autofill, and Form 1040 overlay helpers for entity profiles.
  */
+import { fail } from '../core/errors.ts';
 import type { Form1040Input, ScheduleCInput, TaxpayerIdentity } from '../federal/types.ts';
-import { addressLine1, maskAccountNumber, maskEntityTin } from './entity-profile-fields.ts';
+import { addressLine1, maskAccountNumber, maskEntityTin } from './entity-profile-mask.ts';
+import { assignOwn, recordFromEntries } from './entity-profile-safe.ts';
 import type {
   EntityProfile,
   EntityProfileAddress,
   EntityProfileAutofill,
   EntityProfileOwner,
+  EntityProfileRawDoc,
   EntityProfileStateRegistration,
   MaskedEntityOwner,
   MaskedEntityProfile,
@@ -40,12 +43,17 @@ function maskRegistration(row: EntityProfileStateRegistration): MaskedEntityStat
 }
 
 function maskAccountMap(map: Readonly<Record<string, string>>): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [key, value] of Object.entries(map)) out[key] = maskAccountNumber(value);
-  return out;
+  return Object.fromEntries(
+    Object.entries(map).map(([key, value]) => {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        fail('INVALID_INPUT', `Rejected forbidden key "${key}" in input payload`);
+      }
+      return [key, maskAccountNumber(value)] as const;
+    }),
+  );
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
+function isPlainRecord(value: unknown): value is EntityProfileRawDoc {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
@@ -59,11 +67,9 @@ function maskUnknownValue(key: string, value: unknown): unknown {
 function maskDeep(value: unknown): unknown {
   if (Array.isArray(value)) return value.map((item) => maskDeep(item));
   if (value === null || typeof value !== 'object') return value;
-  const out: Record<string, unknown> = {};
-  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-    out[key] = maskUnknownValue(key, child);
-  }
-  return out;
+  return recordFromEntries(
+    Object.entries(value as EntityProfileRawDoc).map(([key, child]) => [key, maskUnknownValue(key, child)]),
+  );
 }
 
 const MASKED_SKIP: ReadonlySet<string> = new Set([
@@ -102,8 +108,11 @@ export function maskEntityProfile(profile: EntityProfile): MaskedEntityProfile {
 
 function copyMaskedExtras(masked: MaskedEntityProfile, profile: EntityProfile): void {
   for (const [key, value] of Object.entries(profile)) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      fail('INVALID_INPUT', `Rejected forbidden key "${key}" in input payload`);
+    }
     if (MASKED_SKIP.has(key) || key in masked) continue;
-    masked[key] = maskDeep(value);
+    assignOwn(masked, key, maskDeep(value));
   }
 }
 
@@ -177,6 +186,6 @@ export function overlayForm1040FromEntityProfile(input: Form1040Input, profile: 
 }
 
 /** Mask a serialized profile document for archives and exports. */
-export function maskEntityProfileDocument(doc: Record<string, unknown>): Record<string, unknown> {
-  return maskDeep(doc) as Record<string, unknown>;
+export function maskEntityProfileDocument(doc: EntityProfileRawDoc): EntityProfileRawDoc {
+  return maskDeep(doc) as EntityProfileRawDoc;
 }
