@@ -12,5 +12,5 @@
 - `src/esign/` — Native IRS Pub 1345 tamper-evident Form 8879/8878/8879-S/8879-PE/8879-CORP e-sign engine with in-person photo-ID verification and 3-attempt KBA cap + handwritten fallback.
 - `src/mef/` — Phase 1 IRS Software Developer MeF XML generator, business-rule validator, and `MefTransmitterAdapter` interface.
 - `src/reports/` — Client Copy, Accountant/Preparer Copy (with IRS citations & SALY carryforwards), and print-ready HTML/PDF-ready output.
-- `src/profile/` — Fail-closed `sovereign.entity-profile.v1` reader, TIN masking, and Form 1040 identity overlay.
+- `src/profile/` — Fail-closed canonical `sovereign.entity-profile.v1` reader/writer, Version-Invariant Exchange of unknown keys, TIN and account-number masking, and Form 1040 identity overlay.
 - `src/cli/` & `src/ui/` — Standalone `stax` CLI and local `127.0.0.1` Web UI.

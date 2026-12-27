@@ -3,7 +3,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -11,7 +11,9 @@ import {
   MAX_ENTITY_PROFILE_BYTES,
   dollars,
   entityProfileAutofill,
+  maskAccountNumber,
   maskEntityProfile,
+  maskEntityProfileDocument,
   maskEntityTin,
   overlayForm1040FromEntityProfile,
   parseEntityProfile,
@@ -22,13 +24,19 @@ import {
   renderWebUiHtml,
   resolveEntityProfilePath,
   runCli,
+  serializeEntityProfile,
+  serializeEntityProfileEdit,
   startLocalUiServer,
+  writeEntityProfileFile,
   type Form1040Input,
 } from '../src/index.ts';
 import { renderEntityProfilePanelHtml } from '../src/ui/entity-profile-panel.ts';
 
 const VALID_EIN = '72-1234567';
 const VALID_SSN = '123-45-6789';
+const GOLDEN_EIN = '12-3456789';
+const GOLDEN_SALES = 'LA-99887766';
+const GOLDEN_PAYROLL = 'LA-55443322';
 
 function validProfile(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -43,9 +51,34 @@ function validProfile(overrides: Record<string, unknown> = {}): Record<string, u
     phone: '337-555-0100',
     email: 'books@bayoufab.example',
     naicsCode: '332710',
-    stateRegistrations: [{ state: 'LA', registrationId: 'LDR-100' }, 'TX'],
+    stateRegistrations: [
+      { state: 'LA', accountType: 'withholding', accountNumber: 'LDR-1000', registrationId: 'LDR-1000' },
+      { state: 'TX', accountType: 'franchise', accountNumber: 'TX-2000' },
+    ],
     owners: [{ name: 'Catherine Dupuis', tin: VALID_SSN, ownershipPercent: 60, role: 'member' }],
     ...overrides,
+  };
+}
+
+function goldenFixture(address: unknown = {
+  line1: '400 Lakeshore Dr', city: 'Lake Charles', state: 'LA', postalCode: '70601',
+}): Record<string, unknown> {
+  return {
+    schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION,
+    companyId: 'co-bayou-fab',
+    clientId: 'cl-bayou-fab',
+    legalName: 'Bayou Fabrication LLC',
+    dbaName: 'Bayou Fab',
+    entityType: 'smllc',
+    ein: GOLDEN_EIN,
+    address,
+    stateRegistrations: [
+      { state: 'LA', accountType: 'sales_tax', accountNumber: GOLDEN_SALES },
+      { state: 'LA', accountType: 'payroll', accountNumber: GOLDEN_PAYROLL },
+    ],
+    payroll: { payFrequency: 'biweekly', suiState: 'LA' },
+    salesTax: { filingFrequency: 'monthly', parish: 'Calcasieu' },
+    fixedAssets: { bookMethod: 'MACRS', convention: 'half-year' },
   };
 }
 
@@ -62,6 +95,12 @@ async function run(argv: string[]): Promise<{ code: number; stdout: string; stde
   return { code, stdout: out.join('\n'), stderr: err.join('\n') };
 }
 
+function assertNoSecrets(text: string): void {
+  for (const secret of [VALID_EIN, VALID_SSN, GOLDEN_EIN, '123456789', GOLDEN_SALES, GOLDEN_PAYROLL, '99887766', '55443322']) {
+    assert.equal(text.includes(secret), false, `leaked ${secret}`);
+  }
+}
+
 describe('sovereign.entity-profile.v1 reader and importer', () => {
   it('parses a complete profile, masks TINs, and builds UI autofill fields', () => {
     const profile = parseEntityProfile(validProfile());
@@ -69,21 +108,24 @@ describe('sovereign.entity-profile.v1 reader and importer', () => {
     assert.equal(profile.ein, '72-1234567');
     assert.equal(profile.entityType, 'llc_multi');
     assert.equal(profile.accountingMethod, 'accrual');
-    assert.equal(profile.address?.state, 'LA');
-    assert.equal(profile.owners?.[0]?.tin, '123456789');
+    assert.equal(typeof profile.address === 'object' && profile.address !== null ? profile.address.state : undefined, 'LA');
+    assert.equal(profile.owners?.[0]?.tin, '123-45-6789');
     assert.equal(profile.stateRegistrations?.[1]?.state, 'TX');
 
     const masked = maskEntityProfile(profile);
     assert.equal(masked.einMasked, '**-***4567');
     assert.equal(masked.owners?.[0]?.tinMasked, '**-***6789');
-    assert.equal(JSON.stringify(masked).includes(VALID_EIN), false);
-    assert.equal(JSON.stringify(masked).includes('123456789'), false);
+    assert.equal(masked.stateRegistrations?.[0]?.accountNumber, '****1000');
+    assertNoSecrets(JSON.stringify(masked));
 
     const fill = entityProfileAutofill(profile);
     assert.equal(fill.streetAddress, '100 Main St, Suite 4');
     assert.equal(fill.state, 'LA');
     assert.equal(fill.einMasked, '**-***4567');
     assert.equal(maskEntityTin('12'), '**-***XXXX');
+    assert.equal(maskAccountNumber('LA-99887766'), '****7766');
+    assert.equal(maskAccountNumber(''), '****');
+    assert.equal(maskAccountNumber('12'), '****12');
     assert.equal(redactTinText(`EIN ${VALID_EIN} SSN ${VALID_SSN}`).includes('1234567'), false);
 
     const kept = overlayForm1040FromEntityProfile({
@@ -97,7 +139,9 @@ describe('sovereign.entity-profile.v1 reader and importer', () => {
     assert.ok(html.includes('Bayou Fabrication LLC'));
     assert.ok(html.includes('**-***4567'));
     assert.ok(renderWebUiHtml().includes('id="panel-entity"'));
-    assert.ok(renderEntityProfilePanelHtml({ schema: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'X', dbaName: '' }).includes('EIN (masked)'));
+    assert.ok(renderEntityProfilePanelHtml({
+      schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'X', dbaName: '', fiscalYearEnd: '12-31', accountingMethod: 'accrual',
+    }).includes('EIN (masked)'));
   });
 
   it('accepts schemaVersion, fiscalYearEnd as a calendar date, and a minimal legalName-only profile', () => {
@@ -109,11 +153,14 @@ describe('sovereign.entity-profile.v1 reader and importer', () => {
       fiscalYearEnd: '2026-06-30',
     });
     assert.equal(viaVersion.legalName, 'Solo Shop');
+    assert.equal(viaVersion.fiscalYearEnd, '06-30');
     const minimal = parseEntityProfileText(JSON.stringify({
       schema: ENTITY_PROFILE_SCHEMA_VERSION,
       legalName: 'Minimal Co',
     }));
     assert.equal(minimal.ein, undefined);
+    assert.equal(minimal.fiscalYearEnd, '12-31');
+    assert.equal(minimal.accountingMethod, 'accrual');
   });
 
   it('reads a nested Windows-safe path and resolves the default data-dir filename', () => {
@@ -163,9 +210,7 @@ describe('sovereign.entity-profile.v1 reader and importer', () => {
       const json = JSON.parse(imported.stdout) as { einMasked: string; owners: { tinMasked: string }[] };
       assert.equal(json.einMasked, '**-***4567');
       assert.equal(json.owners[0]?.tinMasked, '**-***6789');
-      assert.equal(imported.stdout.includes(VALID_EIN), false);
-      assert.equal(imported.stdout.includes(VALID_SSN), false);
-      assert.equal(imported.stdout.includes('123456789'), false);
+      assertNoSecrets(imported.stdout);
 
       const help = await run(['profile', '--help']);
       assert.equal(help.code, 0);
@@ -210,8 +255,8 @@ describe('sovereign.entity-profile.v1 reader and importer', () => {
         assert.equal(body.profile.legalName, 'Bayou Fabrication LLC');
         assert.equal(body.profile.einMasked, '**-***4567');
         assert.equal(body.autofill.state, 'LA');
-        assert.equal(JSON.stringify(body).includes(VALID_EIN), false);
-        assert.equal(JSON.stringify(body).includes(VALID_SSN), false);
+        assertNoSecrets(JSON.stringify(body));
+        assertNoSecrets(html);
       } finally {
         await started.close();
       }
@@ -231,11 +276,229 @@ describe('sovereign.entity-profile.v1 reader and importer', () => {
   });
 });
 
+describe('canonical sovereign.entity-profile.v1 checklist', () => {
+  it('case 1: requires schemaVersion and accepts schema as a read alias', () => {
+    assert.equal(parseEntityProfile({ schema: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'Alias Co' }).schemaVersion, ENTITY_PROFILE_SCHEMA_VERSION);
+    assert.equal(parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'Canon Co' }).legalName, 'Canon Co');
+    assert.throws(() => parseEntityProfile({ legalName: 'Missing Schema' }), /schema/);
+    assert.throws(
+      () => parseEntityProfile({ schema: ENTITY_PROFILE_SCHEMA_VERSION, schemaVersion: 'other', legalName: 'X' }),
+      /must match/,
+    );
+  });
+
+  it('case 2: requires legalName and accepts entityName / dba aliases', () => {
+    const viaAlias = parseEntityProfile({
+      schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION,
+      entityName: 'Alias Legal LLC',
+      dba: 'Alias DBA',
+    });
+    assert.equal(viaAlias.legalName, 'Alias Legal LLC');
+    assert.equal(viaAlias.dbaName, 'Alias DBA');
+    assert.throws(() => parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: '   ' }), /legalName is required/);
+    assert.throws(() => parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION }), /legalName is required/);
+  });
+
+  it('case 3: preserves companyId and clientId and never rejects companyId as unknown', () => {
+    const profile = parseEntityProfile({
+      schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION,
+      legalName: 'Ids LLC',
+      companyId: 'co-1',
+      clientId: 'cl-1',
+    });
+    assert.equal(profile.companyId, 'co-1');
+    assert.equal(profile.clientId, 'cl-1');
+    const written = serializeEntityProfile(profile);
+    assert.equal(written['companyId'], 'co-1');
+    assert.equal(written['clientId'], 'cl-1');
+  });
+
+  it('case 4: normalizes entityType aliases in memory and fails closed on unknown values', () => {
+    assert.equal(parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'A', entityType: 'LLC' }).entityType, 'smllc');
+    assert.equal(parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'A', entityType: 'Single-Member LLC' }).entityType, 'smllc');
+    assert.equal(parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'A', entityType: 's corporation' }).entityType, 's_corp');
+    assert.equal(parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'A', entityType: 'estate' }).entityType, 'estate');
+    assert.equal(parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'A', entityType: 'trust' }).entityType, 'trust');
+    try {
+      parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'A', entityType: 'not-a-type' });
+      assert.fail('expected unknown entityType to throw');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      assert.ok(msg.includes('not-a-type'));
+    }
+  });
+
+  it('case 5: validates ein/tin, normalizes to XX-XXXXXXX, and masks invalid values in errors', () => {
+    assert.equal(parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'A', ein: '123456789' }).ein, '12-3456789');
+    assert.equal(parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'A', tin: '12-3456789' }).tin, '12-3456789');
+    try {
+      parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'A', ein: '72-123456' });
+      assert.fail('expected invalid EIN to throw');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      assert.ok(msg.includes('**-***3456'));
+      assert.equal(msg.includes('72-123456'), false);
+    }
+  });
+
+  it('case 6: accepts object and string addresses, state aliases, fiscalYearStart, and hybrid books', () => {
+    const objectAddr = parseEntityProfile({
+      schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION,
+      legalName: 'Addr LLC',
+      address: { street: '9 Oak', city: 'Lafayette', state: 'LA', zip: '70501' },
+      filingState: 'LA',
+      fiscalYearStart: '07-01',
+      accountingBasis: 'hybrid',
+      taxYear: 2026,
+    });
+    assert.equal(typeof objectAddr.address === 'object' && objectAddr.address !== null ? objectAddr.address.line1 : undefined, '9 Oak');
+    assert.equal(objectAddr.state, 'LA');
+    assert.equal(objectAddr.fiscalYearEnd, '06-30');
+    assert.equal(objectAddr.fiscalYearStart, '07-01');
+    assert.equal(objectAddr.accountingMethod, 'hybrid');
+    assert.equal(objectAddr.taxYear, 2026);
+    const stringAddr = parseEntityProfile({
+      schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION,
+      legalName: 'String Addr',
+      address: '100 Main St, Lake Charles, LA 70601',
+    });
+    assert.equal(stringAddr.address, '100 Main St, Lake Charles, LA 70601');
+    assert.equal(entityProfileAutofill(stringAddr).streetAddress, '100 Main St, Lake Charles, LA 70601');
+    assert.throws(() => parseEntityProfile({ schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'A', address: 12 }), /address must be/);
+  });
+
+  it('case 7: preserves unknown root and nested keys and still fails closed on hostile input', () => {
+    const profile = parseEntityProfile({
+      schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION,
+      legalName: 'Preserve LLC',
+      companyId: 'co-keep',
+      payroll: { cadence: 'weekly' },
+      salesTax: { parish: 'Calcasieu' },
+      workpapers: { binder: 'A-1' },
+      address: { line1: '1 Main', city: 'Lake Charles', state: 'LA', postalCode: '70601', suiteNote: 'rear' },
+    });
+    assert.deepEqual(profile['payroll'], { cadence: 'weekly' });
+    assert.equal((profile.address as { suiteNote?: string }).suiteNote, 'rear');
+    const written = serializeEntityProfile(profile);
+    assert.deepEqual(written['workpapers'], { binder: 'A-1' });
+    assert.equal(written['schemaVersion'], ENTITY_PROFILE_SCHEMA_VERSION);
+    assert.throws(() => parseEntityProfile(null), /JSON object/);
+    assert.throws(() => parseEntityProfile(['not', 'an', 'object']), /JSON object/);
+    assert.throws(() => parseEntityProfileText('{'), /not valid JSON/);
+    assert.throws(
+      () => parseEntityProfile(JSON.parse(`{"schemaVersion":"${ENTITY_PROFILE_SCHEMA_VERSION}","legalName":"X","__proto__":{"polluted":true}}`) as unknown),
+      /forbidden key|__proto__/,
+    );
+  });
+
+  it('round-trips the golden fixture with object and string addresses without rewriting sibling namespaces', () => {
+    for (const address of [
+      { line1: '400 Lakeshore Dr', city: 'Lake Charles', state: 'LA', postalCode: '70601' },
+      '400 Lakeshore Dr, Lake Charles, LA 70601',
+    ]) {
+      const golden = goldenFixture(address);
+      const parsed = parseEntityProfile(golden);
+      assert.equal(parsed.schemaVersion, ENTITY_PROFILE_SCHEMA_VERSION);
+      assert.equal(parsed.companyId, 'co-bayou-fab');
+      assert.equal(parsed.clientId, 'cl-bayou-fab');
+      assert.equal(parsed.legalName, 'Bayou Fabrication LLC');
+      assert.equal(parsed.dbaName, 'Bayou Fab');
+      assert.equal(parsed.entityType, 'smllc');
+      assert.equal(parsed.ein, GOLDEN_EIN);
+      assert.equal(parsed.stateRegistrations?.[0]?.accountNumber, GOLDEN_SALES);
+      assert.equal(parsed.stateRegistrations?.[1]?.accountNumber, GOLDEN_PAYROLL);
+      const written = serializeEntityProfile(parsed);
+      assert.equal(written['entityType'], 'smllc');
+      assert.deepEqual(written['payroll'], golden['payroll']);
+      assert.deepEqual(written['salesTax'], golden['salesTax']);
+      assert.deepEqual(written['fixedAssets'], golden['fixedAssets']);
+      assert.deepEqual(written['address'], address);
+      const again = parseEntityProfile(written);
+      assert.equal(again.ein, GOLDEN_EIN);
+      const masked = maskEntityProfile(parsed);
+      assert.equal(masked.einMasked, '**-***6789');
+      assert.equal(masked.stateRegistrations?.[0]?.accountNumber, '****7766');
+      assert.equal(masked.stateRegistrations?.[1]?.accountNumber, '****3322');
+      assertNoSecrets(JSON.stringify(masked));
+      assertNoSecrets(JSON.stringify(maskEntityProfileDocument(written)));
+    }
+  });
+
+  it('does not rewrite another module entityType spelling unless the user edits that field', () => {
+    const parsed = parseEntityProfile({
+      schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION,
+      legalName: 'Disk Spelling LLC',
+      entityType: 'LLC',
+      ein: '123456789',
+    });
+    assert.equal(parsed.entityType, 'smllc');
+    const written = serializeEntityProfile(parsed);
+    assert.equal(written['entityType'], 'LLC');
+    assert.equal(written['ein'], '123456789');
+    const dir = mkdtempSync(join(tmpdir(), 'stax-ep-rmw-'));
+    try {
+      const path = join(dir, 'entity-profile.json');
+      writeEntityProfileFile(path, parsed);
+      const disk = JSON.parse(readFileSync(path, 'utf8')) as { entityType: string; schemaVersion: string };
+      assert.equal(disk.entityType, 'LLC');
+      assert.equal(disk.schemaVersion, ENTITY_PROFILE_SCHEMA_VERSION);
+      const edited = serializeEntityProfileEdit(parsed, { legalName: 'Edited LLC', entityType: 'smllc' });
+      assert.equal(edited['legalName'], 'Edited LLC');
+      assert.equal(edited['entityType'], 'smllc');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('serializes a constructed in-memory profile and rejects oversized text', () => {
+    const constructed = {
+      schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION,
+      legalName: 'Memory LLC',
+      fiscalYearEnd: '12-31',
+      accountingMethod: 'accrual' as const,
+      ein: '12-3456789',
+      entityType: 'smllc' as const,
+      payroll: { keep: true },
+    };
+    const written = serializeEntityProfile(constructed);
+    assert.equal(written['schemaVersion'], ENTITY_PROFILE_SCHEMA_VERSION);
+    assert.equal(written['ein'], '12-3456789');
+    assert.deepEqual(written['payroll'], { keep: true });
+    assert.throws(
+      () => parseEntityProfileText(`{"schemaVersion":"${ENTITY_PROFILE_SCHEMA_VERSION}","legalName":"${'x'.repeat(MAX_ENTITY_PROFILE_BYTES)}"}`),
+      /exceeds/,
+    );
+  });
+
+  it('maps stateTaxIds and payrollAccountIds into registrations and masks CLI JSON output', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'stax-ep-maps-'));
+    try {
+      const path = writeProfile(dir, {
+        schemaVersion: ENTITY_PROFILE_SCHEMA_VERSION,
+        legalName: 'Maps LLC',
+        ein: GOLDEN_EIN,
+        stateTaxIds: { LA: GOLDEN_SALES },
+        payrollAccountIds: { LA: GOLDEN_PAYROLL },
+      });
+      const parsed = readEntityProfileFile(path);
+      assert.equal(parsed.stateRegistrations?.some((row) => row.accountNumber === GOLDEN_SALES), true);
+      assert.equal(parsed.stateRegistrations?.some((row) => row.accountNumber === GOLDEN_PAYROLL), true);
+      const imported = await run(['profile', 'import', path]);
+      assert.equal(imported.code, 0);
+      assertNoSecrets(imported.stdout);
+      const json = JSON.parse(imported.stdout) as { stateTaxIds: { LA: string }; payrollAccountIds: { LA: string } };
+      assert.equal(json.stateTaxIds.LA, '****7766');
+      assert.equal(json.payrollAccountIds.LA, '****3322');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('sovereign.entity-profile.v1 adversarial fail-closed cases', () => {
-  it('rejects unknown schema, invalid JSON, prototype pollution, and unknown fields', () => {
+  it('rejects unknown schema, invalid JSON, prototype pollution, and null roots', () => {
     assert.throws(() => parseEntityProfile({ schema: 'sovereign.entity-profile.v2', legalName: 'X' }), /Unsupported entity profile schema/);
     assert.throws(() => parseEntityProfileText('{'), /not valid JSON/);
-    assert.throws(() => parseEntityProfile({ schema: ENTITY_PROFILE_SCHEMA_VERSION, legalName: 'X', extra: true }), /unknown field/);
     assert.throws(
       () => parseEntityProfile(JSON.parse(`{"schema":"${ENTITY_PROFILE_SCHEMA_VERSION}","legalName":"X","__proto__":{"polluted":true}}`) as unknown),
       /forbidden key|__proto__/,
@@ -245,6 +508,7 @@ describe('sovereign.entity-profile.v1 adversarial fail-closed cases', () => {
       /must match/,
     );
     assert.throws(() => parseEntityProfile(['not', 'an', 'object']), /JSON object/);
+    assert.throws(() => parseEntityProfile(null), /JSON object/);
   });
 
   it('rejects invalid field values without echoing raw EIN or SSN digits in the error', () => {
@@ -258,8 +522,8 @@ describe('sovereign.entity-profile.v1 adversarial fail-closed cases', () => {
       assert.equal(msg.includes(badEin), false);
       assert.equal(msg.includes('72123456'), false);
     }
-    assert.throws(() => parseEntityProfile(validProfile({ entityType: 'trust' })), /entityType/);
-    assert.throws(() => parseEntityProfile(validProfile({ accountingMethod: 'hybrid' })), /cash or accrual/);
+    assert.throws(() => parseEntityProfile(validProfile({ entityType: 'not-a-type' })), /entityType/);
+    assert.throws(() => parseEntityProfile(validProfile({ accountingMethod: 'weird' })), /cash, accrual, or hybrid/);
     assert.throws(() => parseEntityProfile(validProfile({ fiscalYearEnd: '13-40' })), /fiscalYearEnd/);
     assert.throws(() => parseEntityProfile(validProfile({ naicsCode: 'ABC' })), /naicsCode/);
     assert.throws(() => parseEntityProfile(validProfile({ email: 'not-an-email' })), /email/);
@@ -267,13 +531,12 @@ describe('sovereign.entity-profile.v1 adversarial fail-closed cases', () => {
     assert.throws(() => parseEntityProfile(validProfile({ address: { state: 'ZZ' } })), /address.state/);
     assert.throws(() => parseEntityProfile(validProfile({ owners: [{ name: 'A', tin: '12' }] })), /owners tin/);
     assert.throws(() => parseEntityProfile(validProfile({ legalName: '' })), /legalName is required/);
-    assert.throws(() => parseEntityProfile(validProfile({ ein: 721234567 })), /ein must be a 9-digit/);
+    assert.throws(() => parseEntityProfile(validProfile({ ein: 721234567 })), /ein must be a string/);
     assert.throws(() => parseEntityProfile(validProfile({ owners: 'nope' })), /owners must be an array/);
     assert.throws(() => parseEntityProfile(validProfile({ owners: [{ name: 'A', ownershipPercent: 140 }] })), /ownershipPercent/);
     assert.throws(() => parseEntityProfile(validProfile({ owners: [{ name: 'A', tin: 123456789 }] })), /owners tin must be a string/);
     assert.throws(() => parseEntityProfile(validProfile({ stateRegistrations: 'LA' })), /stateRegistrations must be an array/);
-    assert.throws(() => parseEntityProfile(validProfile({ stateRegistrations: ['ZZ'] })), /stateRegistrations/);
-    assert.throws(() => parseEntityProfile(validProfile({ address: { line1: '1', extra: true } })), /unknown field/);
+    assert.throws(() => parseEntityProfile(validProfile({ stateRegistrations: [{ state: 'ZZ', accountType: 'x', accountNumber: '1' }] })), /stateRegistrations/);
     assert.throws(() => parseEntityProfile(validProfile({ dbaName: 12 })), /dbaName must be a string/);
     assert.throws(() => parseEntityProfile(validProfile({ legalName: 'x'.repeat(201) })), /exceeds/);
     const tooManyOwners = Array.from({ length: 51 }, (_, i) => ({ name: `Owner ${i}` }));
