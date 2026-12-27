@@ -67,7 +67,8 @@ function renderHelp(interactive: boolean): string {
     'Standalone & bolted-in US federal (1040/1120-S/1065/1120) & 50-state tax prep CLI.',
     '',
     'Commands:',
-    '  compute <input.json> [--state LA] [--entity-profile <path>] [--json]  Compute Form 1040 (+ optional state)',
+    '  compute <input.json> [--form 1040|1120-S] [--state LA] [--entity-profile <path>] [--json]  Compute Form 1040 (+ optional state) or Form 1120-S',
+    '  1120-s <input.json> [--json]                 Compute Form 1120-S + Shareholder Schedule K-1s',
     '  worksheet <input.json> <form> <line>         Inspect Glass-Box Calculation Worksheet',
     '  overrides <input.json> [--overrides <f>]     List governed overrides & partner review status',
     '  override-report <input.json> [--format csv]  Generate ProSystem-style Override Report',
@@ -144,6 +145,16 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
   ['compute', (args, io) => {
     if (isCliHelpRequest(args)) { io.stdout(returnCommandUsage('compute')); return Promise.resolve(0); }
     io.stdout(executeReturnCommand('compute', args));
+    return Promise.resolve(0);
+  }],
+  ['1120-s', (args, io) => {
+    if (isCliHelpRequest(args)) { io.stdout(returnCommandUsage('1120-s')); return Promise.resolve(0); }
+    io.stdout(executeReturnCommand('1120-s', args));
+    return Promise.resolve(0);
+  }],
+  ['1120-S', (args, io) => {
+    if (isCliHelpRequest(args)) { io.stdout(returnCommandUsage('1120-S')); return Promise.resolve(0); }
+    io.stdout(executeReturnCommand('1120-S', args));
     return Promise.resolve(0);
   }],
   ['worksheet', executeWorksheetCommand],

@@ -117,7 +117,9 @@ export function decodeHandoffObject(payload: unknown): Record<string, unknown> {
 export function verifyTaxHandoffSeal(payload: unknown): boolean {
   try {
     const obj = decodeHandoffObject(payload);
-    if (obj['schemaVersion'] !== TAX_HANDOFF_SCHEMA_VERSION) return false;
+    const version = obj['schemaVersion'] ?? obj['schema'];
+    const legacyV1 = version === undefined && (obj['sixColumnTrialBalance'] !== undefined || Array.isArray(obj['trialBalance']));
+    if (version !== TAX_HANDOFF_SCHEMA_VERSION && !legacyV1) return false;
     verifySealStrict(obj);
     return true;
   } catch {

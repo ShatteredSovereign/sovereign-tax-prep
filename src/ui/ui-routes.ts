@@ -9,6 +9,7 @@ import type { UiRuntime } from './license-ui.ts';
 import { whatsNewRoutes } from './whats-new-routes.ts';
 import { worksheetRoutes } from './worksheet-routes.ts';
 import { workspaceRoutes } from './workspace-routes.ts';
+import { planningRoutes } from './planning-routes.ts';
 
 type RouteHandler = (req: IncomingMessage, res: ServerResponse, dataDir: string) => Promise<void>;
 
@@ -23,6 +24,7 @@ export function buildUiRoutes(deps: ComplianceRouteDeps, runtime: UiRuntime): Re
   };
   return new Map<string, RouteHandler>([
     ...coreRoutes(deps),
+    ...planningRoutes(deps),
     ...complianceRoutes(deps),
     ...workspaceRoutes(deps),
     ...worksheetRoutes(deps),

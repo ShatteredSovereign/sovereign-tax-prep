@@ -10,9 +10,10 @@ import { computeOptionalStateReturn } from '../states/payments.ts';
 import { executeProfileCommand, loadReturnInput } from './return-input.ts';
 
 export { executeProfileCommand };
+import { execute1120SCommand, isForm1120SRequest } from './business-command.ts';
 import { PACKAGE_VERSION } from './update-notice.ts';
 
-const VALUE_FLAGS: ReadonlySet<string> = new Set(['--state', '--software-id', '--etin', '--efin', '--type', '--format', '--entity-profile']);
+const VALUE_FLAGS: ReadonlySet<string> = new Set(['--state', '--software-id', '--etin', '--efin', '--type', '--format', '--entity-profile', '--form']);
 
 /** Extract a CLI flag value (e.g. --state LA). */
 export function getFlagValue(args: readonly string[], flag: string): string | undefined {
@@ -28,6 +29,12 @@ export function isCliHelpRequest(args: readonly string[]): boolean {
 /** Usage string for compute / mef / copy commands. */
 export function returnCommandUsage(cmd: string): string {
   if (cmd === 'mef') return 'Usage: stax mef <input.json> --software-id <8d> [--etin <5d>] [--efin <6d>] [--json]';
+  if (cmd === 'compute') {
+    return 'Usage: stax compute <input.json> [--form 1040|1120-S] [--state LA] [--entity-profile <path>] [--json]';
+  }
+  if (cmd === '1120-s' || cmd === '1120-S') {
+    return 'Usage: stax 1120-s <input.json> [--json]';
+  }
   return `Usage: stax ${cmd} <input.json> [--state LA] [--entity-profile <path>] [--json]`;
 }
 
@@ -59,7 +66,7 @@ function buildMefOutput(input: Form1040Input, federal: ReturnType<typeof compute
   );
 }
 
-const RETURN_FLAGS: ReadonlySet<string> = new Set(['--state', '--json', '--entity-profile']);
+const RETURN_FLAGS: ReadonlySet<string> = new Set(['--state', '--json', '--entity-profile', '--form']);
 const MEF_FLAGS: ReadonlySet<string> = new Set(['--software-id', '--etin', '--efin', '--json']);
 
 function formatReturnOutput(view: {
@@ -75,8 +82,14 @@ function formatReturnOutput(view: {
   return JSON.stringify({ federal: view.federal, state: view.state ?? null }, null, 2);
 }
 
+function is1120SCommand(cmd: string, args: readonly string[]): boolean {
+  if (cmd === '1120-s' || cmd === '1120-S') return true;
+  return cmd === 'compute' && isForm1120SRequest(args);
+}
+
 /** Execute compute / mef / client-copy / accountant-copy and return JSON output. */
 export function executeReturnCommand(cmd: string, args: readonly string[]): string {
+  if (is1120SCommand(cmd, args)) return execute1120SCommand(args);
   const filePath = args[1];
   if (!filePath || filePath.startsWith('-')) fail('INVALID_INPUT', returnCommandUsage(cmd));
   assertKnownCliFlags(args, cmd === 'mef' ? MEF_FLAGS : RETURN_FLAGS);
