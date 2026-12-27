@@ -60,7 +60,7 @@ describe('sovereign-tax-prep npm tarball contents', () => {
 
   it('declares version 0.1.0 and a bin that starts with the node shebang', () => {
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string; bin: Record<string, string> };
-    assert.equal(pkg.version, '0.1.0');
+    assert.equal(pkg.version, '0.2.0');
     const bin = join(root, 'src', 'cli', 'bin.ts');
     assert.ok(readFileSync(bin, 'utf8').startsWith('#!/usr/bin/env node'));
     assert.ok(Object.values(pkg.bin).every((p) => p.replace(/^\.\//, '') === 'dist/cli/bin.js'));

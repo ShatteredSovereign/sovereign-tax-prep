@@ -5,7 +5,7 @@
  */
 export const PACKAGE_NAME = 'sovereign-tax-prep';
 /** Constant `PACKAGE_VERSION`. */
-export const PACKAGE_VERSION = '0.1.0';
+export const PACKAGE_VERSION = '0.2.0';
 /** Constant `BUILD_DATE_ISO`. */
 export const BUILD_DATE_ISO = '2026-12-25';
 /** Constant `REPO_URL`. */

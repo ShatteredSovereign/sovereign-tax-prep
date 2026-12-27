@@ -57,7 +57,7 @@ export const TAX_PREP_MODULE_MANIFEST: SovereignModuleManifest = {
   moduleContractTag: TAX_PREP_CONTRACT_TAG,
   id: TAX_PREP_MODULE_ID,
   name: 'Sovereign Tax Prep',
-  version: '0.1.0',
+  version: '0.2.0',
   description:
     'Standalone & bolted-in US federal (1040/1120-S/1065/1120) and 50-state tax preparation, Client/Accountant copies, Form 8879 e-sign, and Phase 1 IRS Software Developer MeF XML.',
   required: false,
