@@ -4,12 +4,13 @@
  */
 import { clampMinZero, sumCents, type Cents } from '../core/money.ts';
 import type { FederalTaxPack } from '../tax-packs/types.ts';
+import { computeForm6781, type Form6781Result } from './form-6781.ts';
 import type {
   FixedAssetDepreciationInput,
   Form1040Input,
-  Form1099B,
   Form8606Input,
 } from './types.ts';
+import { detectWashSales, type Form8949AdjustedRow } from './wash-sales.ts';
 
 /** Type `ScheduleBResult`. */
 export interface ScheduleBResult {
@@ -33,12 +34,15 @@ export interface ScheduleCResult {
 /** Type `ScheduleDResult`. */
 export interface ScheduleDResult {
   readonly form8949Rows: number;
+  readonly form8949: readonly Form8949AdjustedRow[];
   readonly netShortTermCents: Cents;
   readonly netLongTermCents: Cents;
   readonly combinedGainOrLossCents: Cents;
   readonly deductibleOn1040Cents: Cents;
   readonly shortTermCarryforwardCents: Cents;
   readonly longTermCarryforwardCents: Cents;
+  readonly form6781: Form6781Result | null;
+  readonly washSaleDisallowedCents: Cents;
 }
 
 /** Type `ScheduleEResult`. */
@@ -80,7 +84,9 @@ export function computeScheduleB(input: Form1040Input): ScheduleBResult {
     taxableInterestCents:
       sumOptional(input.forms1099Int, (i) => i.taxableInterestCents) +
       sumOptional(input.scheduleK1s, (k) => k.interestIncomeCents),
-    taxExemptInterestCents: sumOptional(input.forms1099Int, (i) => i.taxExemptInterestCents),
+    taxExemptInterestCents:
+      sumOptional(input.forms1099Int, (i) => i.taxExemptInterestCents) +
+      sumOptional(input.scheduleK1s, (k) => k.taxExemptInterestCents),
     ordinaryDividendsCents: sumOptional(input.forms1099Div, (d) => d.ordinaryDividendsCents),
     qualifiedDividendsCents:
       sumOptional(input.forms1099Div, (d) => d.qualifiedDividendsCents) +
@@ -111,25 +117,33 @@ export function computeScheduleC(input: Form1040Input): ScheduleCResult {
   };
 }
 
-function gainFor1099B(row: Form1099B): Cents {
-  return row.proceedsCents - row.costBasisCents + (row.adjustmentCents ?? 0);
+function section1256Short(form6781: Form6781Result | null): Cents {
+  return form6781 === null ? 0 : form6781.shortTermCents;
+}
+
+function section1256Long(form6781: Form6781Result | null): Cents {
+  return form6781 === null ? 0 : form6781.longTermCents;
 }
 
 /** Operation `computeScheduleD`. */
 export function computeScheduleD(input: Form1040Input, pack: FederalTaxPack, capGainDistCents: Cents): ScheduleDResult {
-  const rows = input.forms1099B ?? [];
+  const washed = detectWashSales(input.forms1099B, input.openSecurityLots);
+  const rows = washed.rows;
+  const form6781 = computeForm6781(input.form6781);
   const priorSt = input.priorYearSaly?.shortTermCapitalLossCarryforwardCents ?? 0;
   const priorLt = input.priorYearSaly?.longTermCapitalLossCarryforwardCents ?? 0;
-  const stCurrent = sumCents(rows.filter((r) => r.term === 'short').map(gainFor1099B));
-  const ltCurrent = sumCents(rows.filter((r) => r.term === 'long').map(gainFor1099B)) + capGainDistCents;
+  const stCurrent = sumCents(rows.filter((r) => r.term === 'short').map((r) => r.gainOrLossCents)) + section1256Short(form6781);
+  const ltCurrent = sumCents(rows.filter((r) => r.term === 'long').map((r) => r.gainOrLossCents)) + capGainDistCents + section1256Long(form6781);
   const netShortTermCents = stCurrent - priorSt;
   const netLongTermCents = ltCurrent - priorLt;
   const combinedGainOrLossCents = netShortTermCents + netLongTermCents;
   const lossLimit = input.filingStatus === 'mfs' ? pack.capitalLossLimitMfsCents : pack.capitalLossLimitDefaultCents;
+  const extras = { form8949: rows, form6781, washSaleDisallowedCents: washed.totalDisallowedCents };
 
   if (combinedGainOrLossCents >= 0) {
     return {
       form8949Rows: rows.length,
+      ...extras,
       netShortTermCents,
       netLongTermCents,
       combinedGainOrLossCents,
@@ -138,7 +152,10 @@ export function computeScheduleD(input: Form1040Input, pack: FederalTaxPack, cap
       longTermCarryforwardCents: 0,
     };
   }
-  return buildCapitalLossResult({ form8949Rows: rows.length, netShortTermCents, netLongTermCents, combinedGainOrLossCents, lossLimit });
+  return {
+    ...buildCapitalLossResult({ form8949Rows: rows.length, netShortTermCents, netLongTermCents, combinedGainOrLossCents, lossLimit }),
+    ...extras,
+  };
 }
 
 function buildCapitalLossResult(p: {
@@ -147,7 +164,7 @@ function buildCapitalLossResult(p: {
   readonly netLongTermCents: Cents;
   readonly combinedGainOrLossCents: Cents;
   readonly lossLimit: Cents;
-}): ScheduleDResult {
+}): Omit<ScheduleDResult, 'form8949' | 'form6781' | 'washSaleDisallowedCents'> {
   const deductibleLoss = Math.min(Math.abs(p.combinedGainOrLossCents), p.lossLimit);
   const excessLoss = Math.abs(p.combinedGainOrLossCents) - deductibleLoss;
   const stLossPart = p.netShortTermCents < 0 ? Math.abs(p.netShortTermCents) : 0;

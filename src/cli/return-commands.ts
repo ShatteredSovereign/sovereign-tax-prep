@@ -10,8 +10,10 @@ import { computeOptionalStateReturn } from '../states/payments.ts';
 import { executeProfileCommand, loadReturnInput } from './return-input.ts';
 
 export { executeProfileCommand };
-import { execute1120SCommand, isForm1120SRequest } from './business-command.ts';
+import { execute1065Command, execute1120SCommand, isForm1065Request, isForm1120SRequest } from './business-command.ts';
 import { PACKAGE_VERSION } from './update-notice.ts';
+
+export { executeCompareCommand } from './compare-command.ts';
 
 const VALUE_FLAGS: ReadonlySet<string> = new Set(['--state', '--software-id', '--etin', '--efin', '--type', '--format', '--entity-profile', '--form']);
 
@@ -30,10 +32,13 @@ export function isCliHelpRequest(args: readonly string[]): boolean {
 export function returnCommandUsage(cmd: string): string {
   if (cmd === 'mef') return 'Usage: stax mef <input.json> --software-id <8d> [--etin <5d>] [--efin <6d>] [--json]';
   if (cmd === 'compute') {
-    return 'Usage: stax compute <input.json> [--form 1040|1120-S] [--state LA] [--entity-profile <path>] [--json]';
+    return 'Usage: stax compute <input.json> [--form 1040|1120-S|1065] [--state LA] [--entity-profile <path>] [--json]';
   }
   if (cmd === '1120-s' || cmd === '1120-S') {
     return 'Usage: stax 1120-s <input.json> [--json]';
+  }
+  if (cmd === '1065') {
+    return 'Usage: stax 1065 <input.json> [--json]';
   }
   return `Usage: stax ${cmd} <input.json> [--state LA] [--entity-profile <path>] [--json]`;
 }
@@ -87,9 +92,15 @@ function is1120SCommand(cmd: string, args: readonly string[]): boolean {
   return cmd === 'compute' && isForm1120SRequest(args);
 }
 
+function is1065Command(cmd: string, args: readonly string[]): boolean {
+  if (cmd === '1065') return true;
+  return cmd === 'compute' && isForm1065Request(args);
+}
+
 /** Execute compute / mef / client-copy / accountant-copy and return JSON output. */
 export function executeReturnCommand(cmd: string, args: readonly string[]): string {
   if (is1120SCommand(cmd, args)) return execute1120SCommand(args);
+  if (is1065Command(cmd, args)) return execute1065Command(args);
   const filePath = args[1];
   if (!filePath || filePath.startsWith('-')) fail('INVALID_INPUT', returnCommandUsage(cmd));
   assertKnownCliFlags(args, cmd === 'mef' ? MEF_FLAGS : RETURN_FLAGS);

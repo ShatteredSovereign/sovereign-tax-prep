@@ -8,6 +8,16 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Added Form 1120-S / Form 1065 Schedule L beginning and ending balance sheets with an integer-cent Assets = Liabilities + Equity tie-out flag and diagnostics.
+- Added Form 1120-S Schedule M-2 AAA / OAA / PTI rollforward with IRC §1368 distribution ordering.
+- Added Form 7203 S-corporation shareholder stock and debt basis, including §1368(b)(2) excess-distribution gain, loss limits, debt-basis restoration, and suspended-loss carryforward.
+- Added IRC §705 / §752 partner outside-basis tracking, including recourse / nonrecourse / qualified nonrecourse liability shares, §731 excess-distribution gain, and §704(d) suspended losses.
+- Added `stax compute --form 1065` and `stax 1065` so partnership returns compute from the CLI the same way as Form 1120-S and Form 1040.
+- Added `stax compare <prior.json> <current.json> [--json]` for line-by-line prior-year vs current-year dollar and percentage deltas with notable-variance flags.
+- Added Form 8582 passive-activity loss netting, the $25,000 active-participation rental real estate allowance with MAGI phase-out, and suspended PAL carryforward.
+- Added Form 6781 Section 1256 60% long-term / 40% short-term split into Schedule D.
+- Added IRC §1091 wash-sale detection, Form 8949 code `W` disallowance, and replacement-lot basis adjustment.
+
 - Added zero-config offline Ed25519 `SOV1` license activation. The production Infinite Systems LLC public key is embedded; `--public-key-file` and `SOVEREIGN_LICENSE_PUBLIC_KEY` override it. `stax license status` and `stax license activate <key>` write a PII-free tamper-evident `license-activation.json` (fingerprint only in output). The local Web UI License & Updates panel posts to CSRF-protected `GET/POST /api/license`. After the 2-year update window, perpetual offline fallback stays active. No network calls.
 - Added a fail-closed reader for the Sovereign Suite shared `entity-profile.json` (`sovereign.entity-profile.v1`). `stax profile import <path>` validates the file and prints masked EIN/SSN values (`**-***XXXX`) and masked state/payroll account numbers (`****XXXX`). `stax compute --entity-profile <path>` fills blank taxpayer address and Schedule C identity fields. The local Web UI loads the same file from `--entity-profile` or `<data-dir>/entity-profile.json` and autofills entity metadata. Unknown root and nested keys are preserved on read-modify-write. Symlinks, oversized files, invalid JSON, prototype-pollution keys, and unknown schema versions are rejected.
 - Aligned `engines.node` to `>=22.12.0` so Node 22 LTS installs no longer emit `EBADENGINE`.
@@ -26,6 +36,9 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Bug fixes
 
+- Form 1120-S CLI mapping now keeps `distributionsCents` (entity total or per-shareholder) so Schedule K-1 Box 16D reports actual distributions instead of `$0.00`.
+- Form 1065 K-1 Box 19A reports actual per-partner distributions when supplied and falls back to ownership-percentage pro-rata only when the input has a single aggregate distribution.
+- Tax-exempt interest is routed to K-1 Box 16A (1120-S) / Box 18A (1065) and Form 1040 line 2a; it is never included in taxable interest.
 - `stax import-handoff --entity-profile` reads `taxIds.ein` from `sovereign.entity-profile.v1` (falling back to top-level `ein`) and copies the real EIN onto Form 1120-S. Missing EINs stay blank; placeholder identifiers are never invented.
 - `stax import-handoff` detects `entityType` from the handoff itself when `--entity-profile` is omitted, including top-level `entityType`, `entity.entityType`, and nested `profile.entityType`. S-Corp packets compute Form 1120-S with `$0` Schedule C self-employment tax.
 - Form 1120-S Schedule L now subtracts shareholder distributions and other contra-equity accounts, closes unclosed current-year net income into ending retained earnings (Line 24), and requires Total Assets to equal Liabilities + Shareholders' Equity to the exact cent.

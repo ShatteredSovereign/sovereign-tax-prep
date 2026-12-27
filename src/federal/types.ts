@@ -99,6 +99,15 @@ export interface Form1099B {
   readonly adjustmentCents?: Cents;
   readonly term: 'short' | 'long';
   readonly basisReportedToIrs: boolean;
+  readonly quantity?: number;
+}
+
+/** Unsold replacement lot used for IRC §1091 wash-sale basis adjustments. */
+export interface OpenSecurityLotInput {
+  readonly description: string;
+  readonly dateAcquired: string;
+  readonly costBasisCents: Cents;
+  readonly quantity?: number;
 }
 
 /** Type `Form1099Nec`. */
@@ -125,9 +134,12 @@ export interface ScheduleK1Input {
   readonly ordinaryBusinessIncomeCents: Cents;
   readonly netRentalIncomeCents?: Cents;
   readonly interestIncomeCents?: Cents;
+  readonly taxExemptInterestCents?: Cents;
   readonly qualifiedDividendsCents?: Cents;
   readonly qbiEligibleCents?: Cents;
   readonly selfEmploymentEarningsCents?: Cents;
+  /** When true, the K-1 is a passive activity subject to Form 8582. */
+  readonly passiveActivity?: boolean;
 }
 
 /** Type `Form5498Input`. */
@@ -163,6 +175,22 @@ export interface ScheduleEPropertyInput {
   readonly propertyAddress: string;
   readonly rentsReceivedCents: Cents;
   readonly expensesCents: Cents;
+  /** When true, the rental is a passive activity subject to Form 8582. */
+  readonly passiveActivity?: boolean;
+  /** Active participation in rental real estate; defaults to true when the rental is passive. */
+  readonly activeParticipation?: boolean;
+}
+
+/** Form 8582 optional overrides. */
+export interface Form8582Input {
+  readonly priorYearSuspendedLossCents?: Cents;
+  readonly magiCents?: Cents;
+  readonly marriedFilingSeparatelyLivedApart?: boolean;
+}
+
+/** Form 6781 Section 1256 contracts. */
+export interface Form6781Input {
+  readonly section1256GainLossCents: Cents;
 }
 
 /** Type `ScheduleAInput`. */
@@ -188,6 +216,7 @@ export interface PriorYearSalyInfo {
   readonly longTermCapitalLossCarryforwardCents?: Cents;
   readonly qbiLossCarryforwardCents?: Cents;
   readonly iraBasisCarryforwardCents?: Cents;
+  readonly passiveActivityLossCarryforwardCents?: Cents;
 }
 
 /** Type `Form1040Input`. */
@@ -204,6 +233,7 @@ export interface Form1040Input {
   readonly forms1099Int?: readonly Form1099Int[];
   readonly forms1099Div?: readonly Form1099Div[];
   readonly forms1099B?: readonly Form1099B[];
+  readonly openSecurityLots?: readonly OpenSecurityLotInput[];
   readonly forms1099Nec?: readonly Form1099Nec[];
   readonly forms1099R?: readonly Form1099R[];
   readonly scheduleK1s?: readonly ScheduleK1Input[];
@@ -213,6 +243,8 @@ export interface Form1040Input {
   readonly scheduleEProperties?: readonly ScheduleEPropertyInput[];
   readonly scheduleA?: ScheduleAInput;
   readonly form8606?: Form8606Input;
+  readonly form8582?: Form8582Input;
+  readonly form6781?: Form6781Input;
   readonly form4797OrdinaryGainLossCents?: Cents;
   readonly otherIncomeCents?: Cents;
   readonly foreignTaxCreditCents?: Cents;
@@ -256,6 +288,7 @@ export interface SalyCarryforwards {
   readonly longTermCapitalLossCents: Cents;
   readonly qbiLossCents: Cents;
   readonly iraBasisCents: Cents;
+  readonly passiveActivityLossCents: Cents;
 }
 
 /** Type `Form1040Result`. */
@@ -304,6 +337,10 @@ export interface Form1040Result {
   readonly refundCents: Cents;
   readonly amountOwedCents: Cents;
   readonly form4562TotalDepreciationCents: Cents;
+  readonly form8582DisallowedLossCents: Cents;
+  readonly form6781ShortTermCents: Cents;
+  readonly form6781LongTermCents: Cents;
+  readonly washSaleDisallowedCents: Cents;
   readonly salyCarryforwards: SalyCarryforwards;
   readonly trace: readonly CalculationTraceEntry[];
   readonly diagnostics: readonly TaxDiagnostic[];
