@@ -203,17 +203,17 @@ export interface LegacyScheduleCSummary {
   readonly mappedLineCount: number;
 }
 
-function defaultTaxpayer(entityName: string): TaxpayerIdentity {
-  const parts = entityName.split(/\s+/);
+function omittedTaxpayer(entityName: string): TaxpayerIdentity {
+  const parts = entityName.split(/\s+/).filter((part) => part !== '');
   return {
-    firstName: parts[0] ?? 'Taxpayer',
-    lastName: parts.length > 1 ? parts.slice(1).join(' ') : 'Owner',
-    ssn: '123-45-6789',
-    dob: '1980-01-01',
-    streetAddress: '100 Harbor Blvd',
-    city: 'Lake Charles',
-    state: 'LA',
-    zip: '70601',
+    firstName: parts[0] ?? '',
+    lastName: parts.length > 1 ? parts.slice(1).join(' ') : '',
+    ssn: '',
+    dob: '',
+    streetAddress: '',
+    city: '',
+    state: '',
+    zip: '',
   };
 }
 
@@ -333,7 +333,7 @@ function buildLegacyForm1040(
     taxYear,
     filingStatus,
     filingMode: options.filingMode ?? 'diy',
-    taxpayer: options.taxpayer ?? defaultTaxpayer(entityName),
+    taxpayer: options.taxpayer ?? omittedTaxpayer(entityName),
     ...(options.w2s !== undefined ? { w2s: options.w2s } : {}),
     scheduleC: [scheduleCFromSummary(scheduleCSummary, options)],
   };

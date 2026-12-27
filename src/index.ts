@@ -90,10 +90,12 @@ export {
   type VerifiedLicenseMeta,
 } from './support/product-entitlement.ts';
 export { verifyLicenseEntitlement } from './support/licensing.ts';
-export { TAX_HANDOFF_SCHEMA_VERSION, verifyTaxHandoffSeal, importTaxHandoff, computeReturnFromTaxHandoff,
+export { TAX_HANDOFF_SCHEMA_VERSION, verifyTaxHandoffSeal, importTaxHandoff,
   type TaxHandoffTrialBalanceRow, type TaxHandoffLineMapping, type SealedTaxHandoffContract,
   type TaxHandoffImportOptions, type TaxHandoffScheduleCSummary, type ImportedTaxHandoff, type TaxHandoffReturnBundle,
+  type TaxHandoff1040Bundle, type TaxHandoffBusinessBundle, type HandoffReturnForm,
 } from './handoff/import-tax-handoff.ts';
+export { computeReturnFromTaxHandoff, buildHandoffWorkspaceDocument } from './handoff/handoff-compute.ts';
 export { generateEngagementLetter, assertNoConsentSignatureLines,
 } from './compliance/documents/generate-engagement.ts';
 export { generate7216Consent, DEFAULT_CLOUD_AI_INFORMATION, DEFAULT_CLOUD_AI_PURPOSE, type GeneratedConsent,

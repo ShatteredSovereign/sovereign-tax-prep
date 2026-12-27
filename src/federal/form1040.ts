@@ -29,7 +29,7 @@ import {
   computeRegularAndLtcgTax,
   computeScheduleSe,
 } from './schedules-tax.ts';
-import { assertForm1040Input } from './input-validation.ts';
+import { assertForm1040Input, type Form1040ValidationOptions } from './input-validation.ts';
 import type { CalculationTraceEntry, Form1040Input, Form1040Result, TaxDiagnostic } from './types.ts';
 
 function collectDiagnostics(input: Form1040Input, packStatus: 'FINAL' | 'DRAFT'): TaxDiagnostic[] {
@@ -277,8 +277,8 @@ function assembleResult(
 }
 
 /** Compute a complete Federal Form 1040 return with schedules, IRS trace, and diagnostics. */
-export function computeForm1040(input: Form1040Input): Form1040Result {
-  assertForm1040Input(input);
+export function computeForm1040(input: Form1040Input, options: Form1040ValidationOptions = {}): Form1040Result {
+  assertForm1040Input(input, options);
   const pack = getFederalTaxPack(input.taxYear);
   const inc = computeIncomeStage(input, pack);
   const tc = computeTaxAndCreditsStage(input, pack, inc);

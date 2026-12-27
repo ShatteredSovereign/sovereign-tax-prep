@@ -4,7 +4,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dollars } from '../core/money.ts';
 import { computeForm1040 } from '../federal/form1040.ts';
-import { computeReturnFromTaxHandoff } from '../handoff/import-tax-handoff.ts';
 import { TAX_PREP_MODULE_MANIFEST } from '../module/contract.ts';
 import { generateClientCopy } from '../reports/copies.ts';
 import { getStatePlugin, listAllStates } from '../states/catalog.ts';
@@ -16,6 +15,7 @@ import {
   entityProfileRoutes,
   unbindUiEntityProfilePath,
 } from './entity-profile-routes.ts';
+import { handoffRoutes } from './handoff-routes.ts';
 
 export { bindUiEntityProfilePath, unbindUiEntityProfilePath };
 
@@ -63,18 +63,6 @@ async function handleQuickCompute(req: IncomingMessage, res: ServerResponse, dep
   });
 }
 
-async function handleImportHandoff(req: IncomingMessage, res: ServerResponse, deps: CoreRouteDeps): Promise<void> {
-  const body = await deps.readBodyJson(req);
-  const rawHandoff = body['handoff'] ?? body['payload'] ?? body;
-  const stateCode = readStr(body, 'stateCode', 'LA').toUpperCase();
-  const filingStatus = readStr(body, 'filingStatus', 'single') as FilingStatus;
-  const bundle = computeReturnFromTaxHandoff(rawHandoff, { filingStatus, stateCode });
-  deps.sendJson(res, HTTP_OK, {
-    ...bundle,
-    clientCopy: generateClientCopy(bundle.federal, bundle.state ?? undefined),
-  });
-}
-
 /** Core health, manifest, states, terms, compute, and handoff API routes. */
 export function coreRoutes(deps: CoreRouteDeps): readonly (readonly [string, RouteHandler])[] {
   return [
@@ -92,7 +80,7 @@ export function coreRoutes(deps: CoreRouteDeps): readonly (readonly [string, Rou
       deps.sendJson(res, HTTP_OK, record);
     }],
     ['POST /api/quick-compute', (req, res) => handleQuickCompute(req, res, deps)],
-    ['POST /api/import-handoff', (req, res) => handleImportHandoff(req, res, deps)],
+    ...handoffRoutes(deps),
     ...entityProfileRoutes(deps),
   ];
 }

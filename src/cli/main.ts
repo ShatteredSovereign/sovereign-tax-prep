@@ -75,7 +75,7 @@ function renderHelp(interactive: boolean): string {
     '  override-support-package <input.json>        Build zero-PII override support package + mailto',
     '  export-worksheets <input.json> --out <xlsx>  Export live-formula .xlsx Calculation Workbook',
     '  it540b <input.json> [--json]                 Compute Louisiana Form IT-540B (Nonresident/Part-Year)',
-    '  import-handoff <file> [--state LA] [--json]  Verify & compute from sovereign.tax-handoff.v1',
+    '  import-handoff <file> [--file <handoff.json>] [--state LA] [--form 1040|1120-S|1065|1120] [--entity-profile <path>] [--out <return.json>] [--data-dir <dir>] [--json]  Verify & compute from sovereign.tax-handoff.v1',
     '  profile import <entity-profile.json>         Validate sovereign.entity-profile.v1 (EIN masked)',
     '  mef <input.json> --software-id <8d> [--json] Generate & validate IRS MeF XML',
     '  mef-envelope <input.json> [--office-ip <ip>] Build deterministic IRS MeF XML envelope (ty2026)',

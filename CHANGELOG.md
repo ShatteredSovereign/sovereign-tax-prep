@@ -26,6 +26,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Bug fixes
 
+- `stax import-handoff` routes `s_corp` / `1120-S`, `partnership` / `1065`, and `c_corp` / `1120` Accounting packets to the matching entity-return engine. S-Corp ordinary income, Schedule K / K-1, and Schedule L are computed with `$0` Schedule C self-employment tax. `--form` and `--entity-profile` override or fill routing and identity.
+- `stax import-handoff` never fabricates placeholder taxpayer SSNs, EINs, or street addresses. Missing identifiers stay omitted and are listed in `missingFields`. `--out` and `--data-dir` write a workspace JSON that `stax 1120-s` and the local UI can reload.
 - The local Web UI now exposes Delivery Package, What-If Tax Planning, and Quarterly Estimates tabs wired to the existing engine, with one-click print/save PDF for collated packages.
 - Quick Compute now renders a CPA summary card (filing status, AGI, tax, refund/balance due, effective rate, marginal bracket) and keeps the raw JSON/audit trace in a collapsible details block.
 - `stax --help` now documents a real `stax 1120-s` command, and `stax compute --form 1120-S` computes Form 1120-S plus shareholder K-1s.
