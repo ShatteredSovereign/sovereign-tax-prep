@@ -25,6 +25,7 @@ export type { FilingMode, SelfSelectPinSignature, PaidPreparerCredentials, Taxpa
   Form1099Int, Form1099Div, Form1099B, Form1099Nec, Form1099R, ScheduleK1Input, Form5498Input,
   FixedAssetDepreciationInput, ScheduleCInput, ScheduleEPropertyInput, ScheduleAInput, Form8606Input,
   PriorYearSalyInfo, Form1040Input, CalculationTraceEntry, TaxDiagnostic, SalyCarryforwards, Form1040Result,
+  OpenSecurityLotInput, Form8582Input, Form6781Input,
 } from './federal/types.ts';
 export { computeForm1040 } from './federal/form1040.ts';
 export { computeQbiDeduction, computeScheduleSe, computeIrsTaxTableTax, computeRegularAndLtcgTax, computeForeignTaxCredit, computeNiit, computeAdditionalMedicareTax } from './federal/schedules-tax.ts';
@@ -33,7 +34,12 @@ export { parseChangelogMarkdown, parseGitHubReleases, type ChangelogGroup, type 
 export { computeChangelogDelta, changelogDeltaHasNotes, formatChangelogDelta, type ChangelogDelta, type ChangelogDeltaFormat } from './support/changelog-delta.ts';
 export { isVaultPath, markVersionSeen, readLastSeenVersion, shouldShowWhatsNew, type WhatsNewStateFile } from './support/whats-new-state.ts';
 export { compareSemver, normalizeVersion } from './support/semver.ts';
-export { computeForm1120S, computeForm1065, computeForm1120, type BusinessIncomeInput, type BusinessReturnResult, type GeneratedK1, type OwnerShareInput } from './federal/business.ts';
+export { computeForm1120S, computeForm1065, computeForm1120, type BusinessIncomeInput, type BusinessReturnResult, type GeneratedK1, type OwnerShareInput, type Form7203Result, type PartnerBasisResult, type ScheduleLColumnInput, type ScheduleLResult, type ScheduleM2Input, type ScheduleM2Result } from './federal/business.ts';
+export { computeForm8582, computeSpecialAllowanceCents, type Form8582Result } from './federal/form-8582.ts';
+export { allocateByOwnershipBps } from './federal/k1-allocation.ts';
+export { computeForm6781, splitSection1256GainLoss, type Form6781Result } from './federal/form-6781.ts';
+export { detectWashSales, type WashSaleResult, type Form8949AdjustedRow } from './federal/wash-sales.ts';
+export { executeCompareCommand, type ReturnCompareResult, type ReturnCompareRow } from './cli/compare-command.ts';
 export { STATE_TAX_CONTRACT, type StateWave, type StateIndividualInput, type StateIndividualResult,
   type StateBusinessInput, type StateBusinessResult, type StateCatalogEntry, type StateTaxPlugin,
 } from './states/types.ts';

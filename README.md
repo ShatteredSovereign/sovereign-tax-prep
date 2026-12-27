@@ -29,7 +29,8 @@ Zero-dependency TypeScript US federal (`1040`, `1120-S`, `1065`, `1120`) and 50-
 2. **Versioned Year-Indexed Federal Packs**:
    - `2024` (`FINAL`, IRS Rev. Proc. 2023-34), `2025` (`FINAL`, IRS Rev. Proc. 2024-40 as amended by P.L. 119-21 / OBBBA: standard deduction `$15,750 / $31,500 / $23,625`, CTC `$2,200`), `2026` (`FINAL`, IRS Rev. Proc. 2025-32: standard deduction `$16,100 / $32,200 / $24,150`, CTC `$2,200`).
    - Form 1040 + Schedules 1, 1-A (OBBBA senior deduction), 2, 3, A, B, C, D, E, SE, Form 8949, Form 8995 (QBI), Form 8606, Form 4562 (bolted from `sovereign-fixed-assets`), LTCG/QDIV 0%/15%/20% worksheet, NIIT 3.8%, Additional Medicare 0.9%, CTC/ACTC, EITC, Saver's Credit.
-   - Business returns: Form **1120-S** (+ Shareholder K-1s), **1065** (+ Partner K-1s & guaranteed payments), and **1120** (21% flat corporate tax + Schedule M-1).
+   - Business returns: Form **1120-S** (+ Shareholder K-1s, Schedule L, Schedule M-2 AAA, Form 7203), **1065** (+ Partner K-1s, guaranteed payments, Schedule L, §705/§752 basis), and **1120** (21% flat corporate tax + Schedule M-1).
+   - Form 1040 passive-activity limits (Form 8582), Section 1256 contracts (Form 6781), and IRC §1091 wash-sale adjustments.
 3. **50-State + DC Plugin Architecture (`sovereign.state-tax.v1`)**:
    - **Wave 1 (Implemented in full)**: **Louisiana** (`IT-540` 2024 multi-bracket; 2025 Act 11 flat **3.00%** with `$12,500` / `$25,000` standard deduction; 2026 Act 11 flat **3.00%** Form IT-540 rate with `$12,875` / `$25,750` standard deduction; 3.09% is Louisiana payroll withholding only, `CIFT-620`, `IT-565`) + all **9 no-individual-income-tax states and their real business/franchise forms** (`TX` Franchise + PIR, `WA` B&O + Capital Gains, `TN` Franchise & Excise, `FL` F-1120, `NH` BPT & BET, `NV` Commerce Tax, `AK` Form 6000, `SD` Bank Franchise, `WY` Annual Report).
    - **Waves 2 & 3**: Complete 51-jurisdiction catalog with 2025 statutory metadata and zero-engine-change `registerStatePlugin()` hooks.
@@ -48,6 +49,8 @@ npx stax states
 npx stax packs
 npx stax compute ./return.json --state LA
 npx stax 1120-s ./scorp.json
+npx stax compute --form 1065 ./partnership.json
+npx stax compare ./prior-return.json ./current-return.json --json
 npx stax import-handoff ./handoff.json --state LA
 npx stax import-handoff --file ./handoff.json --entity-profile ./entity-profile.json --out ./return.json
 npx stax profile import ./entity-profile.json

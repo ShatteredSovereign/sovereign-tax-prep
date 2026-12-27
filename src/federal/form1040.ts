@@ -29,34 +29,10 @@ import {
   computeRegularAndLtcgTax,
   computeScheduleSe,
 } from './schedules-tax.ts';
+import { computeForm8582, disallowedPassiveLossCents, form8582MagiCents, passiveNetIncludedInAgi } from './form-8582.ts';
+import { collectForm1040Diagnostics } from './form1040-diagnostics.ts';
 import { assertForm1040Input, type Form1040ValidationOptions } from './input-validation.ts';
-import type { CalculationTraceEntry, Form1040Input, Form1040Result, TaxDiagnostic } from './types.ts';
-
-function collectDiagnostics(input: Form1040Input, packStatus: 'FINAL' | 'DRAFT'): TaxDiagnostic[] {
-  const diags: TaxDiagnostic[] = [];
-  if (packStatus === 'DRAFT') {
-    diags.push({
-      severity: 'warning',
-      code: 'DRAFT_TAX_PACK',
-      message: `Tax year ${input.taxYear} federal pack is DRAFT; verify against final IRS instructions before filing.`,
-    });
-  }
-  if (input.filingMode === 'cpa' && !input.paidPreparer) {
-    diags.push({
-      severity: 'error',
-      code: 'MISSING_CPA_CREDENTIALS',
-      message: 'CPA filing mode requires PTIN, EFIN, and Practitioner PIN credentials.',
-    });
-  }
-  if (input.filingMode === 'diy' && input.paidPreparer) {
-    diags.push({
-      severity: 'warning',
-      code: 'DIY_WITH_PREPARER_IGNORED',
-      message: 'DIY Self-Prepared mode ignores paid preparer credentials; switch filingMode to "cpa" if paid preparer.',
-    });
-  }
-  return diags;
-}
+import type { CalculationTraceEntry, Form1040Input, Form1040Result } from './types.ts';
 
 function sumField<T>(items: readonly T[] | undefined, getter: (item: T) => Cents | undefined): Cents {
   if (!items) return 0;
@@ -135,21 +111,28 @@ function computeIncomeStage(input: Form1040Input, pack: FederalTaxPack) {
   const schedB = computeScheduleB(input);
   const schedC = computeScheduleC(input);
   const schedD = computeScheduleD(input, pack, schedB.capitalGainDistributionsCents);
-  const schedE = computeScheduleE(input);
+  const schedERaw = computeScheduleE(input);
   const f8606 = computeForm8606(input.form8606);
   const non8606Ira = sumCents((input.forms1099R ?? []).map((r) => r.taxableAmountCents));
   const iraDistributionsTaxableCents = input.form8606 ? f8606.taxableDistributionCents : non8606Ira;
-  const schedule1AdditionalIncomeCents =
-    schedC.netProfitCents + schedE.totalScheduleECents +
+  const schedule1Raw =
+    schedC.netProfitCents + schedERaw.totalScheduleECents +
     (input.form4797OrdinaryGainLossCents ?? 0) + (input.otherIncomeCents ?? 0);
-  const totalIncomeCents =
+  const totalIncomeRaw =
     wagesCents + schedB.taxableInterestCents + schedB.ordinaryDividendsCents +
-    iraDistributionsTaxableCents + schedD.deductibleOn1040Cents + schedule1AdditionalIncomeCents;
-  const seResult = computeScheduleSe(schedC.netProfitCents + schedE.k1SeEarningsCents, w2SsWages, pack);
+    iraDistributionsTaxableCents + schedD.deductibleOn1040Cents + schedule1Raw;
+  const seResult = computeScheduleSe(schedC.netProfitCents + schedERaw.k1SeEarningsCents, w2SsWages, pack);
   const adj = schedule1Adjustments(input, seResult.deductibleHalfCents);
-  const agiCents = totalIncomeCents - adj.schedule1AdjustmentsCents;
+  const agiRaw = totalIncomeRaw - adj.schedule1AdjustmentsCents;
+  const magiCents = form8582MagiCents(agiRaw, passiveNetIncludedInAgi(input));
+  const form8582 = computeForm8582(input, magiCents);
+  const disallowed = disallowedPassiveLossCents(form8582);
+  const schedE = { ...schedERaw, rentalNetCents: schedERaw.rentalNetCents + disallowed, totalScheduleECents: schedERaw.totalScheduleECents + disallowed };
+  const schedule1AdditionalIncomeCents = schedule1Raw + disallowed;
+  const totalIncomeCents = totalIncomeRaw + disallowed;
+  const agiCents = agiRaw + disallowed;
   return {
-    wagesCents, w2MedWages, schedB, schedC, schedD, schedE, f8606,
+    wagesCents, w2MedWages, schedB, schedC, schedD, schedE, f8606, form8582,
     iraDistributionsTaxableCents, schedule1AdditionalIncomeCents, totalIncomeCents,
     seResult, seHealthCents: adj.seHealthCents, seRetirementCents: adj.seRetirementCents,
     schedule1AdjustmentsCents: adj.schedule1AdjustmentsCents, agiCents,
@@ -234,6 +217,18 @@ function computeCreditsStage(p: {
   return { ctc, foreignTaxCreditCents, saversCreditCents, eitcCents };
 }
 
+function capitalAndPassiveResultFields(inc: ReturnType<typeof computeIncomeStage>): Pick<
+  Form1040Result,
+  'form8582DisallowedLossCents' | 'form6781ShortTermCents' | 'form6781LongTermCents' | 'washSaleDisallowedCents'
+> {
+  return {
+    form8582DisallowedLossCents: inc.form8582 === null ? 0 : inc.form8582.disallowedPassiveLossCents,
+    form6781ShortTermCents: inc.schedD.form6781 === null ? 0 : inc.schedD.form6781.shortTermCents,
+    form6781LongTermCents: inc.schedD.form6781 === null ? 0 : inc.schedD.form6781.longTermCents,
+    washSaleDisallowedCents: inc.schedD.washSaleDisallowedCents,
+  };
+}
+
 function assembleResult(
   input: Form1040Input,
   pack: FederalTaxPack,
@@ -268,10 +263,12 @@ function assembleResult(
     totalPaymentsCents, refundCents: clampMinZero(totalPaymentsCents - totalTaxCents),
     amountOwedCents: clampMinZero(totalTaxCents - totalPaymentsCents),
     form4562TotalDepreciationCents: inc.schedC.form4562DepreciationCents + inc.schedE.form4562DepreciationCents,
+    ...capitalAndPassiveResultFields(inc),
     salyCarryforwards: {
       shortTermCapitalLossCents: inc.schedD.shortTermCarryforwardCents,
       longTermCapitalLossCents: inc.schedD.longTermCarryforwardCents,
       qbiLossCents: tc.qbi.lossCarryforwardCents, iraBasisCents: inc.f8606.remainingBasisCarryforwardCents,
+      passiveActivityLossCents: inc.form8582?.suspendedPassiveLossCarryforwardCents ?? 0,
     },
   };
 }
@@ -283,5 +280,5 @@ export function computeForm1040(input: Form1040Input, options: Form1040Validatio
   const inc = computeIncomeStage(input, pack);
   const tc = computeTaxAndCreditsStage(input, pack, inc);
   const base = assembleResult(input, pack, inc, tc);
-  return { ...base, trace: buildTrace(base), diagnostics: collectDiagnostics(input, pack.meta.status) };
+  return { ...base, trace: buildTrace(base), diagnostics: collectForm1040Diagnostics(input, pack.meta.status) };
 }

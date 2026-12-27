@@ -29,6 +29,7 @@ import {
   executeSignCommand,
   executeWorksheetCommand,
   executeProfileCommand,
+  executeCompareCommand,
   getFlagValue,
 } from './subcommands.ts';
 import { executeLicenseCommand, executeUiCommand, LICENSE_HELP } from './ui-command.ts';
@@ -67,8 +68,10 @@ function renderHelp(interactive: boolean): string {
     'Standalone & bolted-in US federal (1040/1120-S/1065/1120) & 50-state tax prep CLI.',
     '',
     'Commands:',
-    '  compute <input.json> [--form 1040|1120-S] [--state LA] [--entity-profile <path>] [--json]  Compute Form 1040 (+ optional state) or Form 1120-S',
+    '  compute <input.json> [--form 1040|1120-S|1065] [--state LA] [--entity-profile <path>] [--json]  Compute Form 1040 (+ optional state), Form 1120-S, or Form 1065',
     '  1120-s <input.json> [--json]                 Compute Form 1120-S + Shareholder Schedule K-1s',
+    '  1065 <input.json> [--json]                   Compute Form 1065 + Partner Schedule K-1s',
+    '  compare <prior.json> <current.json> [--json] Compare two computed returns line-by-line',
     '  worksheet <input.json> <form> <line>         Inspect Glass-Box Calculation Worksheet',
     '  overrides <input.json> [--overrides <f>]     List governed overrides & partner review status',
     '  override-report <input.json> [--format csv]  Generate ProSystem-style Override Report',
@@ -155,6 +158,15 @@ const COMMANDS: ReadonlyMap<string, CmdHandler> = new Map<string, CmdHandler>([
   ['1120-S', (args, io) => {
     if (isCliHelpRequest(args)) { io.stdout(returnCommandUsage('1120-S')); return Promise.resolve(0); }
     io.stdout(executeReturnCommand('1120-S', args));
+    return Promise.resolve(0);
+  }],
+  ['1065', (args, io) => {
+    if (isCliHelpRequest(args)) { io.stdout(returnCommandUsage('1065')); return Promise.resolve(0); }
+    io.stdout(executeReturnCommand('1065', args));
+    return Promise.resolve(0);
+  }],
+  ['compare', (args, io) => {
+    io.stdout(executeCompareCommand(args));
     return Promise.resolve(0);
   }],
   ['worksheet', executeWorksheetCommand],
