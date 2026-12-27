@@ -7,14 +7,9 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fail } from '../core/errors.ts';
 import { assertSafeJsonObject } from '../core/sanitizer.ts';
-import { complianceRoutes } from './compliance-routes.ts';
-import { bindUiEntityProfilePath, coreRoutes, unbindUiEntityProfilePath } from './compute-routes.ts';
-import { renderWebUiHtml } from './html.ts';
-import { worksheetRoutes } from './worksheet-routes.ts';
-import { whatsNewRoutes } from './whats-new-routes.ts';
-import { buildWhatsNewView } from './whats-new-panel.ts';
-import { workspaceRoutes } from './workspace-routes.ts';
-import { buildWorkspaceSnapshot } from './workspace-store.ts';
+import { bindUiEntityProfilePath, unbindUiEntityProfilePath } from './compute-routes.ts';
+import { createUiRuntime, renderUiHome, type UiRuntime } from './license-ui.ts';
+import { buildUiRoutes } from './ui-routes.ts';
 
 const MAX_REQUEST_BODY_BYTES = 1_048_576;
 const MAX_PORT = 65_535;
@@ -45,6 +40,8 @@ export interface StartLocalUiOptions {
   readonly host?: string;
   readonly dataDir: string;
   readonly entityProfilePath?: string;
+  readonly licensePublicKey?: string | null;
+  readonly licenseEnvValue?: string;
 }
 
 /** Running local Web UI HTTP server handle. */
@@ -54,7 +51,17 @@ export interface StartedUiServer {
   readonly host: '127.0.0.1' | '::1';
   readonly port: number;
   readonly close: () => Promise<void>;
+  readonly csrfToken: string;
 }
+
+interface DispatchCtx {
+  readonly dataDir: string;
+  readonly iconBuf: Buffer | null;
+  readonly runtime: UiRuntime;
+  readonly routes: ReadonlyMap<string, RouteHandler>;
+}
+
+type RouteHandler = (req: IncomingMessage, res: ServerResponse, dataDir: string) => Promise<void>;
 
 /** Fail closed unless the requested bind host is strictly loopback (127.0.0.1, localhost, or ::1). */
 export function assertLoopbackHost(host: string): '127.0.0.1' | '::1' {
@@ -117,16 +124,7 @@ function loadCrownIcon(): Buffer | null {
   }
 }
 
-type RouteHandler = (req: IncomingMessage, res: ServerResponse, dataDir: string) => Promise<void>;
-
 const ROUTE_DEPS = { readBodyJson, sendJson };
-const API_ROUTES: ReadonlyMap<string, RouteHandler> = new Map<string, RouteHandler>([
-  ...coreRoutes(ROUTE_DEPS),
-  ...complianceRoutes(ROUTE_DEPS),
-  ...workspaceRoutes(ROUTE_DEPS),
-  ...worksheetRoutes(ROUTE_DEPS),
-  ...whatsNewRoutes(ROUTE_DEPS),
-]);
 
 /** Route key without the query string, so query-bearing GET routes match their registered path. */
 function routeKey(req: IncomingMessage): string {
@@ -134,9 +132,9 @@ function routeKey(req: IncomingMessage): string {
   return `${req.method ?? 'GET'} ${path}`;
 }
 
-function serveRootHtml(res: ServerResponse, dataDir: string): void {
+function serveRootHtml(res: ServerResponse, ctx: DispatchCtx): void {
   try {
-    const html = renderWebUiHtml(buildWorkspaceSnapshot(dataDir), buildWhatsNewView(dataDir));
+    const html = renderUiHome(ctx.dataDir, ctx.runtime);
     setSecurityHeaders(res);
     res.writeHead(HTTP_OK, { 'content-type': 'text/html; charset=utf-8' });
     res.end(html);
@@ -145,30 +143,30 @@ function serveRootHtml(res: ServerResponse, dataDir: string): void {
   }
 }
 
-function tryServeStatic(req: IncomingMessage, res: ServerResponse, dataDir: string, iconBuf: Buffer | null): boolean {
+function tryServeStatic(req: IncomingMessage, res: ServerResponse, ctx: DispatchCtx): boolean {
   if (req.method !== 'GET') return false;
   const path = (req.url ?? '/').split('?')[0] ?? '/';
   if (path === '/') {
-    serveRootHtml(res, dataDir);
+    serveRootHtml(res, ctx);
     return true;
   }
-  if (path === '/icon.png' && iconBuf) {
+  if (path === '/icon.png' && ctx.iconBuf) {
     setSecurityHeaders(res);
     res.writeHead(HTTP_OK, { 'content-type': 'image/png' });
-    res.end(iconBuf);
+    res.end(ctx.iconBuf);
     return true;
   }
   return false;
 }
 
-function dispatchHttp(req: IncomingMessage, res: ServerResponse, dataDir: string, iconBuf: Buffer | null): void {
-  if (tryServeStatic(req, res, dataDir, iconBuf)) return;
-  const handler = API_ROUTES.get(routeKey(req));
+function dispatchHttp(req: IncomingMessage, res: ServerResponse, ctx: DispatchCtx): void {
+  if (tryServeStatic(req, res, ctx)) return;
+  const handler = ctx.routes.get(routeKey(req));
   if (!handler) {
     sendJson(res, HTTP_NOT_FOUND, { error: 'Not found' });
     return;
   }
-  void handler(req, res, dataDir).catch((err: unknown) => { sendError(res, err); });
+  void handler(req, res, ctx.dataDir).catch((err: unknown) => { sendError(res, err); });
 }
 
 function closeServer(server: Server, dataDir: string): Promise<void> {
@@ -184,17 +182,26 @@ export async function startLocalUiServer(options: StartLocalUiOptions): Promise<
   const bindHost = assertLoopbackHost(options.host ?? '127.0.0.1');
   const requestedPort = assertValidPort(options.port ?? 0);
   bindUiEntityProfilePath(options.dataDir, options.entityProfilePath);
-  const iconBuf = loadCrownIcon();
-  const server = createServer((req, res) => { dispatchHttp(req, res, options.dataDir, iconBuf); });
+  const runtime = createUiRuntime(options.licensePublicKey, options.licenseEnvValue);
+  const ctx: DispatchCtx = {
+    dataDir: options.dataDir,
+    iconBuf: loadCrownIcon(),
+    runtime,
+    routes: buildUiRoutes(ROUTE_DEPS, runtime),
+  };
+  const server = createServer((req, res) => { dispatchHttp(req, res, ctx); });
   await new Promise<void>((resolveListen) => { server.listen(requestedPort, bindHost, () => { resolveListen(); }); });
   const addr = server.address();
   const boundPort = typeof addr === 'object' && addr !== null ? addr.port : 0;
   const urlHost = bindHost === '::1' ? '[::1]' : bindHost;
+  const url = `http://${urlHost}:${boundPort}`;
+  runtime.origin = url;
   return {
     server,
-    url: `http://${urlHost}:${boundPort}`,
+    url,
     host: bindHost,
     port: boundPort,
+    csrfToken: runtime.csrfToken,
     close: () => closeServer(server, options.dataDir),
   };
 }

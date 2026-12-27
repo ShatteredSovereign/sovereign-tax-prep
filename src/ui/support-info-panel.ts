@@ -6,7 +6,7 @@
  * whose subject and body contain only that header. Nothing is sent anywhere
  * unless the user opens their own mail client or copies the text.
  */
-import { buildSupportMailto, formatSupportInfoText, type SupportInfo } from '../support/support-info.ts';
+import { buildSupportMailto, formatSupportInfoText, getSupportInfo, type SupportInfo } from '../support/support-info.ts';
 
 export const SUPPORT_INFO_PANEL_ID = 'sov-support-info';
 
@@ -63,6 +63,11 @@ export function injectSupportInfoPanel(html: string, info: SupportInfo, mode: Su
   const idx = html.lastIndexOf(BODY_END);
   if (idx < 0) return html;
   return html.slice(0, idx) + renderSupportInfoPanel(info, mode) + html.slice(idx);
+}
+
+/** Injects the tax-prep Support Info panel for the current tax-pack version. */
+export function injectTaxPrepSupportInfo(html: string): string {
+  return injectSupportInfoPanel(html, getSupportInfo({ taxPackVersion: '2026.1' }));
 }
 
 export { injectBillingPanel } from './billing-panel.ts';

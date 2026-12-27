@@ -7,6 +7,7 @@
 import type { TaxPrepTutorialStep } from './brand.ts';
 import { WORKSHEETS_CLIENT_SCRIPT } from './worksheet-panel.ts';
 import { ENTITY_PROFILE_CLIENT_SCRIPT } from './entity-profile-panel.ts';
+import { LICENSE_CLIENT_SCRIPT } from './license-panel.ts';
 
 const CORE_HELPERS_JS = `
   function esc(s) {
@@ -39,7 +40,7 @@ const TABS_AND_FILTERS_JS = `
     document.querySelectorAll('.tab').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-tab') === name);
     });
-    ['deadlines', 'esign', 'entity', 'compute', 'worksheets', 'compliance'].forEach(function (id) {
+    ['deadlines', 'esign', 'entity', 'compute', 'worksheets', 'compliance', 'license'].forEach(function (id) {
       var el = document.getElementById('panel-' + id);
       if (el) el.classList.toggle('hidden', id !== name);
     });
@@ -264,6 +265,7 @@ export function renderClientScript(steps: readonly TaxPrepTutorialStep[]): strin
     PALETTE_AND_TUTORIAL_JS,
     WORKSHEETS_CLIENT_SCRIPT,
     ENTITY_PROFILE_CLIENT_SCRIPT,
+    LICENSE_CLIENT_SCRIPT,
     '})();',
   ].join('\n');
 }

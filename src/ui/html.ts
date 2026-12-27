@@ -2,8 +2,7 @@
  * Server-rendered Flagship HTML for Sovereign Tax Prep (Dark Obsidian + Crisp Paper-Light).
  * All untrusted client names, document labels, partner IDs, and packet notes are HTML-escaped.
  */
-import { injectBillingPanel, injectSupportInfoPanel } from './support-info-panel.ts';
-import { getSupportInfo } from '../support/support-info.ts';
+import { injectBillingPanel, injectTaxPrepSupportInfo } from './support-info-panel.ts';
 import type { BoardRow } from '../deadlines/index.ts';
 import {
   TAX_PREP_TUTORIAL_STEPS,
@@ -16,6 +15,7 @@ import { renderWorksheetsPanelHtml } from './worksheet-panel.ts';
 import type { EvaluatedEsignPacket, PacketStatusBadge, WorkspaceSnapshot } from './workspace-store.ts';
 import { renderWhatsNewBanner, type WhatsNewView } from './whats-new-panel.ts';
 import { renderEntityProfilePanelHtml } from './entity-profile-panel.ts';
+import { LICENSE_PERPETUAL_NOTICE, renderLicensePanelHtml, type ActiveLicenseStatus } from './license-panel.ts';
 
 const TOPBAR_EMBLEM_SIZE = 28;
 const SHA_PREVIEW_LEN = 16;
@@ -233,14 +233,30 @@ const MODALS_HTML = [
 
 const HIDDEN_WHATS_NEW: WhatsNewView = { show: false, version: '0.1.0', text: '' };
 
+const COMMUNITY_LICENSE: ActiveLicenseStatus = {
+  status: 'community', tier: 'free', licenseType: 'community', entitledThrough: null,
+  snapshotBranch: null, productSku: null, keyFingerprint: null, activatedAt: null,
+  perpetualFallbackGuaranteed: true, notice: LICENSE_PERPETUAL_NOTICE,
+};
+
+/** License status and CSRF token rendered into the local Web UI. */
+interface LicenseUiView {
+  readonly status: ActiveLicenseStatus;
+  readonly csrf: string;
+}
+
+const DEFAULT_LICENSE_VIEW: LicenseUiView = { status: COMMUNITY_LICENSE, csrf: '' };
+
 /** Render the standalone Flagship Local Web UI HTML document. */
 export function renderWebUiHtml(
   snapshot: WorkspaceSnapshot = EMPTY_SNAPSHOT,
   whatsNew: WhatsNewView = HIDDEN_WHATS_NEW,
+  license: LicenseUiView = DEFAULT_LICENSE_VIEW,
 ): string {
   const html = [
     '<!DOCTYPE html><html lang="en" data-theme="dark"><head><meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',
+    `<meta name="csrf-token" content="${escapeHtml(license.csrf)}" />`,
     '<link rel="icon" href="/icon.png" />',
     `<title>Sovereign Tax Prep — CPA Workstation</title><style>${renderStylesheet()}</style></head><body>`,
     renderTopbar(),
@@ -255,6 +271,7 @@ export function renderWebUiHtml(
     '<button type="button" class="tab" data-tab="compute">Quick Compute (1040 + State)</button>',
     '<button type="button" class="tab" data-tab="worksheets">Glass-Box Worksheets &amp; Overrides</button>',
     '<button type="button" class="tab" data-tab="compliance">Compliance &amp; §7216</button>',
+    '<button type="button" class="tab" data-tab="license">License &amp; Updates</button>',
     '</nav>',
     renderDeadlinePanel(snapshot),
     renderEsignPanel(snapshot),
@@ -262,9 +279,10 @@ export function renderWebUiHtml(
     COMPUTE_PANEL_HTML,
     renderWorksheetsPanelHtml(),
     COMPLIANCE_PANEL_HTML,
+    renderLicensePanelHtml(license.status, license.csrf),
     '</div>',
     MODALS_HTML,
     `<script>${renderClientScript(TAX_PREP_TUTORIAL_STEPS)}</script></body></html>`,
   ].join('');
-  return injectBillingPanel(injectSupportInfoPanel(html, getSupportInfo({ taxPackVersion: '2026.1' })), 'tax-prep');
+  return injectBillingPanel(injectTaxPrepSupportInfo(html), 'tax-prep');
 }

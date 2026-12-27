@@ -73,6 +73,23 @@ export { buildWorkspaceSnapshot, loadEngagements, loadStoredEsignPackets, saveEn
   type WorkspaceSnapshotOptions,
 } from './ui/workspace-store.ts';
 export { runCli, type CliIo } from './cli/main.ts';
+export { EMBEDDED_LICENSE_PUBLIC_KEY, resolveLicensePublicKey } from './support/license-public-key.ts';
+export {
+  activateLicenseKey,
+  getActiveLicenseStatus,
+  licenseKeyFingerprint,
+  LICENSE_PERPETUAL_NOTICE,
+  type ActiveLicenseStatus,
+} from './support/license-store.ts';
+export {
+  readVerifiedLicenseMeta,
+  skuCoversTaxPrep,
+  taxPrepGateFailure,
+  updateWindowThrough,
+  type ProductGateFailure,
+  type VerifiedLicenseMeta,
+} from './support/product-entitlement.ts';
+export { verifyLicenseEntitlement } from './support/licensing.ts';
 export { TAX_HANDOFF_SCHEMA_VERSION, verifyTaxHandoffSeal, importTaxHandoff, computeReturnFromTaxHandoff,
   type TaxHandoffTrialBalanceRow, type TaxHandoffLineMapping, type SealedTaxHandoffContract,
   type TaxHandoffImportOptions, type TaxHandoffScheduleCSummary, type ImportedTaxHandoff, type TaxHandoffReturnBundle,

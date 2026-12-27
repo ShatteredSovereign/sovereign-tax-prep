@@ -93,7 +93,7 @@ tr:last-child td{border-bottom:none}
 .ctx-item:hover:not(:disabled){background:var(--bg-subtle);color:var(--accent)}
 .ctx-item:disabled{opacity:.42;cursor:not-allowed}
 .ws-tooltip{position:fixed;z-index:55;max-width:320px;background:var(--bg-nav);border:1px solid var(--accent);border-radius:10px;padding:10px 12px;box-shadow:0 12px 28px rgba(0,0,0,.4);pointer-events:none;font-size:12px}
-pre.out{background:var(--bg-nav);border:1px solid var(--border);border-radius:10px;padding:12px;overflow:auto;font:12px/1.45 ui-monospace,monospace;max-height:360px}
+pre.out{background:var(--bg-nav);border:1px solid var(--border);border-radius:10px;padding:12px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,monospace;max-height:360px}
 `;
 
 /** Render the full stylesheet with Dark Obsidian default and Paper-Light toggle. */
