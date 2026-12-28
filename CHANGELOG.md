@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Added a Government Form workstation so preparers work directly on Form 1040, Schedules A–F/SE/1–3, and Forms 1116/4562/4797/6251/8582/8949/8959/8960/8995-A, with 3-tier adaptive drill-down, split-pane and pop-out multi-monitor sync, PY | Auto-Flow | Override | Delta | Final workpapers, prior-year compare, unified Form 1116 reconciliation, click-to-map payer templates, and Oil & Gas LOS mapping.
+- Updated in-app Terms of Use and printable copies to cite the Infinite Systems Source-Available License 1.0.
 - Added Form 1120-S / Form 1065 Schedule L beginning and ending balance sheets with an integer-cent Assets = Liabilities + Equity tie-out flag and diagnostics.
 - Added Form 1120-S Schedule M-2 AAA / OAA / PTI rollforward with IRC §1368 distribution ordering.
 - Added Form 7203 S-corporation shareholder stock and debt basis, including §1368(b)(2) excess-distribution gain, loss limits, debt-basis restoration, and suspended-loss carryforward.

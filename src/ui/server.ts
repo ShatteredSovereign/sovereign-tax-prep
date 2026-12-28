@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { fail } from '../core/errors.ts';
 import { assertSafeJsonObject } from '../core/sanitizer.ts';
 import { bindUiEntityProfilePath, unbindUiEntityProfilePath } from './compute-routes.ts';
+import { renderGovernmentFormPopoutHtml } from './government-form-pages.ts';
 import { createUiRuntime, renderUiHome, type UiRuntime } from './license-ui.ts';
 import { buildUiRoutes } from './ui-routes.ts';
 
@@ -143,6 +144,17 @@ function serveRootHtml(res: ServerResponse, ctx: DispatchCtx): void {
   }
 }
 
+function serveHtml(res: ServerResponse, html: string): void {
+  setSecurityHeaders(res);
+  res.writeHead(HTTP_OK, { 'content-type': 'text/html; charset=utf-8' });
+  res.end(html);
+}
+
+function servePopout(req: IncomingMessage, res: ServerResponse): void {
+  const view = new URL(req.url ?? '/gov/popout', 'http://127.0.0.1').searchParams.get('view') ?? 'form';
+  serveHtml(res, renderGovernmentFormPopoutHtml(view));
+}
+
 function tryServeStatic(req: IncomingMessage, res: ServerResponse, ctx: DispatchCtx): boolean {
   if (req.method !== 'GET') return false;
   const path = (req.url ?? '/').split('?')[0] ?? '/';
@@ -154,6 +166,10 @@ function tryServeStatic(req: IncomingMessage, res: ServerResponse, ctx: Dispatch
     setSecurityHeaders(res);
     res.writeHead(HTTP_OK, { 'content-type': 'image/png' });
     res.end(ctx.iconBuf);
+    return true;
+  }
+  if (path === '/gov/popout') {
+    servePopout(req, res);
     return true;
   }
   return false;

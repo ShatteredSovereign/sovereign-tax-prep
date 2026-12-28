@@ -9,7 +9,7 @@ import { fail } from '../core/errors.ts';
 import { ensureSafeDir, readJsonFileOrNull, writeJsonAtomic } from '../storage/fs-atomic.ts';
 
 /** Constant `TERMS_VERSION`. */
-export const TERMS_VERSION = '2026-12-25.1';
+export const TERMS_VERSION = '2026-12-28.1';
 /** Constant `TERMS_ENTITY`. */
 export const TERMS_ENTITY = 'Infinite Systems LLC';
 
@@ -24,7 +24,11 @@ export const BUNDLED_TERMS_TEXT = [
   'Electronic filing transmission occurs solely through your CPA firm EFIN/transmitter or a',
   'licensed third-party MeF transmitter gateway that you configure.',
   '',
-  '2. AS-IS MIT LICENSE & ZERO LIABILITY CAP ($0):',
+  '2. INFINITE SYSTEMS SOURCE-AVAILABLE LICENSE 1.0 & ZERO LIABILITY CAP ($0):',
+  'This software is licensed under the Infinite Systems Source-Available License 1.0.',
+  'You may view, download, clone, and audit the source for security review, verification of tax math,',
+  'and personal non-commercial evaluation. Production, commercial, business, or client-facing use',
+  'requires a Commercial License from Infinite Systems LLC (https://infinitesystems.org).',
   'This software is provided by Infinite Systems LLC strictly "AS IS", without warranty of any kind,',
   'express or implied. To the maximum extent permitted by law, Infinite Systems LLC total aggregate',
   'liability for any claim arising out of or relating to this software is capped at $0 USD.',

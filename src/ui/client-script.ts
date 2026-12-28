@@ -8,6 +8,7 @@ import type { TaxPrepTutorialStep } from './brand.ts';
 import { WORKSHEETS_CLIENT_SCRIPT } from './worksheet-panel.ts';
 import { ENTITY_PROFILE_CLIENT_SCRIPT } from './entity-profile-panel.ts';
 import { LICENSE_CLIENT_SCRIPT } from './license-panel.ts';
+import { GOVERNMENT_FORM_CLIENT_SCRIPT } from './government-form-client.ts';
 
 const PLANNING_CLIENT_SCRIPT = `
   function fieldVal(id, fallback) {
@@ -195,7 +196,7 @@ const TABS_AND_FILTERS_JS = `
     document.querySelectorAll('.tab').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-tab') === name);
     });
-    ['deadlines', 'esign', 'entity', 'compute', 'package', 'whatif', 'estimates', 'worksheets', 'compliance', 'license'].forEach(function (id) {
+    ['deadlines', 'esign', 'entity', 'govform', 'compute', 'package', 'whatif', 'estimates', 'worksheets', 'compliance', 'license'].forEach(function (id) {
       var el = document.getElementById('panel-' + id);
       if (el) el.classList.toggle('hidden', id !== name);
     });
@@ -421,6 +422,7 @@ export function renderClientScript(steps: readonly TaxPrepTutorialStep[]): strin
     EXTENSION_AND_COMPUTE_JS,
     PALETTE_AND_TUTORIAL_JS,
     WORKSHEETS_CLIENT_SCRIPT,
+    GOVERNMENT_FORM_CLIENT_SCRIPT,
     ENTITY_PROFILE_CLIENT_SCRIPT,
     LICENSE_CLIENT_SCRIPT,
     PLANNING_CLIENT_SCRIPT,

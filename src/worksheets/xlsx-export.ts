@@ -264,13 +264,8 @@ const ROOT_RELS_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
 </Relationships>`;
 
-/** Export a WorksheetBundle to a live-formula OOXML .xlsx workbook byte buffer. */
-export function exportWorksheetsToXlsx(bundle: WorksheetBundle): Uint8Array {
-  const usedNames = new Set<string>();
-  const sheets = [
-    { name: sanitizeSheetName('Override Audit', usedNames), xml: renderOverrideAuditSheet(bundle.overrideReport) },
-    ...bundle.worksheets.map((ws) => ({ name: sanitizeSheetName(ws.worksheetId.replace(/:/g, '_'), usedNames), xml: renderCalculationSheet(ws) })),
-  ];
+/** Pack named worksheet XML parts into a live OOXML .xlsx workbook. */
+export function packSpreadsheetSheets(sheets: readonly { readonly name: string; readonly xml: string }[]): Uint8Array {
   const overridesXml = sheets.map((_, idx) => `<Override PartName="/xl/worksheets/sheet${idx + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('');
   const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${overridesXml}</Types>`;
   const sheetsXml = sheets.map((s, idx) => `<sheet name="${escapeXml(s.name)}" sheetId="${idx + 1}" r:id="rId${idx + 1}"/>`).join('');
@@ -287,6 +282,16 @@ export function exportWorksheetsToXlsx(bundle: WorksheetBundle): Uint8Array {
     ...sheets.map((s, idx) => ({ name: `xl/worksheets/sheet${idx + 1}.xml`, data: Buffer.from(s.xml, 'utf8') })),
   ];
   return buildZipArchive(entries);
+}
+
+/** Export a WorksheetBundle to a live-formula OOXML .xlsx workbook byte buffer. */
+export function exportWorksheetsToXlsx(bundle: WorksheetBundle): Uint8Array {
+  const usedNames = new Set<string>();
+  const sheets = [
+    { name: sanitizeSheetName('Override Audit', usedNames), xml: renderOverrideAuditSheet(bundle.overrideReport) },
+    ...bundle.worksheets.map((ws) => ({ name: sanitizeSheetName(ws.worksheetId.replace(/:/g, '_'), usedNames), xml: renderCalculationSheet(ws) })),
+  ];
+  return packSpreadsheetSheets(sheets);
 }
 
 /** Parse and extract all XML parts from an exported .xlsx archive (for verification). */

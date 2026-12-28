@@ -9,6 +9,7 @@
  * - Hover (when Hover Tooltips toggle is ON): formula + data flow + IRS citation preview
  */
 export { renderPlanningPanelsHtml } from './planning-panels.ts';
+export { renderGovernmentFormPanelHtml } from './government-form-panel.ts';
 
 /** Render the Glass-Box Calculation Worksheets & Override Audit HTML panel. */
 export function renderWorksheetsPanelHtml(): string {

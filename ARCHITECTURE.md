@@ -14,4 +14,5 @@
 - `src/reports/` — Client Copy, Accountant/Preparer Copy (with IRS citations & SALY carryforwards), and print-ready HTML/PDF-ready output.
 - `src/profile/` — Fail-closed canonical `sovereign.entity-profile.v1` reader/writer, Version-Invariant Exchange of unknown keys, TIN and account-number masking, and Form 1040 identity overlay.
 - `src/support/` — Zero-PII Support Info, offline Ed25519 `SOV1` verification, embedded production public key, and tamper-evident `license-activation.json`.
+- `src/workpapers/` — 3-tier Government Form drill-down, PY | Auto-Flow | Override | Delta | Final cross-foot workpapers, Form 1116 reconciliation, payer templates, Oil & Gas LOS mapping, and live-formula binder export.
 - `src/cli/` & `src/ui/` — Standalone `stax` CLI and local `127.0.0.1` Web UI, including `stax license` and CSRF-protected `/api/license`.
