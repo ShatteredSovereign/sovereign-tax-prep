@@ -108,9 +108,13 @@ function computeIncomeStage(input: Form1040Input, pack: FederalTaxPack) {
   const wagesCents = sumCents(w2s.map((w) => w.wagesCents));
   const w2SsWages = sumCents(w2s.map((w) => w.socialSecurityWagesCents));
   const w2MedWages = sumCents(w2s.map((w) => w.medicareWagesCents));
-  const schedB = computeScheduleB(input);
+  const schedBBase = computeScheduleB(input);
   const schedC = computeScheduleC(input);
-  const schedD = computeScheduleD(input, pack, schedB.capitalGainDistributionsCents);
+  const schedD = computeScheduleD(input, pack, schedBBase.capitalGainDistributionsCents);
+  const schedB = {
+    ...schedBBase,
+    taxableInterestCents: schedBBase.taxableInterestCents + schedD.marketDiscountInterestCents,
+  };
   const schedERaw = computeScheduleE(input);
   const f8606 = computeForm8606(input.form8606);
   const non8606Ira = sumCents((input.forms1099R ?? []).map((r) => r.taxableAmountCents));
@@ -219,13 +223,22 @@ function computeCreditsStage(p: {
 
 function capitalAndPassiveResultFields(inc: ReturnType<typeof computeIncomeStage>): Pick<
   Form1040Result,
-  'form8582DisallowedLossCents' | 'form6781ShortTermCents' | 'form6781LongTermCents' | 'washSaleDisallowedCents'
+  | 'form8582DisallowedLossCents'
+  | 'form6781ShortTermCents'
+  | 'form6781LongTermCents'
+  | 'washSaleDisallowedCents'
+  | 'brokerWashSaleDisallowedCents'
+  | 'inferredWashSaleDisallowedCents'
+  | 'marketDiscountInterestCents'
 > {
   return {
     form8582DisallowedLossCents: inc.form8582 === null ? 0 : inc.form8582.disallowedPassiveLossCents,
     form6781ShortTermCents: inc.schedD.form6781 === null ? 0 : inc.schedD.form6781.shortTermCents,
     form6781LongTermCents: inc.schedD.form6781 === null ? 0 : inc.schedD.form6781.longTermCents,
     washSaleDisallowedCents: inc.schedD.washSaleDisallowedCents,
+    brokerWashSaleDisallowedCents: inc.schedD.brokerWashSaleDisallowedCents,
+    inferredWashSaleDisallowedCents: inc.schedD.inferredWashSaleDisallowedCents,
+    marketDiscountInterestCents: inc.schedD.marketDiscountInterestCents,
   };
 }
 

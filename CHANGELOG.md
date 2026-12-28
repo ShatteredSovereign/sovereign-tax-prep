@@ -17,6 +17,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 - Added Form 8582 passive-activity loss netting, the $25,000 active-participation rental real estate allowance with MAGI phase-out, and suspended PAL carryforward.
 - Added Form 6781 Section 1256 60% long-term / 40% short-term split into Schedule D.
 - Added IRC §1091 wash-sale detection, Form 8949 code `W` disallowance, and replacement-lot basis adjustment.
+- Added Form 1099-B Box 1f accrued market discount (`marketDiscountCents`, IRS adjustment code `D`) on Form 8949, with the recognized amount reported as ordinary interest.
 
 - Added zero-config offline Ed25519 `SOV1` license activation. The production Infinite Systems LLC public key is embedded; `--public-key-file` and `SOVEREIGN_LICENSE_PUBLIC_KEY` override it. `stax license status` and `stax license activate <key>` write a PII-free tamper-evident `license-activation.json` (fingerprint only in output). The local Web UI License & Updates panel posts to CSRF-protected `GET/POST /api/license`. After the 2-year update window, perpetual offline fallback stays active. No network calls.
 - Added a fail-closed reader for the Sovereign Suite shared `entity-profile.json` (`sovereign.entity-profile.v1`). `stax profile import <path>` validates the file and prints masked EIN/SSN values (`**-***XXXX`) and masked state/payroll account numbers (`****XXXX`). `stax compute --entity-profile <path>` fills blank taxpayer address and Schedule C identity fields. The local Web UI loads the same file from `--entity-profile` or `<data-dir>/entity-profile.json` and autofills entity metadata. Unknown root and nested keys are preserved on read-modify-write. Symlinks, oversized files, invalid JSON, prototype-pollution keys, and unknown schema versions are rejected.
@@ -37,6 +38,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 ### Bug fixes
 
 - IRC §1091 wash-sale matching now treats replacement lots as substantially identical when descriptions differ only by case, whitespace, or trailing lot annotations such as `(replacement shares)`, and prefers explicit ticker / CUSIP / ISIN identifiers when both lots carry them.
+- Broker-reported Form 1099-B Box 1g wash-sale disallowances (`washSaleDisallowedCents`, adjustment code `W`, or covered lots with explicit Box 1g) are no longer recomputed by the §1091 matcher. Broker Box 1g totals and inferred §1091 totals stay separated and reconcile to `washSaleDisallowedCents` with zero double-counting.
 - Form 1120-S CLI mapping now keeps `distributionsCents` (entity total or per-shareholder) so Schedule K-1 Box 16D reports actual distributions instead of `$0.00`.
 - Form 1065 K-1 Box 19A reports actual per-partner distributions when supplied and falls back to ownership-percentage pro-rata only when the input has a single aggregate distribution.
 - Tax-exempt interest is routed to K-1 Box 16A (1120-S) / Box 18A (1065) and Form 1040 line 2a; it is never included in taxable interest.

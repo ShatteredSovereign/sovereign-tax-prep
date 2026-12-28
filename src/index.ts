@@ -40,10 +40,12 @@ export { allocateByOwnershipBps } from './federal/k1-allocation.ts';
 export { computeForm6781, splitSection1256GainLoss, type Form6781Result } from './federal/form-6781.ts';
 export {
   detectWashSales,
+  lotHasBrokerReportedWashSale,
   normalizeSecurityDescription,
   securitiesAreSubstantiallyIdentical,
   type WashSaleResult,
   type Form8949AdjustedRow,
+  type Form8949AdjustmentCode,
   type SecurityIdentity,
 } from './federal/wash-sales.ts';
 export { executeCompareCommand, type ReturnCompareResult, type ReturnCompareRow } from './cli/compare-command.ts';

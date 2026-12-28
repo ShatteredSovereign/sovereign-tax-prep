@@ -5,6 +5,7 @@
 import { applyRateBps, clampMinZero, roundToDollarCents, sumCents, type Cents } from '../core/money.ts';
 import { form1040SeniorDeductionLine, form1040SeniorWorksheetId, schedule1ASeniorDeductionLine } from '../federal/schedules-credits.ts';
 import type { Form1040Input } from '../federal/types.ts';
+import { detectWashSales } from '../federal/wash-sales.ts';
 import type { FederalTaxPack, TaxYear } from '../tax-packs/types.ts';
 import type { CalculationWorksheet, GovernedOverride, WorksheetRow, WorksheetSourceRef } from './types.ts';
 
@@ -155,10 +156,13 @@ export function buildScheduleBWorksheet(
   input: Form1040Input,
   active: ReadonlyMap<string, GovernedOverride>,
 ): CalculationWorksheet {
-  const interest = sumCents((input.forms1099Int ?? []).map((i) => i.taxableInterestCents)) + sumCents((input.scheduleK1s ?? []).map((k) => k.interestIncomeCents ?? 0));
+  const marketDiscountInterest = detectWashSales(input.forms1099B, input.openSecurityLots).marketDiscountInterestCents;
+  const interest = sumCents((input.forms1099Int ?? []).map((i) => i.taxableInterestCents))
+    + sumCents((input.scheduleK1s ?? []).map((k) => k.interestIncomeCents ?? 0))
+    + marketDiscountInterest;
   const dividends = sumCents((input.forms1099Div ?? []).map((d) => d.ordinaryDividendsCents)) + sumCents((input.scheduleK1s ?? []).map((k) => k.qualifiedDividendsCents ?? 0));
   const rows = [
-    makeWsRow(1, 'Taxable Interest (1099-INT & K-1)', { label: '1099-INT Box 1 / K-1', refType: 'input' }, ['SUM(1099-INT.Box1, K1.Interest)', interest]),
+    makeWsRow(1, 'Taxable Interest (1099-INT, K-1 & 1099-B Box 1f)', { label: '1099-INT Box 1 / K-1 / 1099-B Box 1f', refType: 'input' }, ['SUM(1099-INT.Box1, K1.Interest, 1099-B.Box1f)', interest]),
     makeWsRow(2, 'Ordinary Dividends (1099-DIV & K-1)', { label: '1099-DIV Box 1a / K-1', refType: 'input' }, ['SUM(1099-DIV.Box1a, K1.Dividends)', dividends]),
   ];
   return finalizeWorksheet({

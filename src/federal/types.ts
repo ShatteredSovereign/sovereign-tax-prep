@@ -97,6 +97,12 @@ export interface Form1099B {
   readonly proceedsCents: Cents;
   readonly costBasisCents: Cents;
   readonly adjustmentCents?: Cents;
+  /** IRS Form 8949 column (f) code, such as `W` (wash sale) or `D` (market discount). */
+  readonly adjustmentCode?: string;
+  /** Form 1099-B Box 1g wash-sale loss disallowed. When present, §1091 is not recomputed on this lot. */
+  readonly washSaleDisallowedCents?: Cents;
+  /** Form 1099-B Box 1f accrued market discount (IRS adjustment code `D`). */
+  readonly marketDiscountCents?: Cents;
   readonly term: 'short' | 'long';
   readonly basisReportedToIrs: boolean;
   readonly quantity?: number;
@@ -347,6 +353,9 @@ export interface Form1040Result {
   readonly form6781ShortTermCents: Cents;
   readonly form6781LongTermCents: Cents;
   readonly washSaleDisallowedCents: Cents;
+  readonly brokerWashSaleDisallowedCents: Cents;
+  readonly inferredWashSaleDisallowedCents: Cents;
+  readonly marketDiscountInterestCents: Cents;
   readonly salyCarryforwards: SalyCarryforwards;
   readonly trace: readonly CalculationTraceEntry[];
   readonly diagnostics: readonly TaxDiagnostic[];
