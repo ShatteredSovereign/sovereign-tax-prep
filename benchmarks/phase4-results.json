@@ -341,22 +341,22 @@
     "yoy": {
       "dropToZeroCount": 1,
       "yoyVarianceCount": 11,
-      "newThisYearCount": 13,
+      "newThisYearCount": 69,
       "palCarryforwardInCents": 0,
       "palCarryforwardOutCents": 0,
       "ftcCarryforwardInCents": 0,
       "ftcCarryforwardOutCents": 0
     },
     "workstationFormCount": 20,
-    "workstationBoxCount": 28,
+    "workstationBoxCount": 141,
     "oilGasNetScheduleCCents": 5868400,
     "oilGasNetScheduleECents": 5508148
   },
   "metrics": {
-    "elapsedMs": 72.03,
-    "peakRssMb": 66.3,
-    "docsPerSec": 4706.37,
-    "linesPerSec": 249.9,
+    "elapsedMs": 86.79,
+    "peakRssMb": 67.9,
+    "docsPerSec": 3905.98,
+    "linesPerSec": 207.4,
     "documentCount": 339,
     "traceLineCount": 18,
     "tieOutPass": true,

@@ -198,7 +198,7 @@ export {
   appendAdjustment, loadGovernmentFormState, markRowLifecycle, saveGovernmentFormState, upsertPayerTemplate,
   buildGovernmentFormWorkstation, buildSampleGovernmentFormWorkstation, exportWorkpapersToXlsx,
   applyPersistedWorkstationState, workpaperOverrideKey,
-  SAMPLE_TALENT_STATEMENT, sampleForm1116Lines, sampleFtcCarryforwards, sampleOilGasLos, samplePriorYearBoxes, sampleWorkstation1040,
+  SAMPLE_TALENT_STATEMENT, sampleForm1116Lines, sampleFtcCarryforwards, sampleOilGasLos, samplePriorYearBoxes, sampleWorkstation1040, buildReturnFace,
   assertFtcBasket, computeForm1116, normalizeCountryCode,
   type CrossFootColumns, type CrossFootTotals, type DrillDownKind, type DrillDownTarget,
   type Form1116Reconciliation, type Form1116SourceLine, type Form1116TableRow, type FtcBasket, type FtcCarryforwardVintage,

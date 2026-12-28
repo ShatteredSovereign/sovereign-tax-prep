@@ -8,6 +8,7 @@ import { buildForm1116Reconciliation } from './form-1116-table.ts';
 import { buildWorkstationBoxes } from './government-form-boxes.ts';
 import { sourceViews, workpaperForBox } from './government-form-views.ts';
 import { computeOilGasLos } from './oil-gas.ts';
+import { buildReturnFace } from './return-face.ts';
 import {
   sampleForm1116Lines,
   sampleFtcCarryforwards,
@@ -78,6 +79,7 @@ export function buildGovernmentFormWorkstation(input: WorkstationBuildInput): Go
     reviewQueue: input.adjustments.filter((adj) => adj.deltaCents !== 0),
     payerTemplates: input.payerTemplates,
     showPyColumn: input.showPyColumn,
+    returnFace: buildReturnFace(input.current),
   };
 }
 
