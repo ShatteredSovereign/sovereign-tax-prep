@@ -39,6 +39,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Bug fixes
 
+- Government Form Workstation rows now keep LINE, DESCRIPTION, PRIOR YEAR, CURRENT YEAR, and FLAG on fixed CSS Grid tracks, with accounting-style column headers, right-aligned tabular currency, and thousands separators (`$82,000.00`) so PY/CY amounts stay aligned whether a variance badge is present.
 - IRC §1091 wash-sale matching now treats replacement lots as substantially identical when descriptions differ only by case, whitespace, or trailing lot annotations such as `(replacement shares)`, and prefers explicit ticker / CUSIP / ISIN identifiers when both lots carry them.
 - Broker-reported Form 1099-B Box 1g wash-sale disallowances (`washSaleDisallowedCents`, adjustment code `W`, or covered lots with explicit Box 1g) are no longer recomputed by the §1091 matcher. Broker Box 1g totals and inferred §1091 totals stay separated and reconcile to `washSaleDisallowedCents` with zero double-counting.
 - Form 1120-S CLI mapping now keeps `distributionsCents` (entity total or per-shareholder) so Schedule K-1 Box 16D reports actual distributions instead of `$0.00`.

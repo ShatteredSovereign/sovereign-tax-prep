@@ -205,6 +205,18 @@ describe('Government Form workpapers, Form 1116, mapping, and LOS', () => {
       assert.ok(html.includes('panel-govform'));
       assert.ok(html.includes('Government Form Workstation'));
       assert.ok(html.includes('PY | Auto-Flow | Override | Delta | Final') || html.includes('Unified Form 1116'));
+      assert.ok(html.includes('grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 8.5rem 6.5rem'));
+      assert.ok(html.includes('grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 6.5rem'));
+      assert.ok(html.includes('PRIOR YEAR'));
+      assert.ok(html.includes('CURRENT YEAR'));
+      assert.ok(html.includes('>LINE</span>'));
+      assert.ok(html.includes('>DESCRIPTION</span>'));
+      assert.ok(html.includes('>FLAG</span>'));
+      assert.ok(html.includes('text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap'));
+      assert.ok(html.includes('function gfMoney(cents)'));
+      assert.ok(html.includes(".replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',')"));
+      assert.ok(html.includes("return (neg ? '-$' : '$') + whole + '.' + frac;"));
+      assert.equal(html.includes("Math.abs(n).toFixed(2)"), false);
       const server = await startLocalUiServer({ dataDir: dir, port: 0 });
       try {
         const page = await fetch(server.url + '/');
