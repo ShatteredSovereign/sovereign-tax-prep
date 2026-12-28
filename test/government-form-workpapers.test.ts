@@ -205,8 +205,8 @@ describe('Government Form workpapers, Form 1116, mapping, and LOS', () => {
       assert.ok(html.includes('panel-govform'));
       assert.ok(html.includes('Government Form Workstation'));
       assert.ok(html.includes('PY | Auto-Flow | Override | Delta | Final') || html.includes('Unified Form 1116'));
-      assert.ok(html.includes('grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 8.5rem 6.5rem'));
-      assert.ok(html.includes('grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 6.5rem'));
+      assert.ok(html.includes('grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 8.5rem 8rem'));
+      assert.ok(html.includes('grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 8rem'));
       assert.ok(html.includes('PRIOR YEAR'));
       assert.ok(html.includes('CURRENT YEAR'));
       assert.ok(html.includes('>LINE</span>'));

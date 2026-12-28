@@ -118,10 +118,10 @@ const GOVERNMENT_FORM_CSS = `
 .gov-form-paper{background:#f7f4ea;color:#16141f;border:1px solid #b9ac8f;border-radius:8px;padding:14px}
 [data-theme="dark"] .gov-form-paper{background:#f4f0e4}
 .gov-form-paper h3{margin:0 0 8px;font-size:15px;letter-spacing:.02em}
-.gov-head,.gov-box{display:grid;grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 8.5rem 6.5rem;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px solid #d9d0bb}
-.gov-nopy .gov-head,.gov-nopy .gov-box,.gov-head.gov-nopy,.gov-box.gov-nopy{grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 6.5rem}
-.gov-head.gov-cmp,.gov-box.gov-cmp{grid-template-columns:5.5rem minmax(0,1fr) 8.5rem 6.5rem}
-.gov-head.gov-pop,.gov-box.gov-pop{grid-template-columns:5.5rem minmax(0,1fr) 8.5rem 8.5rem 6.5rem}
+.gov-head,.gov-box{display:grid;grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 8.5rem 8rem;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px solid #d9d0bb}
+.gov-nopy .gov-head,.gov-nopy .gov-box,.gov-head.gov-nopy,.gov-box.gov-nopy{grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 8rem}
+.gov-head.gov-cmp,.gov-box.gov-cmp{grid-template-columns:5.5rem minmax(0,1fr) 8.5rem 8rem}
+.gov-head.gov-pop,.gov-box.gov-pop{grid-template-columns:5.5rem minmax(0,1fr) 8.5rem 8.5rem 8rem}
 #gf-1116,#gf-los{overflow-x:auto}
 .gov-head{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5c5648;cursor:default;border-bottom:1px solid #b9ac8f}
 .gov-box{cursor:pointer}
