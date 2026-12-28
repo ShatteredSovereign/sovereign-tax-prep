@@ -20,6 +20,7 @@ import {
   computeScheduleC,
   computeScheduleD,
   computeScheduleE,
+  computeScheduleF,
 } from './schedules-income.ts';
 import {
   computeAdditionalMedicareTax,
@@ -30,6 +31,7 @@ import {
   computeScheduleSe,
 } from './schedules-tax.ts';
 import { computeForm8582, disallowedPassiveLossCents, form8582MagiCents, passiveNetIncludedInAgi } from './form-8582.ts';
+import { computeForm1040AmtCents } from './form-6251.ts';
 import { collectForm1040Diagnostics } from './form1040-diagnostics.ts';
 import { assertForm1040Input, type Form1040ValidationOptions } from './input-validation.ts';
 import type { CalculationTraceEntry, Form1040Input, Form1040Result } from './types.ts';
@@ -116,11 +118,12 @@ function computeIncomeStage(input: Form1040Input, pack: FederalTaxPack) {
     taxableInterestCents: schedBBase.taxableInterestCents + schedD.marketDiscountInterestCents,
   };
   const schedERaw = computeScheduleE(input);
+  const schedF = computeScheduleF(input.scheduleF);
   const f8606 = computeForm8606(input.form8606);
   const non8606Ira = sumCents((input.forms1099R ?? []).map((r) => r.taxableAmountCents));
   const iraDistributionsTaxableCents = input.form8606 ? f8606.taxableDistributionCents : non8606Ira;
   const schedule1Raw =
-    schedC.netProfitCents + schedERaw.totalScheduleECents +
+    schedC.netProfitCents + schedERaw.totalScheduleECents + schedF.netFarmProfitCents +
     (input.form4797OrdinaryGainLossCents ?? 0) + (input.otherIncomeCents ?? 0);
   const totalIncomeRaw =
     wagesCents + schedB.taxableInterestCents + schedB.ordinaryDividendsCents +
@@ -136,7 +139,7 @@ function computeIncomeStage(input: Form1040Input, pack: FederalTaxPack) {
   const totalIncomeCents = totalIncomeRaw + disallowed;
   const agiCents = agiRaw + disallowed;
   return {
-    wagesCents, w2MedWages, schedB, schedC, schedD, schedE, f8606, form8582,
+    wagesCents, w2MedWages, schedB, schedC, schedD, schedE, schedF, f8606, form8582,
     iraDistributionsTaxableCents, schedule1AdditionalIncomeCents, totalIncomeCents,
     seResult, seHealthCents: adj.seHealthCents, seRetirementCents: adj.seRetirementCents,
     schedule1AdjustmentsCents: adj.schedule1AdjustmentsCents, agiCents,
@@ -180,12 +183,13 @@ function computeTaxAndCreditsStage(
     input.filingStatus,
     pack,
   );
-  const schedule2OtherTaxesCents = inc.seResult.totalSeTaxCents + niitCents + additionalMedicareTaxCents;
+  const amtCents = computeForm1040AmtCents(input, taxableIncomeCents, regularAndLtcgTaxCents, ded);
+  const schedule2OtherTaxesCents = inc.seResult.totalSeTaxCents + niitCents + additionalMedicareTaxCents + amtCents;
   const totalTaxBeforeCreditsCents = regularAndLtcgTaxCents + schedule2OtherTaxesCents;
   const credits = computeCreditsStage({ input, pack, inc, totalTaxBeforeCreditsCents, nii });
   return {
     ded, seniorDeductionCents, qbi, taxableIncomeCents, regularAndLtcgTaxCents, niitCents, additionalMedicareTaxCents,
-    schedule2OtherTaxesCents, totalTaxBeforeCreditsCents, ...credits,
+    amtCents, schedule2OtherTaxesCents, totalTaxBeforeCreditsCents, ...credits,
   };
 }
 
@@ -259,7 +263,8 @@ function assembleResult(
     taxExemptInterestCents: inc.schedB.taxExemptInterestCents, ordinaryDividendsCents: inc.schedB.ordinaryDividendsCents,
     qualifiedDividendsCents: inc.schedB.qualifiedDividendsCents, iraDistributionsTaxableCents: inc.iraDistributionsTaxableCents,
     capitalGainOrLossCents: inc.schedD.deductibleOn1040Cents, scheduleCNetProfitCents: inc.schedC.netProfitCents,
-    scheduleENetIncomeCents: inc.schedE.totalScheduleECents, schedule1AdditionalIncomeCents: inc.schedule1AdditionalIncomeCents,
+    scheduleENetIncomeCents: inc.schedE.totalScheduleECents, scheduleFNetProfitCents: inc.schedF.netFarmProfitCents,
+    schedule1AdditionalIncomeCents: inc.schedule1AdditionalIncomeCents,
     totalIncomeCents: inc.totalIncomeCents, deductibleHalfSeTaxCents: inc.seResult.deductibleHalfCents,
     schedule1AdjustmentsCents: inc.schedule1AdjustmentsCents, agiCents: inc.agiCents,
     standardDeductionCents: tc.ded.standardDeductionCents, itemizedDeductionCents: tc.ded.itemizedDeductionCents,
@@ -267,7 +272,7 @@ function assembleResult(
     seniorDeductionCents: tc.seniorDeductionCents,
     qbiDeductionCents: tc.qbi.deductionCents, taxableIncomeCents: tc.taxableIncomeCents,
     regularAndLtcgTaxCents: tc.regularAndLtcgTaxCents, selfEmploymentTaxCents: inc.seResult.totalSeTaxCents,
-    niitCents: tc.niitCents, additionalMedicareTaxCents: tc.additionalMedicareTaxCents,
+    niitCents: tc.niitCents, additionalMedicareTaxCents: tc.additionalMedicareTaxCents, amtCents: tc.amtCents,
     schedule2OtherTaxesCents: tc.schedule2OtherTaxesCents, totalTaxBeforeCreditsCents: tc.totalTaxBeforeCreditsCents,
     childTaxCreditNonrefundableCents: tc.ctc.nonrefundableCents, saversCreditCents: tc.saversCreditCents,
     foreignTaxCreditCents: tc.foreignTaxCreditCents,

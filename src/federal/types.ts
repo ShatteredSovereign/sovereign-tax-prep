@@ -3,6 +3,8 @@
  */
 import type { Cents } from '../core/money.ts';
 import type { FilingStatus, FormPackMeta, TaxYear } from '../tax-packs/types.ts';
+import type { ScheduleFInput } from './schedule-f.ts';
+import type { Form6251Input } from './form-6251.ts';
 
 /** Type `FilingMode`. */
 export type FilingMode = 'diy' | 'cpa';
@@ -257,6 +259,7 @@ export interface Form1040Input {
   readonly form8606?: Form8606Input;
   readonly form8582?: Form8582Input;
   readonly form6781?: Form6781Input;
+  readonly scheduleF?: ScheduleFInput; readonly form6251?: Form6251Input;
   readonly form4797OrdinaryGainLossCents?: Cents;
   readonly otherIncomeCents?: Cents;
   readonly foreignTaxCreditCents?: Cents;
@@ -317,7 +320,7 @@ export interface Form1040Result {
   readonly iraDistributionsTaxableCents: Cents;
   readonly capitalGainOrLossCents: Cents;
   readonly scheduleCNetProfitCents: Cents;
-  readonly scheduleENetIncomeCents: Cents;
+  readonly scheduleENetIncomeCents: Cents; readonly scheduleFNetProfitCents: Cents;
   readonly schedule1AdditionalIncomeCents: Cents;
   readonly totalIncomeCents: Cents;
   readonly deductibleHalfSeTaxCents: Cents;
@@ -333,7 +336,7 @@ export interface Form1040Result {
   readonly regularAndLtcgTaxCents: Cents;
   readonly selfEmploymentTaxCents: Cents;
   readonly niitCents: Cents;
-  readonly additionalMedicareTaxCents: Cents;
+  readonly additionalMedicareTaxCents: Cents; readonly amtCents: Cents;
   readonly schedule2OtherTaxesCents: Cents;
   readonly totalTaxBeforeCreditsCents: Cents;
   readonly childTaxCreditNonrefundableCents: Cents;

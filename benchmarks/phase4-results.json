@@ -1,0 +1,365 @@
+{
+  "schema": "sovereign.phase4.benchmark.v1",
+  "deterministic": {
+    "counts": {
+      "k1Count": 100,
+      "k1PartnershipCount": 40,
+      "k1SCorpCount": 35,
+      "k1TrustCount": 25,
+      "form1099Count": 100,
+      "form1099BCount": 27,
+      "form1099DivCount": 20,
+      "form1099IntCount": 20,
+      "form1099MiscCount": 13,
+      "form1099NecCount": 7,
+      "form1099RCount": 7,
+      "form1099DaCount": 6,
+      "oilGasLosCount": 14,
+      "statementCount": 3,
+      "form1116LineCount": 120,
+      "documentCount": 339,
+      "traceLineCount": 18
+    },
+    "tieOuts": [
+      {
+        "name": "w2-wages",
+        "leftCents": 41000000,
+        "rightCents": 41000000,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-b-interest",
+        "leftCents": 608900,
+        "rightCents": 608900,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-b-dividends",
+        "leftCents": 1230400,
+        "rightCents": 1230400,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-c-net",
+        "leftCents": 10193700,
+        "rightCents": 10193700,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-e-net",
+        "leftCents": 26535748,
+        "rightCents": 26535748,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-e-raw-plus-pal",
+        "leftCents": 26535748,
+        "rightCents": 26535748,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-f-net",
+        "leftCents": 1450000,
+        "rightCents": 1450000,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-d-1040",
+        "leftCents": 528200,
+        "rightCents": 528200,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "total-income",
+        "leftCents": 82465548,
+        "rightCents": 82465548,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "agi",
+        "leftCents": 81523410,
+        "rightCents": 81523410,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "taxable-income",
+        "leftCents": 77953410,
+        "rightCents": 77953410,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "tax-before-credits",
+        "leftCents": 22347162,
+        "rightCents": 22347162,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "total-tax",
+        "leftCents": 22317262,
+        "rightCents": 22317262,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "payments",
+        "leftCents": 11233500,
+        "rightCents": 11233500,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "refund-owed-balance",
+        "leftCents": -11083762,
+        "rightCents": -11083762,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-2-components",
+        "leftCents": 1051140,
+        "rightCents": 1051140,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "w2-wages",
+        "leftCents": 48500000,
+        "rightCents": 48500000,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-b-interest",
+        "leftCents": 608900,
+        "rightCents": 608900,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-b-dividends",
+        "leftCents": 750400,
+        "rightCents": 750400,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-c-net",
+        "leftCents": 12542700,
+        "rightCents": 12542700,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-e-net",
+        "leftCents": 33415748,
+        "rightCents": 33415748,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-e-raw-plus-pal",
+        "leftCents": 33415748,
+        "rightCents": 33415748,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-f-net",
+        "leftCents": 2120000,
+        "rightCents": 2120000,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-d-1040",
+        "leftCents": 1286200,
+        "rightCents": 1286200,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "total-income",
+        "leftCents": 100212548,
+        "rightCents": 100212548,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "agi",
+        "leftCents": 99216459,
+        "rightCents": 99216459,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "taxable-income",
+        "leftCents": 95646459,
+        "rightCents": 95646459,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "tax-before-credits",
+        "leftCents": 28941223,
+        "rightCents": 28941223,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "total-tax",
+        "leftCents": 28911323,
+        "rightCents": 28911323,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "payments",
+        "leftCents": 14333500,
+        "rightCents": 14333500,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "refund-owed-balance",
+        "leftCents": -14577823,
+        "rightCents": -14577823,
+        "deltaCents": 0,
+        "ok": true
+      },
+      {
+        "name": "schedule-2-components",
+        "leftCents": 1326833,
+        "rightCents": 1326833,
+        "deltaCents": 0,
+        "ok": true
+      }
+    ],
+    "current": {
+      "agiCents": 99216459,
+      "taxableIncomeCents": 95646459,
+      "totalTaxCents": 28911323,
+      "refundCents": 0,
+      "amountOwedCents": 14577823,
+      "qbiDeductionCents": 0,
+      "niitCents": 391789,
+      "additionalMedicareTaxCents": 382866,
+      "amtCents": 0,
+      "scheduleFNetProfitCents": 2120000,
+      "form8582DisallowedLossCents": 0
+    },
+    "prior": {
+      "agiCents": 81523410,
+      "totalTaxCents": 22317262,
+      "palCarryforwardCents": 0
+    },
+    "form1116": {
+      "creditAllowedCents": 279500,
+      "unusedCarryforwardCents": 0,
+      "limitationByBasket": {
+        "passive": 784249,
+        "general": 218154,
+        "branch": 579902,
+        "951A": 220915
+      }
+    },
+    "form6251": {
+      "amtiCents": 99659959,
+      "exemptionCents": 13700000,
+      "taxableExcessCents": 85959959,
+      "tentativeMinimumTaxCents": 23590589,
+      "amtCents": 0
+    },
+    "form8995ADeductionCents": 4866680,
+    "form8582": {
+      "passiveIncomeCents": 7965100,
+      "passiveLossCents": 193200,
+      "priorYearSuspendedLossCents": 0,
+      "netPassiveCents": 7771900,
+      "magiCents": 99216459,
+      "specialAllowanceCents": 0,
+      "allowedPassiveLossCents": 193200,
+      "disallowedPassiveLossCents": 0,
+      "suspendedPassiveLossCarryforwardCents": 0,
+      "rentalAllowedCents": 0,
+      "k1PassiveAllowedCents": 0
+    },
+    "scheduleF": {
+      "farmName": "Calcasieu Rice Farm",
+      "principalProduct": "Rice",
+      "grossFarmIncomeCents": 5100000,
+      "totalFarmExpensesCents": 2980000,
+      "netFarmProfitCents": 2120000
+    },
+    "louisianaTaxCents": 2901494,
+    "texasTaxCents": 0,
+    "apportionment": [
+      {
+        "stateCode": "TX",
+        "sourceIncomeCents": 7937317,
+        "ratio": 0.08,
+        "catalogTopRate": "0%",
+        "taxCents": 0,
+        "method": "plugin"
+      },
+      {
+        "stateCode": "CA",
+        "sourceIncomeCents": 10913810,
+        "ratio": 0.11,
+        "catalogTopRate": "13.30% (+1% >$1M)",
+        "taxCents": 1451537,
+        "method": "catalog-apportionment"
+      },
+      {
+        "stateCode": "NY",
+        "sourceIncomeCents": 6945152,
+        "ratio": 0.07,
+        "catalogTopRate": "10.90%",
+        "taxCents": 757022,
+        "method": "catalog-apportionment"
+      },
+      {
+        "stateCode": "CO",
+        "sourceIncomeCents": 4960823,
+        "ratio": 0.05,
+        "catalogTopRate": "4.40% flat",
+        "taxCents": 218276,
+        "method": "catalog-apportionment"
+      }
+    ],
+    "yoy": {
+      "dropToZeroCount": 1,
+      "yoyVarianceCount": 11,
+      "newThisYearCount": 13,
+      "palCarryforwardInCents": 0,
+      "palCarryforwardOutCents": 0,
+      "ftcCarryforwardInCents": 0,
+      "ftcCarryforwardOutCents": 0
+    },
+    "workstationFormCount": 20,
+    "workstationBoxCount": 28,
+    "oilGasNetScheduleCCents": 5868400,
+    "oilGasNetScheduleECents": 5508148
+  },
+  "metrics": {
+    "elapsedMs": 72.03,
+    "peakRssMb": 66.3,
+    "docsPerSec": 4706.37,
+    "linesPerSec": 249.9,
+    "documentCount": 339,
+    "traceLineCount": 18,
+    "tieOutPass": true,
+    "repeatable": true
+  }
+}

@@ -21,3 +21,13 @@ Same command: npm run build && npm run benchmark.
 - **Deadline board**: 500 client returns across 7 return types and 8 workflow stages, building the board, partner review queue, and 14-day risk buckets.
 - **Client e-sign**: 500 joint Form 8879 packets created, signed by taxpayer and spouse, verified against the original document, plus 500 verifications against a one-byte-altered document that must be rejected.
 - Latest local run (Node.js v24, Linux): deadlineBoardMs 17.89, esignMs 90.26 (1,000 verifications), 500/500 valid packets accepted, 500/500 altered documents rejected, RSS 88.6 MB.
+
+## Phase 4 Obscene Master Return
+
+Reproducible command:
+
+```bash
+npm run benchmark:phase4
+```
+
+See [benchmarks/PHASE4_BENCHMARK.md](../benchmarks/PHASE4_BENCHMARK.md) for the latest recorded timings, document counts, and zero-cent tie-out assertions.
