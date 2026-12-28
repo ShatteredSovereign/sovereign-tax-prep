@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/ShatteredSovereign/sovereign-tax-prep/actions/workflows/ci.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-tax-prep/actions/workflows/ci.yml)
 [![PR Gate](https://github.com/ShatteredSovereign/sovereign-tax-prep/actions/workflows/pr-gate.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-tax-prep/actions/workflows/pr-gate.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: Source-Available](https://img.shields.io/badge/license-Source--Available-blue.svg)](LICENSE)
 
 Zero-dependency TypeScript US federal (`1040`, `1120-S`, `1065`, `1120`) and 50-state tax preparation engine, CLI (`stax`), and local Web UI, built for **Node.js**, **Grok Build**, standalone local use, and bolting into `sovereign-accounting` via `sovereign.module.v1`.
 
@@ -19,7 +19,7 @@ Zero-dependency TypeScript US federal (`1040`, `1120-S`, `1065`, `1120`) and 50-
 
 - **Zero Telemetry / Zero PII Hosting**: All calculations, Form 8879 e-sign packets, and MeF XML envelopes are generated strictly on your local machine. Infinite Systems LLC never receives or stores taxpayer PII.
 - **Transmission**: Plug into your CPA firm's own EFIN/transmitter or a licensed third-party MeF transmitter gateway via `MefTransmitterAdapter`.
-- **Decoupled Clickwrap Terms & Pre-Filing Attestation**: `TERMS_VERSION` is hashed with SHA-256 independently of the app version (AS-IS MIT disclaimer, $0 liability cap, not tax/legal advice, B2B/CPA firm indemnification under Infinite Systems LLC), paired with an explicit pre-filing review attestation and an **IRC § 7216** warning whenever a cloud BYOK AI endpoint is configured.
+- **Decoupled Clickwrap Terms & Pre-Filing Attestation**: `TERMS_VERSION` is hashed with SHA-256 independently of the app version (AS-IS disclaimer, $0 liability cap, not tax/legal advice, B2B/CPA firm indemnification under Infinite Systems LLC), paired with an explicit pre-filing review attestation and an **IRC § 7216** warning whenever a cloud BYOK AI endpoint is configured.
 
 ## Core Capabilities
 
@@ -40,6 +40,8 @@ Zero-dependency TypeScript US federal (`1040`, `1120-S`, `1065`, `1120`) and 50-
 
 7. **Busy-Season Deadline & Extension Tracker (src/deadlines/)**: Tracks client returns across federal and Louisiana statutory deadlines for calendar-year filers: Forms 1065/1120-S (Mar 15, extended Sep 15 via Form 7004), Forms 1040/1120/1041 (Apr 15, extended Oct 15 via Form 4868/7004), and Louisiana IT-540/IT-540B (May 15, extended Nov 15). Saturday, Sunday, and DC Emancipation Day rollovers are computed deterministically. Workflow stages run intake -> missing_docs -> in_prep -> partner_review -> awaiting_8879 -> ready_to_efile -> filed / extended, with per-client missing-document checklists and blocker counts, an explicit signing partner / preparer / reviewer ownership chain, a filterable partner review queue, and overdue / due-within-N-days risk buckets. generateExtensionDraft produces structured Form 4868, Form 7004, and Louisiana R-2868 draft payloads in exact integer cents and states that an extension to file is not an extension to pay. CLI: stax deadlines due|board|review|risk|extension.
 8. **Zero-SaaS Client E-Signature Packets (src/esign/packet-engine.ts)**: Portable, tamper-evident packets for Form 8879, engagement letters, IRC section 7216 consents, and Louisiana IT-8453. Each packet is bound to the SHA-256 of the exact document bytes and records taxpayer/spouse signer slots, the 5-digit ERO PIN and optional Self-Select PINs, and an expiry. recordClientSignature requires explicit ESIGN/UETA consent and records the identity method (in_person, knowledge_based, prior_year_agi, returning_client_pin) in a hash-chained certificate. verifyEsignPacket(packet, currentDocumentBytes) (also verifyClientEsignPacket) fails closed if the document changed by even one byte, a required signer is missing (including the spouse on a joint packet), the packet expired, or it was revoked. evaluateEfileSignaturePreflight blocks e-file readiness for a return that requires Form 8879 unless that verification returns valid: true. The earlier Pub 1345 engine and its boolean verifyEsignPacket(packet) are unchanged. CLI: stax esign create|sign|verify|revoke|preflight.
+
+> **Source-Available for public code audit, math verification, and non-commercial evaluation.** This repository is part of Sovereign Suite, which is commercial software, not a free MIT npm package. For production or commercial use, get the official Sovereign Suite desktop installer and a license at https://infinitesystems.org.
 
 ## Quick Start
 
@@ -81,7 +83,7 @@ See [docs/BENCHMARK.md](docs/BENCHMARK.md) for reproducible throughput and memor
 
 ## Part of Infinite Systems
 
-Sovereign Tax Prep is a desktop-first tax preparation module with **BYOK AI**. This repository is the MIT source. If you connect an AI provider, you supply your own key.
+Sovereign Tax Prep is a desktop-first tax preparation module with **BYOK AI**. This repository is the public, source-available source. If you connect an AI provider, you supply your own key.
 
 - [Desktop product page](https://infinitesystems.org/products/tax-prep)
 - [Live interactive browser sandbox](https://infinitesystems.org/demo/tax-prep): no signup required
@@ -91,4 +93,6 @@ Sovereign Tax Prep is a desktop-first tax preparation module with **BYOK AI**. T
 
 ## License
 
-MIT © 2026 Infinite Systems LLC (Tyler Tolbert)
+**Source-Available (Infinite Systems Commercial License)** — public and auditable for inspection and math verification; production/commercial use requires a Sovereign Suite license from https://infinitesystems.org.
+
+Copyright (c) 2026 Infinite Systems, LLC. See [LICENSE](LICENSE).
