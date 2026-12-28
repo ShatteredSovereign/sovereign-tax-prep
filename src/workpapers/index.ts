@@ -30,6 +30,8 @@ export type {
   WorkpaperRow,
   WorkpaperRowStatus,
 } from './types.ts';
+export type { ReturnFace, ReturnFaceDependent, ReturnFacePerson, ReturnFacePreparer } from './return-face.ts';
+export { buildReturnFace } from './return-face.ts';
 export { applyOverrideAmount, assertCrossFoot, columnsCrossFoot, crossFootColumns, footWorkpaperRows, totalsCrossFoot } from './crossfoot.ts';
 export { pendingReviewAdjustments, recordOverrideAdjustment, recordWorkpaperAudit, type RecordAdjustmentInput } from './adjustments.ts';
 export { classifyDrillDown, isPassThroughDrillDown } from './drilldown.ts';
@@ -66,6 +68,7 @@ export {
   buildSampleGovernmentFormWorkstation,
   type WorkstationBuildInput,
 } from './government-form.ts';
+export { buildWorkstationBoxes, countBoxesForForm } from './government-form-boxes.ts';
 export {
   SAMPLE_TALENT_STATEMENT,
   sampleForm1116Lines,

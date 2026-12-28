@@ -1,42 +1,88 @@
 /**
- * Government Form workstation HTML: actual IRS form view, glass-box workpapers,
- * Form 1116 table, statement mapping, Oil & Gas LOS, and PY compare.
+ * Government Form workstation HTML: CPA shell, IRS paper sheets, and drill-down drawer.
  */
-export function renderGovernmentFormPanelHtml(): string {
+import { renderIrsForm1040Html } from './irs-form-1040-html.ts';
+import { renderIrsScheduleSheetsHtml, renderIrsSupportViewsHtml } from './irs-form-html.ts';
+
+function navItem(id: string, label: string): string {
+  return `<button type="button" class="gov-nav-item" data-form="${id}"><span class="gov-nav-dot empty" data-dot="${id}"></span>${label}</button>`;
+}
+
+function formNavigator(): string {
   return [
-    '<section id="panel-govform" class="hidden">',
-    '<div class="card"><div class="item-head">',
-    '<div><h2 style="margin:0;">Government Form Workstation</h2>',
-    '<div class="mono">Work directly on Form 1040 and schedules · Double-click a box to drill down · No interview forms</div></div>',
-    '<div class="actions">',
-    '<select id="gf-form" aria-label="Government form"></select>',
-    '<label class="mono" style="display:inline-flex;align-items:center;gap:5px;"><input id="gf-py-toggle" type="checkbox" checked /> PY column</label>',
+    '<nav id="gf-nav" class="gov-nav" aria-label="Return forms">',
+    '<h2>Return Forms</h2>',
+    '<div class="gov-nav-group">',
+    navItem('1040', 'Form 1040'),
+    '</div>',
+    '<div class="gov-nav-group"><button type="button" class="gov-nav-label" data-group="schedules">Schedules</button>',
+    navItem('sch1', 'Schedule 1'),
+    navItem('sch2', 'Schedule 2'),
+    navItem('sch3', 'Schedule 3'),
+    navItem('schA', 'Schedule A'),
+    navItem('schB', 'Schedule B'),
+    navItem('schC', 'Schedule C'),
+    navItem('schD', 'Schedule D'),
+    navItem('schE', 'Schedule E'),
+    navItem('schF', 'Schedule F'),
+    navItem('schSE', 'Schedule SE'),
+    '</div>',
+    '<div class="gov-nav-group"><button type="button" class="gov-nav-label" data-group="forms">Forms</button>',
+    navItem('f1116', 'Form 1116'),
+    navItem('f4562', 'Form 4562'),
+    navItem('f4797', 'Form 4797'),
+    navItem('f6251', 'Form 6251'),
+    navItem('f8582', 'Form 8582'),
+    navItem('f8949', 'Form 8949'),
+    navItem('f8959', 'Form 8959'),
+    navItem('f8960', 'Form 8960'),
+    navItem('f8995A', 'Form 8995-A'),
+    '</div>',
+    '<div class="gov-nav-group"><button type="button" class="gov-nav-label" data-group="support">Supporting Input / Statements</button>',
+    navItem('los', 'Oil &amp; Gas LOS'),
+    navItem('statements', 'Non-Standard Statements'),
+    navItem('cpa-queue', 'CPA Review Queue'),
+    '</div></nav>',
+  ].join('');
+}
+
+function toolbar(): string {
+  return [
+    '<div class="gov-toolbar">',
+    '<div class="gov-title" id="gf-form-title">Form 1040</div>',
+    '<label class="mono" style="display:inline-flex;align-items:center;gap:5px;color:#d7deea;"><input id="gf-py-toggle" type="checkbox" checked /> PY Column</label>',
     '<button id="gf-compare-btn" type="button" class="btn-sm">Side-by-Side PY Compare</button>',
     '<button id="gf-split-btn" type="button" class="btn-sm">Split Pane</button>',
     '<button id="gf-popout-form" type="button" class="btn-sm">Pop-out Form</button>',
     '<button id="gf-popout-wp" type="button" class="btn-sm">Pop-out Workpaper</button>',
     '<button id="gf-popout-src" type="button" class="btn-sm">Pop-out Source</button>',
     '<button id="gf-export-xlsx" type="button" class="btn-accent btn-sm">Export Workpaper Binder (.xlsx)</button>',
+    '<span id="gf-review-badge" class="pill">Override review: clear</span>',
+    '<select id="gf-form" class="hidden" aria-label="Government form"></select>',
+    '</div>',
+  ].join('');
+}
+
+/** Render the Government Form workstation panel. */
+export function renderGovernmentFormPanelHtml(): string {
+  return [
+    '<section id="panel-govform" class="hidden">',
+    '<div class="card" style="padding:10px;">',
+    '<div class="item-head"><div><h2 style="margin:0;">Government Form Workstation</h2>',
+    '<div class="mono">Work directly on the IRS form · Double-click a box to drill down · No interview forms</div></div></div>',
+    toolbar(),
+    '<div id="gf-shell" class="gov-shell gov-drawer-closed">',
+    formNavigator(),
+    '<div id="gf-form-pane" class="gov-desk">',
+    '<div id="gf-boxes">',
+    renderIrsForm1040Html(),
+    renderIrsScheduleSheetsHtml(),
+    renderIrsSupportViewsHtml(),
     '</div></div>',
-    '<div id="gf-review-badge" class="mono">Override review badge: clear</div>',
-    '<div id="gf-shell" class="gov-shell" style="margin-top:12px;">',
-    '<div id="gf-form-pane" class="gov-form-paper"><h3 id="gf-form-title">Form 1040</h3><div id="gf-boxes"></div></div>',
-    '<div id="gf-detail-pane" class="card"><h2 id="gf-detail-title">Drill-down</h2><div id="gf-detail" class="mono">Select a government-form box.</div></div>',
+    '<aside id="gf-detail-pane" class="gov-drawer hidden"><h2 id="gf-detail-title">Glass-Box Workpaper</h2>',
+    '<div id="gf-detail" class="mono">Double-click a government-form box to drill down.</div></aside>',
     '</div>',
     '<div id="gf-compare" class="gov-compare hidden"></div>',
-    '<div class="card" style="margin-top:12px;"><h2>Unified Form 1116 FTC Reconciliation</h2>',
-    '<div class="mono">Basket → Country (incl. RIC) → Source · PY | Auto-Flow | Override | Delta | Final · 10-year carryforwards</div>',
-    '<div id="gf-1116"></div></div>',
-    '<div class="card"><h2>Oil &amp; Gas Lease Operating Statements</h2><div id="gf-los"></div></div>',
-    '<div class="card"><h2>Non-Standard Statement Mapping</h2>',
-    '<div class="form-grid"><div class="field"><label for="gf-payer">Payer</label><input id="gf-payer" value="Crescent Talent LLC" /></div>',
-    '<div class="field"><label for="gf-map-field">Tax field</label><input id="gf-map-field" value="scheduleC.grossReceiptsCents" /></div></div>',
-    '<textarea id="gf-statement" rows="5" style="width:100%"></textarea>',
-    '<div class="actions" style="margin-top:8px;"><button id="gf-tokenize" type="button" class="btn-sm">Tokenize Statement</button>',
-    '<button id="gf-save-template" type="button" class="btn-sm">Save Payer Template</button></div>',
-    '<div id="gf-tokens" style="margin-top:8px;"></div><div id="gf-templates" class="mono"></div></div>',
-    '<div class="card"><h2>CPA Review Queue — Override Adjustments</h2><div id="gf-review-queue" class="mono">No override adjustments.</div></div>',
-    '<div class="card"><h2>Workpaper Binder Audit</h2><div id="gf-audit" class="mono">No workpaper audit events.</div></div>',
     '</div></section>',
   ].join('');
 }

@@ -9,6 +9,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 ### Features
 
 - Added a Government Form workstation so preparers work directly on Form 1040, Schedules A–F/SE/1–3, and Forms 1116/4562/4797/6251/8582/8949/8959/8960/8995-A, with 3-tier adaptive drill-down, split-pane and pop-out multi-monitor sync, PY | Auto-Flow | Override | Delta | Final workpapers, prior-year compare, unified Form 1116 reconciliation, click-to-map payer templates, and Oil & Gas LOS mapping.
+- Rebuilt the Government Form Workstation as a CPA shell with a left form navigator, authentic IRS paper facsimiles (Form 1040 pages 1–2 and schedules/forms), and a contextual right drill-down drawer so workpapers no longer stack under the return.
 - Updated in-app Terms of Use and printable copies to cite the Infinite Systems Source-Available License 1.0.
 - Added Form 1120-S / Form 1065 Schedule L beginning and ending balance sheets with an integer-cent Assets = Liabilities + Equity tie-out flag and diagnostics.
 - Added Form 1120-S Schedule M-2 AAA / OAA / PTI rollforward with IRC §1368 distribution ordering.

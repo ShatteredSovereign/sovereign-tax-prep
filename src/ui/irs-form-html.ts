@@ -1,0 +1,163 @@
+/**
+ * Authentic IRS paper-sheet HTML fragments for Form 1040, schedules, and supporting views.
+ */
+import { escapeHtml } from './brand.ts';
+
+/** One numbered IRS line rendered with a dotted leader and fillable amount box. */
+export interface IrsLineSpec {
+  readonly line: string;
+  readonly label: string;
+  readonly boxId: string;
+  readonly emph?: boolean;
+}
+
+function amountCells(boxId: string): string {
+  return `<span class="irs-py py-col" data-py="${escapeHtml(boxId)}"></span><span class="irs-amt" data-box="${escapeHtml(boxId)}"></span>`;
+}
+
+/** Render one official IRS numbered line with PY and current-year boxes. */
+export function irsLine(spec: IrsLineSpec): string {
+  const emph = spec.emph === true ? ' emph' : '';
+  return `<div class="irs-line${emph}" data-box-row="${escapeHtml(spec.boxId)}"><span class="ln">${escapeHtml(spec.line)}</span><span class="lbl">${escapeHtml(spec.label)}</span>${amountCells(spec.boxId)}</div>`;
+}
+
+function irsLines(specs: readonly IrsLineSpec[]): string {
+  return specs.map(irsLine).join('');
+}
+
+function masthead(formNo: string, title: string, year: string, extraLeft = ''): string {
+  return [
+    '<hr class="irs-rule" />',
+    '<div class="irs-mast">',
+    `<div><div class="irs-form-kicker">Form</div><div class="irs-form-no">${escapeHtml(formNo)}</div>${extraLeft}</div>`,
+    `<div class="irs-dept">Department of the Treasury—Internal Revenue Service<strong>${escapeHtml(title)}</strong></div>`,
+    `<div><div class="irs-year">${escapeHtml(year)}</div><div class="irs-omb">OMB No. 1545-0074</div><div class="irs-use-only">IRS Use Only—Do not write or staple in this space.</div></div>`,
+    '</div>',
+  ].join('');
+}
+
+function scheduleMast(schedule: string, title: string, year: string): string {
+  return [
+    '<hr class="irs-rule" />',
+    '<div class="irs-mast">',
+    `<div><div class="irs-form-kicker">${escapeHtml(schedule)}</div><div class="irs-form-no" style="font-size:18px;">(Form 1040)</div></div>`,
+    `<div class="irs-dept">Department of the Treasury—Internal Revenue Service<strong>${escapeHtml(title)}</strong><div>Attach to Form 1040.</div></div>`,
+    `<div><div class="irs-year">${escapeHtml(year)}</div><div class="irs-omb">OMB No. 1545-0074</div></div>`,
+    '</div>',
+  ].join('');
+}
+
+function sheet(formId: string, header: string, sections: readonly { readonly title: string; readonly lines: readonly IrsLineSpec[] }[]): string {
+  const body = sections.map((sec) => `<div class="irs-sec">${escapeHtml(sec.title)}</div>${irsLines(sec.lines)}`).join('');
+  return `<article class="irs-sheet" data-form-sheet="${escapeHtml(formId)}" style="display:none">${header}${body}<div class="irs-foot"><span>${escapeHtml(formId)}</span><span>2025</span></div></article>`;
+}
+
+function L(formId: string, line: string, label: string, emph = false): IrsLineSpec {
+  return { line, label, boxId: `${formId}:${line}`, emph };
+}
+
+function renderSchedules123Html(): string {
+  return [
+    sheet('sch1', scheduleMast('SCHEDULE 1', 'Additional Income and Adjustments to Income', '2025'), [
+      { title: 'Part I — Additional Income', lines: [L('sch1', '1', 'Taxable refunds, credits, or offsets of state and local income taxes'), L('sch1', '2a', 'Alimony received'), L('sch1', '3', 'Business income or (loss). Attach Schedule C'), L('sch1', '4', 'Other gains or (losses). Attach Form 4797'), L('sch1', '5', 'Rental real estate, royalties, partnerships, S corporations, trusts, etc.'), L('sch1', '6', 'Farm income or (loss). Attach Schedule F'), L('sch1', '7', 'Unemployment compensation'), L('sch1', '8z', 'Other income'), L('sch1', '9', 'Total other income'), L('sch1', '10', 'Additional income. Combine lines 1 through 7 and 9', true)] },
+      { title: 'Part II — Adjustments to Income', lines: [L('sch1', '11', 'Educator expenses'), L('sch1', '13', 'Health savings account deduction'), L('sch1', '15', 'Deductible part of self-employment tax'), L('sch1', '17', 'Self-employed health insurance deduction'), L('sch1', '20', 'IRA deduction'), L('sch1', '21', 'Student loan interest deduction'), L('sch1', '26', 'Adjustments to income', true)] },
+    ]),
+    sheet('sch2', scheduleMast('SCHEDULE 2', 'Additional Taxes', '2025'), [
+      { title: 'Part I — Tax', lines: [L('sch2', '1', 'Additions to tax'), L('sch2', '2', 'Alternative minimum tax. Attach Form 6251'), L('sch2', '3', 'Add lines 1 and 2', true)] },
+      { title: 'Part II — Other Taxes', lines: [L('sch2', '4', 'Self-employment tax. Attach Schedule SE'), L('sch2', '11', 'Additional Medicare Tax. Attach Form 8959'), L('sch2', '12', 'Net investment income tax. Attach Form 8960'), L('sch2', '21', 'Total other taxes', true)] },
+    ]),
+    sheet('sch3', scheduleMast('SCHEDULE 3', 'Additional Credits and Payments', '2025'), [
+      { title: 'Part I — Nonrefundable Credits', lines: [L('sch3', '1', 'Foreign tax credit. Attach Form 1116 if required'), L('sch3', '2', 'Credit for child and dependent care expenses'), L('sch3', '3', 'Education credits from Form 8863'), L('sch3', '4', 'Retirement savings contributions credit'), L('sch3', '6z', 'Other nonrefundable credits'), L('sch3', '8', 'Total nonrefundable credits', true)] },
+      { title: 'Part II — Other Payments and Refundable Credits', lines: [L('sch3', '9', 'Net premium tax credit. Attach Form 8962'), L('sch3', '15', 'Total other payments and refundable credits', true)] },
+    ]),
+  ].join('');
+}
+
+function renderSchedulesAtoCHtml(): string {
+  return [
+    sheet('schA', scheduleMast('SCHEDULE A', 'Itemized Deductions', '2025'), [
+      { title: 'Medical and Dental Expenses', lines: [L('schA', '1', 'Medical and dental expenses'), L('schA', '2', 'Amount from Form 1040, line 11'), L('schA', '4', 'Subtract line 3 from line 1')] },
+      { title: 'Taxes You Paid', lines: [L('schA', '5a', 'State and local income taxes or general sales taxes'), L('schA', '5e', 'Add lines 5a through 5d'), L('schA', '7', 'Add lines 5e and 6')] },
+      { title: 'Interest You Paid / Gifts to Charity', lines: [L('schA', '8a', 'Home mortgage interest and points reported on Form 1098'), L('schA', '8e', 'Add lines 8a through 8c'), L('schA', '10', 'Add lines 8e and 9'), L('schA', '11', 'Gifts by cash or check'), L('schA', '14', 'Add lines 11 through 13'), L('schA', '17', 'Total itemized deductions', true)] },
+    ]),
+    sheet('schB', scheduleMast('SCHEDULE B', 'Interest and Ordinary Dividends', '2025'), [
+      { title: 'Part I — Interest', lines: [L('schB', '2', 'Add the amounts on line 1'), L('schB', '4', 'Subtract line 3 from line 2', true)] },
+      { title: 'Part II — Ordinary Dividends', lines: [L('schB', '6', 'Add the amounts on line 5', true)] },
+    ]),
+    sheet('schC', scheduleMast('SCHEDULE C', 'Profit or Loss From Business', '2025'), [
+      { title: 'Part I — Income', lines: [L('schC', '1', 'Gross receipts or sales'), L('schC', '2', 'Returns and allowances'), L('schC', '3', 'Subtract line 2 from line 1'), L('schC', '5', 'Gross profit'), L('schC', '7', 'Gross income', true)] },
+      { title: 'Part II — Expenses / Net Profit', lines: [L('schC', '28', 'Total expenses'), L('schC', '31', 'Net profit or (loss)', true)] },
+    ]),
+  ].join('');
+}
+
+function renderSchedulesDtoSeHtml(): string {
+  return [
+    sheet('schD', scheduleMast('SCHEDULE D', 'Capital Gains and Losses', '2025'), [
+      { title: 'Part III — Summary', lines: [L('schD', '7', 'Net short-term capital gain or (loss)'), L('schD', '15', 'Net long-term capital gain or (loss)'), L('schD', '16', 'Combine lines 7 and 15', true), L('schD', '21', 'Allowable capital loss')] },
+    ]),
+    sheet('schE', scheduleMast('SCHEDULE E', 'Supplemental Income and Loss', '2025'), [
+      { title: 'Part I — Income or Loss From Rental Real Estate and Royalties', lines: [L('schE', '3', 'Rents received'), L('schE', '20', 'Total expenses'), L('schE', '26', 'Total rental real estate and royalty income or (loss)', true)] },
+    ]),
+    sheet('schF', scheduleMast('SCHEDULE F', 'Profit or Loss From Farming', '2025'), [
+      { title: 'Farm Income and Expenses', lines: [L('schF', '9', 'Gross income'), L('schF', '33', 'Total expenses'), L('schF', '34', 'Net farm profit or (loss)', true)] },
+    ]),
+    sheet('schSE', scheduleMast('SCHEDULE SE', 'Self-Employment Tax', '2025'), [
+      { title: 'Self-Employment Tax', lines: [L('schSE', '2', 'Net profit or (loss) from Schedule C'), L('schSE', '4a', 'Multiply line 3 by 92.35%'), L('schSE', '12', 'Self-employment tax', true), L('schSE', '13', 'Deduction for one-half of self-employment tax')] },
+    ]),
+  ].join('');
+}
+
+/** Render every schedule and supplemental form as an IRS paper sheet. */
+export function renderIrsScheduleSheetsHtml(): string {
+  return [renderSchedules123Html(), renderSchedulesAtoCHtml(), renderSchedulesDtoSeHtml(), renderSupplementalFormsHtml()].join('');
+}
+
+function renderSupplementalFormsHtml(): string {
+  return [
+    sheet('f1116', masthead('1116', 'Foreign Tax Credit', '2025'), [
+      { title: 'Part I / Part II / Part III', lines: [L('f1116', '1a', 'Gross income from sources within the country'), L('f1116', '6', 'Total deductions'), L('f1116', '8', 'Foreign taxes paid or accrued'), L('f1116', '14', 'Total foreign taxes available for credit'), L('f1116', '21', 'Limitation'), L('f1116', '24', 'Foreign tax credit', true), L('f1116', 'credit', 'Credit allowed (workpaper tie-out)', true)] },
+    ]),
+    '<div class="f1116-recon" data-form-sheet="f1116" style="display:none"><h3 style="margin:0 0 6px;">Unified Form 1116 FTC Reconciliation Workpaper</h3><div class="mono" style="color:#333;margin-bottom:6px;">Basket → Country (incl. RIC) → Source · PY | Auto-Flow | Override | Delta | Final · 10-year carryforwards</div><div id="gf-1116"></div></div>',
+    sheet('f4562', masthead('4562', 'Depreciation and Amortization', '2025'), [
+      { title: 'Part I / II / III', lines: [L('f4562', '12', 'Section 179 expense deduction'), L('f4562', '14', 'Special depreciation allowance'), L('f4562', '22', 'Total depreciation', true)] },
+    ]),
+    sheet('f4797', masthead('4797', 'Sales of Business Property', '2025'), [
+      { title: 'Part II — Ordinary Gains and Losses', lines: [L('f4797', '17', 'Combine lines 10 through 16. Ordinary gain or (loss)', true)] },
+    ]),
+    sheet('f6251', masthead('6251', 'Alternative Minimum Tax—Individuals', '2025'), [
+      { title: 'Part I / Part II', lines: [L('f6251', '4', 'Alternative minimum taxable income'), L('f6251', '11', 'Tentative minimum tax', true)] },
+    ]),
+    sheet('f8582', masthead('8582', 'Passive Activity Loss Limitations', '2025'), [
+      { title: 'Part II — Special Allowance / Allowed Loss', lines: [L('f8582', '11', 'Allowed passive loss', true)] },
+    ]),
+    sheet('f8949', masthead('8949', 'Sales and Other Dispositions of Capital Assets', '2025'), [
+      { title: 'Totals', lines: [L('f8949', 'gain', 'Net gain or (loss)', true)] },
+    ]),
+    sheet('f8959', masthead('8959', 'Additional Medicare Tax', '2025'), [
+      { title: 'Part V', lines: [L('f8959', '18', 'Additional Medicare Tax', true)] },
+    ]),
+    sheet('f8960', masthead('8960', 'Net Investment Income Tax', '2025'), [
+      { title: 'Part III — Tax Computation', lines: [L('f8960', '17', 'Net investment income tax', true)] },
+    ]),
+    sheet('f8995A', masthead('8995-A', 'Qualified Business Income Deduction', '2025'), [
+      { title: 'Qualified Business Income Deduction', lines: [L('f8995A', '39', 'Qualified business income deduction', true)] },
+    ]),
+  ].join('');
+}
+
+/** Supporting input / statement / CPA queue views that live in the form navigator. */
+export function renderIrsSupportViewsHtml(): string {
+  return [
+    '<article class="support-sheet" data-form-sheet="los" style="display:none"><h2>Oil &amp; Gas Lease Operating Statements</h2><div id="gf-los"></div></article>',
+    '<article class="support-sheet" data-form-sheet="statements" style="display:none"><h2>Non-Standard Statement Mapping</h2>',
+    '<div class="form-grid"><div class="field"><label for="gf-payer">Payer</label><input id="gf-payer" value="Crescent Talent LLC" /></div>',
+    '<div class="field"><label for="gf-map-field">Tax field</label><input id="gf-map-field" value="scheduleC.grossReceiptsCents" /></div></div>',
+    '<textarea id="gf-statement" rows="5" style="width:100%"></textarea>',
+    '<div class="actions" style="margin-top:8px;"><button id="gf-tokenize" type="button" class="btn-sm">Tokenize Statement</button>',
+    '<button id="gf-save-template" type="button" class="btn-sm">Save Payer Template</button></div>',
+    '<div id="gf-tokens" style="margin-top:8px;"></div><div id="gf-templates" class="mono"></div></article>',
+    '<article class="support-sheet" data-form-sheet="cpa-queue" style="display:none"><h2>CPA Review Queue — Override Adjustments</h2><div id="gf-review-queue" class="mono">No override adjustments.</div>',
+    '<h2 style="margin-top:16px;">Workpaper Binder Audit</h2><div id="gf-audit" class="mono">No workpaper audit events.</div></article>',
+  ].join('');
+}

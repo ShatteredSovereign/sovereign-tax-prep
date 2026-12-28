@@ -255,9 +255,9 @@ describe('Government Form workstation HTTP routes', () => {
       assert.ok(popSrc.includes('Source Document'));
       assert.ok(popForm.includes('Government Form'));
       assert.ok(popForm.includes('.gov-shell'));
-      assert.ok(popForm.includes('PRIOR YEAR'));
-      assert.ok(popForm.includes('CURRENT YEAR'));
-      assert.ok(popForm.includes('grid-template-columns:5.5rem minmax(0,1fr) 8.5rem 8.5rem 8rem'));
+      assert.ok(popForm.includes('U.S. Individual Income Tax Return'));
+      assert.ok(popForm.includes('Form 1040 (2025)'));
+      assert.ok(popForm.includes('irs-sheet'));
     } finally {
       await server.close();
       rmSync(dir, { recursive: true, force: true });
