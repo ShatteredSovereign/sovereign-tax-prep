@@ -7,7 +7,14 @@
 import { isCalendarDate } from '../core/identity.ts';
 import { fail } from '../core/errors.ts';
 import type { Cents } from '../core/money.ts';
+import { securitiesAreSubstantiallyIdentical } from './security-identity.ts';
 import type { Form1099B, OpenSecurityLotInput } from './types.ts';
+
+export {
+  normalizeSecurityDescription,
+  securitiesAreSubstantiallyIdentical,
+  type SecurityIdentity,
+} from './security-identity.ts';
 
 const WASH_WINDOW_DAYS = 30;
 const MS_PER_DAY = 86_400_000;
@@ -45,6 +52,9 @@ interface MutableLot {
   term: 'short' | 'long';
   basisReportedToIrs: boolean;
   soldIndex: number | null;
+  ticker?: string;
+  cusip?: string;
+  isin?: string;
 }
 
 function utcDay(iso: string, field: string): number {
@@ -55,8 +65,15 @@ function utcDay(iso: string, field: string): number {
   return Date.UTC(year, month - 1, day) / MS_PER_DAY;
 }
 
-function lotKey(description: string): string {
-  return description.trim().toUpperCase();
+function copyIdentifiers(row: { readonly ticker?: string; readonly cusip?: string; readonly isin?: string }): Pick<
+  MutableLot,
+  'ticker' | 'cusip' | 'isin'
+> {
+  return {
+    ...(row.ticker !== undefined ? { ticker: row.ticker } : {}),
+    ...(row.cusip !== undefined ? { cusip: row.cusip } : {}),
+    ...(row.isin !== undefined ? { isin: row.isin } : {}),
+  };
 }
 
 function rawGain(lot: MutableLot): Cents {
@@ -76,6 +93,7 @@ function toMutableSold(row: Form1099B, index: number): MutableLot {
     term: row.term,
     basisReportedToIrs: row.basisReportedToIrs,
     soldIndex: index,
+    ...copyIdentifiers(row),
   };
 }
 
@@ -91,6 +109,7 @@ function toMutableOpen(row: OpenSecurityLotInput): MutableLot {
     term: 'short',
     basisReportedToIrs: false,
     soldIndex: null,
+    ...copyIdentifiers(row),
   };
 }
 
@@ -100,7 +119,7 @@ function withinWashWindow(saleDay: number, acquireDay: number): boolean {
 
 function isReplacementCandidate(sold: MutableLot, candidate: MutableLot, soldIdx: number, candIdx: number): boolean {
   if (soldIdx === candIdx) return false;
-  if (lotKey(sold.description) !== lotKey(candidate.description)) return false;
+  if (!securitiesAreSubstantiallyIdentical(sold, candidate)) return false;
   if (candidate.quantity <= 0) return false;
   if (sold.dateSold === null) return false;
   const saleDay = utcDay(sold.dateSold, 'dateSold');
@@ -185,6 +204,7 @@ export function detectWashSales(
       dateAcquired: lot.dateAcquired,
       costBasisCents: lot.costBasisCents,
       quantity: lot.quantity,
+      ...copyIdentifiers(lot),
     })),
     totalDisallowedCents,
   };

@@ -36,6 +36,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Bug fixes
 
+- IRC §1091 wash-sale matching now treats replacement lots as substantially identical when descriptions differ only by case, whitespace, or trailing lot annotations such as `(replacement shares)`, and prefers explicit ticker / CUSIP / ISIN identifiers when both lots carry them.
 - Form 1120-S CLI mapping now keeps `distributionsCents` (entity total or per-shareholder) so Schedule K-1 Box 16D reports actual distributions instead of `$0.00`.
 - Form 1065 K-1 Box 19A reports actual per-partner distributions when supplied and falls back to ownership-percentage pro-rata only when the input has a single aggregate distribution.
 - Tax-exempt interest is routed to K-1 Box 16A (1120-S) / Box 18A (1065) and Form 1040 line 2a; it is never included in taxable interest.
