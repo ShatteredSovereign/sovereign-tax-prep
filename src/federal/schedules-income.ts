@@ -43,6 +43,9 @@ export interface ScheduleDResult {
   readonly longTermCarryforwardCents: Cents;
   readonly form6781: Form6781Result | null;
   readonly washSaleDisallowedCents: Cents;
+  readonly brokerWashSaleDisallowedCents: Cents;
+  readonly inferredWashSaleDisallowedCents: Cents;
+  readonly marketDiscountInterestCents: Cents;
 }
 
 /** Type `ScheduleEResult`. */
@@ -138,7 +141,14 @@ export function computeScheduleD(input: Form1040Input, pack: FederalTaxPack, cap
   const netLongTermCents = ltCurrent - priorLt;
   const combinedGainOrLossCents = netShortTermCents + netLongTermCents;
   const lossLimit = input.filingStatus === 'mfs' ? pack.capitalLossLimitMfsCents : pack.capitalLossLimitDefaultCents;
-  const extras = { form8949: rows, form6781, washSaleDisallowedCents: washed.totalDisallowedCents };
+  const extras = {
+    form8949: rows,
+    form6781,
+    washSaleDisallowedCents: washed.totalDisallowedCents,
+    brokerWashSaleDisallowedCents: washed.brokerWashSaleDisallowedCents,
+    inferredWashSaleDisallowedCents: washed.inferredWashSaleDisallowedCents,
+    marketDiscountInterestCents: washed.marketDiscountInterestCents,
+  };
 
   if (combinedGainOrLossCents >= 0) {
     return {
@@ -164,7 +174,15 @@ function buildCapitalLossResult(p: {
   readonly netLongTermCents: Cents;
   readonly combinedGainOrLossCents: Cents;
   readonly lossLimit: Cents;
-}): Omit<ScheduleDResult, 'form8949' | 'form6781' | 'washSaleDisallowedCents'> {
+}): Omit<
+  ScheduleDResult,
+  | 'form8949'
+  | 'form6781'
+  | 'washSaleDisallowedCents'
+  | 'brokerWashSaleDisallowedCents'
+  | 'inferredWashSaleDisallowedCents'
+  | 'marketDiscountInterestCents'
+> {
   const deductibleLoss = Math.min(Math.abs(p.combinedGainOrLossCents), p.lossLimit);
   const excessLoss = Math.abs(p.combinedGainOrLossCents) - deductibleLoss;
   const stLossPart = p.netShortTermCents < 0 ? Math.abs(p.netShortTermCents) : 0;
