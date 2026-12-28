@@ -23,6 +23,10 @@ import {
   normalizeCountryCode,
   parseMoneyTokenToCents,
   pyVarianceFlags,
+  sideBySideAmount,
+  markRowLifecycle,
+  pendingReviewAdjustments,
+  recordWorkpaperAudit,
   readXlsxArchiveEntries,
   recordOverrideAdjustment,
   renderPrintableReturnHtml,
@@ -95,6 +99,27 @@ describe('Government Form workpapers, Form 1116, mapping, and LOS', () => {
     assert.equal(adj.deltaCents, dollars(500));
     assert.deepEqual(pyVarianceFlags(dollars(420), 0), ['drop_to_zero', 'yoy_variance']);
     assert.ok(pyVarianceFlags(dollars(1_000), dollars(3_000)).includes('yoy_variance'));
+    assert.equal(sideBySideAmount(dollars(100), dollars(80)).deltaCents, dollars(-20));
+    assert.equal(pendingReviewAdjustments([adj]).length, 1);
+    const audit = recordWorkpaperAudit({
+      workpaperId: 'wp:1040:1a',
+      rowId: 'w2-0',
+      action: 'archive',
+      actor: 'Jordan Hale CPA',
+      seat: 'senior',
+      detail: 'Closed account',
+    });
+    const marked = markRowLifecycle({
+      adjustments: [],
+      audit: [],
+      payerTemplates: [],
+      showPyColumn: true,
+      archivedRowIds: [],
+      deletedRowIds: [],
+      addedRows: [],
+      rowOverrides: {},
+    }, 'w2-0', 'archived', audit);
+    assert.deepEqual(marked.archivedRowIds, ['w2-0']);
   });
 
   it('computes Form 1116 by basket including RIC and 10-year carryforwards', () => {

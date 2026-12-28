@@ -11,12 +11,11 @@ import {
 } from './brand.ts';
 import { renderClientScript } from './client-script.ts';
 import { renderStylesheet } from './styles.ts';
-import { renderPlanningPanelsHtml, renderWorksheetsPanelHtml } from './worksheet-panel.ts';
+import { renderGovernmentFormPanelHtml, renderPlanningPanelsHtml, renderWorksheetsPanelHtml } from './worksheet-panel.ts';
 import type { EvaluatedEsignPacket, PacketStatusBadge, WorkspaceSnapshot } from './workspace-store.ts';
 import { renderWhatsNewBanner, type WhatsNewView } from './whats-new-panel.ts';
 import { renderEntityProfilePanelHtml } from './entity-profile-panel.ts';
 import { LICENSE_PERPETUAL_NOTICE, renderLicensePanelHtml, type ActiveLicenseStatus } from './license-panel.ts';
-import { renderGovernmentFormPanelHtml } from './government-form-panel.ts';
 
 const TOPBAR_EMBLEM_SIZE = 28;
 const SHA_PREVIEW_LEN = 16;

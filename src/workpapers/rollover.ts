@@ -5,12 +5,10 @@
 import { fail } from '../core/errors.ts';
 import { sanitizeText } from '../core/sanitizer.ts';
 import { applyOverrideAmount, crossFootColumns, footWorkpaperRows, totalsCrossFoot } from './crossfoot.ts';
-import { recordWorkpaperAudit } from './adjustments.ts';
 import type {
   GlassBoxWorkpaper,
   GovernmentFormId,
   SourceDocumentRef,
-  WorkpaperAuditEvent,
   WorkpaperRow,
 } from './types.ts';
 import type { Cents } from '../core/money.ts';
@@ -37,18 +35,15 @@ function toActiveRow(seed: RolloverSeedRow): WorkpaperRow {
 }
 
 function assembleWorkpaper(
-  workpaperId: string,
-  formId: GovernmentFormId,
-  line: string,
-  title: string,
+  workpaper: Pick<GlassBoxWorkpaper, 'workpaperId' | 'formId' | 'line' | 'title'>,
   rows: readonly WorkpaperRow[],
 ): GlassBoxWorkpaper {
   const totals = footWorkpaperRows(rows);
   return {
-    workpaperId,
-    formId,
-    line,
-    title,
+    workpaperId: workpaper.workpaperId,
+    formId: workpaper.formId,
+    line: workpaper.line,
+    title: workpaper.title,
     rows,
     totals,
     footsVertically: true,
@@ -82,7 +77,7 @@ export function buildRolloverWorkpaper(input: {
       byId.set(seed.rowId, toActiveRow(seed));
     }
   }
-  return assembleWorkpaper(input.workpaperId, input.formId, input.line, input.title, [...byId.values()]);
+  return assembleWorkpaper(input, [...byId.values()]);
 }
 
 function replaceRow(workpaper: GlassBoxWorkpaper, rowId: string, next: WorkpaperRow): GlassBoxWorkpaper {
@@ -90,7 +85,7 @@ function replaceRow(workpaper: GlassBoxWorkpaper, rowId: string, next: Workpaper
   if (!rows.some((row) => row.rowId === rowId)) {
     fail('INVALID_INPUT', `Unknown workpaper row "${rowId}".`);
   }
-  return assembleWorkpaper(workpaper.workpaperId, workpaper.formId, workpaper.line, workpaper.title, rows);
+  return assembleWorkpaper(workpaper, rows);
 }
 
 function findRow(workpaper: GlassBoxWorkpaper, rowId: string): WorkpaperRow {
@@ -116,7 +111,7 @@ export function addWorkpaperRow(
     status: 'active',
     origin: 'manual',
   };
-  return assembleWorkpaper(workpaper.workpaperId, workpaper.formId, workpaper.line, workpaper.title, [...workpaper.rows, row]);
+  return assembleWorkpaper(workpaper, [...workpaper.rows, row]);
 }
 
 /** Archive a closed account. History is retained; the row no longer foots. */
@@ -146,17 +141,6 @@ export function setWorkpaperOverride(
 
 /** Recompute live footing after any row mutation. */
 export function refreshWorkpaperFooting(workpaper: GlassBoxWorkpaper): GlassBoxWorkpaper {
-  return assembleWorkpaper(workpaper.workpaperId, workpaper.formId, workpaper.line, workpaper.title, workpaper.rows);
+  return assembleWorkpaper(workpaper, workpaper.rows);
 }
 
-/** Audit helper used by the store when rows change. */
-export function auditRowChange(
-  workpaperId: string,
-  rowId: string,
-  action: WorkpaperAuditEvent['action'],
-  actor: string,
-  seat: string,
-  detail: string,
-): WorkpaperAuditEvent {
-  return recordWorkpaperAudit({ workpaperId, rowId, action, actor, seat, detail });
-}

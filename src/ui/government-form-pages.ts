@@ -2,7 +2,6 @@
  * Pop-out HTML pages for multi-monitor Government Form / Workpaper / Source sync.
  */
 import { escapeHtml } from './brand.ts';
-import { GOVERNMENT_FORM_CSS } from './government-form-styles.ts';
 import { renderStylesheet } from './styles.ts';
 
 const POPOUT_SCRIPT = `
@@ -53,7 +52,7 @@ export function renderGovernmentFormPopoutHtml(view: string): string {
   return [
     '<!DOCTYPE html><html lang="en" data-theme="dark"><head><meta charset="utf-8" />',
     `<title>${escapeHtml(title)} — Sovereign Tax Prep</title>`,
-    `<style>${renderStylesheet()}${GOVERNMENT_FORM_CSS}</style></head>`,
+    `<style>${renderStylesheet()}</style></head>`,
     `<body data-view="${escapeHtml(safeView)}"><div class="shell"><h2>${escapeHtml(title)}</h2>`,
     '<div id="pop-root" class="gov-form-paper">Loading…</div></div>',
     `<script>${POPOUT_SCRIPT}</script></body></html>`,

@@ -6,147 +6,225 @@ import { dollars } from '../core/money.ts';
 import type { Form1040Input } from '../federal/types.ts';
 import type { Form1116SourceLine, FtcCarryforwardVintage, OilGasLosInput } from './types.ts';
 
+const SAMPLE_TAX_YEAR = 2025;
+const SAMPLE_W2_WAGES_DOLLARS = 90_000;
+const SAMPLE_W2_FEDERAL_WITHHELD_DOLLARS = 13_000;
+const SAMPLE_W2_STATE_WITHHELD_DOLLARS = 2_500;
+const SAMPLE_INTEREST_DOLLARS = 420;
+const SAMPLE_ORDINARY_DIVIDENDS_DOLLARS = 1_800;
+const SAMPLE_QUALIFIED_DIVIDENDS_DOLLARS = 1_200;
+const SAMPLE_FOREIGN_TAX_PAID_DOLLARS = 180;
+const SAMPLE_BROKER_PROCEEDS_DOLLARS = 2_400;
+const SAMPLE_BROKER_BASIS_DOLLARS = 1_900;
+const SAMPLE_SCH_C_GROSS_DOLLARS = 18_000;
+const SAMPLE_SCH_C_EXPENSES_DOLLARS = 4_500;
+const SAMPLE_SCH_E_RENTS_DOLLARS = 9_600;
+const SAMPLE_SCH_E_EXPENSES_DOLLARS = 3_100;
+const SAMPLE_SALT_DOLLARS = 4_200;
+const SAMPLE_MORTGAGE_INTEREST_DOLLARS = 6_800;
+const SAMPLE_CHARITY_DOLLARS = 1_500;
+const SAMPLE_ESTIMATED_TAX_DOLLARS = 1_000;
+const SAMPLE_PY_WAGES_DOLLARS = 82_000;
+const SAMPLE_PY_DIVIDENDS_DOLLARS = 1_500;
+const SAMPLE_PY_CAPITAL_GAIN_DOLLARS = 800;
+const SAMPLE_PY_AGI_DOLLARS = 95_000;
+const SAMPLE_PY_TAXABLE_INCOME_DOLLARS = 78_000;
+const SAMPLE_PY_TOTAL_TAX_DOLLARS = 12_400;
+const SAMPLE_PY_SCH_C_DOLLARS = 11_000;
+const SAMPLE_PY_SCH_E_DOLLARS = 6_200;
+const SAMPLE_PY_FTC_DOLLARS = 150;
+const SAMPLE_RIC_APPORTIONED_DOLLARS = 120;
+const SAMPLE_JP_GROSS_DOLLARS = 200;
+const SAMPLE_JP_APPORTIONED_DOLLARS = 10;
+const SAMPLE_JP_TAX_PAID_DOLLARS = 20;
+const SAMPLE_JP_PY_TAX_DOLLARS = 18;
+const SAMPLE_DE_GROSS_DOLLARS = 4_000;
+const SAMPLE_DE_APPORTIONED_DOLLARS = 600;
+const SAMPLE_DE_TAX_ACCRUED_DOLLARS = 480;
+const SAMPLE_DE_PY_TAX_DOLLARS = 400;
+const SAMPLE_IE_GROSS_DOLLARS = 2_500;
+const SAMPLE_IE_APPORTIONED_DOLLARS = 200;
+const SAMPLE_IE_TAX_PAID_DOLLARS = 90;
+const SAMPLE_FTC_CF_2018_DOLLARS = 40;
+const SAMPLE_FTC_CF_2022_DOLLARS = 75;
+const SAMPLE_FTC_CF_2018_YEAR = 2018;
+const SAMPLE_FTC_CF_2022_YEAR = 2022;
+const SAMPLE_ROYALTY_GROSS_DOLLARS = 8_000;
+const SAMPLE_ROYALTY_SEVERANCE_DOLLARS = 320;
+const SAMPLE_ROYALTY_PY_NET_DOLLARS = 6_400;
+const SAMPLE_WI_GROSS_DOLLARS = 22_000;
+const SAMPLE_WI_LOE_DOLLARS = 6_400;
+const SAMPLE_WI_SEVERANCE_DOLLARS = 880;
+const SAMPLE_WI_IDC_DOLLARS = 1_500;
+const SAMPLE_WI_DEPRECIATION_DOLLARS = 2_100;
+const SAMPLE_WI_COST_BASIS_DOLLARS = 40_000;
+const SAMPLE_WI_UNITS_SOLD = 1_000;
+const SAMPLE_WI_REMAINING_UNITS = 9_000;
+const SAMPLE_WI_PY_NET_DOLLARS = 9_200;
+const ZERO_DOLLARS = 0;
+
+function sampleTaxpayer(): Form1040Input['taxpayer'] {
+  return {
+    firstName: 'Jordan',
+    lastName: 'Hale',
+    ssn: '123-45-6789',
+    dob: '1984-03-12',
+    streetAddress: '400 Ryan St',
+    city: 'Lake Charles',
+    state: 'LA',
+    zip: '70601',
+  };
+}
+
+function sampleW2(): NonNullable<Form1040Input['w2s']>[number] {
+  return {
+    employerName: 'Calcasieu Engineering LLC',
+    employerEin: '72-1234567',
+    wagesCents: dollars(SAMPLE_W2_WAGES_DOLLARS),
+    federalWithheldCents: dollars(SAMPLE_W2_FEDERAL_WITHHELD_DOLLARS),
+    socialSecurityWagesCents: dollars(SAMPLE_W2_WAGES_DOLLARS),
+    medicareWagesCents: dollars(SAMPLE_W2_WAGES_DOLLARS),
+    stateCode: 'LA',
+    stateWagesCents: dollars(SAMPLE_W2_WAGES_DOLLARS),
+    stateWithheldCents: dollars(SAMPLE_W2_STATE_WITHHELD_DOLLARS),
+  };
+}
+
 /** Sample current-year Form 1040 used by the Government Form workstation. */
 export function sampleWorkstation1040(): Form1040Input {
   return {
-    taxYear: 2025,
+    taxYear: SAMPLE_TAX_YEAR,
     filingStatus: 'single',
     filingMode: 'cpa',
-    taxpayer: {
-      firstName: 'Jordan',
-      lastName: 'Hale',
-      ssn: '123-45-6789',
-      dob: '1984-03-12',
-      streetAddress: '400 Ryan St',
-      city: 'Lake Charles',
-      state: 'LA',
-      zip: '70601',
-    },
-    w2s: [
-      {
-        employerName: 'Calcasieu Engineering LLC',
-        employerEin: '72-1234567',
-        wagesCents: dollars(90_000),
-        federalWithheldCents: dollars(13_000),
-        socialSecurityWagesCents: dollars(90_000),
-        medicareWagesCents: dollars(90_000),
-        stateCode: 'LA',
-        stateWagesCents: dollars(90_000),
-        stateWithheldCents: dollars(2_500),
-      },
-    ],
-    forms1099Int: [{ payerName: 'Gulf Coast Credit Union', taxableInterestCents: dollars(420), federalWithheldCents: 0 }],
+    taxpayer: sampleTaxpayer(),
+    w2s: [sampleW2()],
+    forms1099Int: [{ payerName: 'Gulf Coast Credit Union', taxableInterestCents: dollars(SAMPLE_INTEREST_DOLLARS), federalWithheldCents: ZERO_DOLLARS }],
     forms1099Div: [{
       payerName: 'Vanguard Total Intl',
-      ordinaryDividendsCents: dollars(1_800),
-      qualifiedDividendsCents: dollars(1_200),
-      foreignTaxPaidCents: dollars(180),
+      ordinaryDividendsCents: dollars(SAMPLE_ORDINARY_DIVIDENDS_DOLLARS),
+      qualifiedDividendsCents: dollars(SAMPLE_QUALIFIED_DIVIDENDS_DOLLARS),
+      foreignTaxPaidCents: dollars(SAMPLE_FOREIGN_TAX_PAID_DOLLARS),
     }],
     forms1099B: [{
       description: 'AAPL 10 sh',
       dateAcquired: '2023-01-15',
       dateSold: '2025-06-01',
-      proceedsCents: dollars(2_400),
-      costBasisCents: dollars(1_900),
+      proceedsCents: dollars(SAMPLE_BROKER_PROCEEDS_DOLLARS),
+      costBasisCents: dollars(SAMPLE_BROKER_BASIS_DOLLARS),
       term: 'long',
       basisReportedToIrs: true,
     }],
     scheduleC: [{
       businessName: 'Hale Design',
       principalBusinessCode: '541430',
-      grossReceiptsCents: dollars(18_000),
-      operatingExpensesCents: dollars(4_500),
+      grossReceiptsCents: dollars(SAMPLE_SCH_C_GROSS_DOLLARS),
+      operatingExpensesCents: dollars(SAMPLE_SCH_C_EXPENSES_DOLLARS),
     }],
     scheduleEProperties: [{
       propertyAddress: '12 Oak St',
-      rentsReceivedCents: dollars(9_600),
-      expensesCents: dollars(3_100),
+      rentsReceivedCents: dollars(SAMPLE_SCH_E_RENTS_DOLLARS),
+      expensesCents: dollars(SAMPLE_SCH_E_EXPENSES_DOLLARS),
     }],
-    scheduleA: { stateAndLocalTaxesCents: dollars(4_200), mortgageInterestCents: dollars(6_800), charitableContributionsCents: dollars(1_500) },
-    estimatedTaxPaymentsCents: dollars(1_000),
+    scheduleA: {
+      stateAndLocalTaxesCents: dollars(SAMPLE_SALT_DOLLARS),
+      mortgageInterestCents: dollars(SAMPLE_MORTGAGE_INTEREST_DOLLARS),
+      charitableContributionsCents: dollars(SAMPLE_CHARITY_DOLLARS),
+    },
+    estimatedTaxPaymentsCents: dollars(SAMPLE_ESTIMATED_TAX_DOLLARS),
   };
 }
 
 /** Prior-year amounts keyed by government-form boxId. */
 export function samplePriorYearBoxes(): Readonly<Record<string, number>> {
   return {
-    '1040:1a': dollars(82_000),
-    '1040:2b': dollars(420),
-    '1040:3b': dollars(1_500),
-    '1040:7': dollars(800),
-    '1040:11': dollars(95_000),
-    '1040:15': dollars(78_000),
-    '1040:24': dollars(12_400),
-    'schB:2': dollars(420),
-    'schC:31': dollars(11_000),
-    'schE:26': dollars(6_200),
-    'f1116:credit': dollars(150),
+    '1040:1a': dollars(SAMPLE_PY_WAGES_DOLLARS),
+    '1040:2b': dollars(SAMPLE_INTEREST_DOLLARS),
+    '1040:3b': dollars(SAMPLE_PY_DIVIDENDS_DOLLARS),
+    '1040:7': dollars(SAMPLE_PY_CAPITAL_GAIN_DOLLARS),
+    '1040:11': dollars(SAMPLE_PY_AGI_DOLLARS),
+    '1040:15': dollars(SAMPLE_PY_TAXABLE_INCOME_DOLLARS),
+    '1040:24': dollars(SAMPLE_PY_TOTAL_TAX_DOLLARS),
+    'schB:2': dollars(SAMPLE_INTEREST_DOLLARS),
+    'schC:31': dollars(SAMPLE_PY_SCH_C_DOLLARS),
+    'schE:26': dollars(SAMPLE_PY_SCH_E_DOLLARS),
+    'f1116:credit': dollars(SAMPLE_PY_FTC_DOLLARS),
+  };
+}
+
+function sampleRic1116Line(): Form1116SourceLine {
+  return {
+    basket: 'passive',
+    countryCode: 'RIC',
+    sourceKind: '1099-DIV',
+    sourceId: '1099div-vanguard',
+    sourceLabel: 'Vanguard Total Intl 1099-DIV Box 7',
+    foreignGrossIncomeCents: dollars(SAMPLE_ORDINARY_DIVIDENDS_DOLLARS),
+    apportionedDeductionsCents: dollars(SAMPLE_RIC_APPORTIONED_DOLLARS),
+    foreignTaxPaidCents: dollars(SAMPLE_FOREIGN_TAX_PAID_DOLLARS),
+    foreignTaxAccruedCents: ZERO_DOLLARS,
+    pyForeignTaxCents: dollars(SAMPLE_PY_FTC_DOLLARS),
+    overrideForeignTaxCents: null,
+  };
+}
+
+function sampleJapan1116Line(): Form1116SourceLine {
+  return {
+    basket: 'passive',
+    countryCode: 'JP',
+    sourceKind: '1099-INT',
+    sourceId: '1099int-tokyo',
+    sourceLabel: 'Tokyo custody 1099-INT foreign tax',
+    foreignGrossIncomeCents: dollars(SAMPLE_JP_GROSS_DOLLARS),
+    apportionedDeductionsCents: dollars(SAMPLE_JP_APPORTIONED_DOLLARS),
+    foreignTaxPaidCents: dollars(SAMPLE_JP_TAX_PAID_DOLLARS),
+    foreignTaxAccruedCents: ZERO_DOLLARS,
+    pyForeignTaxCents: dollars(SAMPLE_JP_PY_TAX_DOLLARS),
+    overrideForeignTaxCents: null,
+  };
+}
+
+function sampleGermany1116Line(): Form1116SourceLine {
+  return {
+    basket: 'general',
+    countryCode: 'DE',
+    sourceKind: 'K-3',
+    sourceId: 'k3-rhein',
+    sourceLabel: 'Rhein Partners K-3 general basket',
+    foreignGrossIncomeCents: dollars(SAMPLE_DE_GROSS_DOLLARS),
+    apportionedDeductionsCents: dollars(SAMPLE_DE_APPORTIONED_DOLLARS),
+    foreignTaxPaidCents: dollars(ZERO_DOLLARS),
+    foreignTaxAccruedCents: dollars(SAMPLE_DE_TAX_ACCRUED_DOLLARS),
+    pyForeignTaxCents: dollars(SAMPLE_DE_PY_TAX_DOLLARS),
+    overrideForeignTaxCents: null,
+  };
+}
+
+function sampleIreland1116Line(): Form1116SourceLine {
+  return {
+    basket: '951A',
+    countryCode: 'IE',
+    sourceKind: 'K-1',
+    sourceId: 'k1-dublin',
+    sourceLabel: 'Dublin CFC K-1 GILTI',
+    foreignGrossIncomeCents: dollars(SAMPLE_IE_GROSS_DOLLARS),
+    apportionedDeductionsCents: dollars(SAMPLE_IE_APPORTIONED_DOLLARS),
+    foreignTaxPaidCents: dollars(SAMPLE_IE_TAX_PAID_DOLLARS),
+    foreignTaxAccruedCents: ZERO_DOLLARS,
+    pyForeignTaxCents: ZERO_DOLLARS,
+    overrideForeignTaxCents: null,
   };
 }
 
 /** Sample Form 1116 source lines covering baskets, RIC, and K-3. */
 export function sampleForm1116Lines(): readonly Form1116SourceLine[] {
-  return [
-    {
-      basket: 'passive',
-      countryCode: 'RIC',
-      sourceKind: '1099-DIV',
-      sourceId: '1099div-vanguard',
-      sourceLabel: 'Vanguard Total Intl 1099-DIV Box 7',
-      foreignGrossIncomeCents: dollars(1_800),
-      apportionedDeductionsCents: dollars(120),
-      foreignTaxPaidCents: dollars(180),
-      foreignTaxAccruedCents: 0,
-      pyForeignTaxCents: dollars(150),
-      overrideForeignTaxCents: null,
-    },
-    {
-      basket: 'passive',
-      countryCode: 'JP',
-      sourceKind: '1099-INT',
-      sourceId: '1099int-tokyo',
-      sourceLabel: 'Tokyo custody 1099-INT foreign tax',
-      foreignGrossIncomeCents: dollars(200),
-      apportionedDeductionsCents: dollars(10),
-      foreignTaxPaidCents: dollars(20),
-      foreignTaxAccruedCents: 0,
-      pyForeignTaxCents: dollars(18),
-      overrideForeignTaxCents: null,
-    },
-    {
-      basket: 'general',
-      countryCode: 'DE',
-      sourceKind: 'K-3',
-      sourceId: 'k3-rhein',
-      sourceLabel: 'Rhein Partners K-3 general basket',
-      foreignGrossIncomeCents: dollars(4_000),
-      apportionedDeductionsCents: dollars(600),
-      foreignTaxPaidCents: dollars(0),
-      foreignTaxAccruedCents: dollars(480),
-      pyForeignTaxCents: dollars(400),
-      overrideForeignTaxCents: null,
-    },
-    {
-      basket: '951A',
-      countryCode: 'IE',
-      sourceKind: 'K-1',
-      sourceId: 'k1-dublin',
-      sourceLabel: 'Dublin CFC K-1 GILTI',
-      foreignGrossIncomeCents: dollars(2_500),
-      apportionedDeductionsCents: dollars(200),
-      foreignTaxPaidCents: dollars(90),
-      foreignTaxAccruedCents: 0,
-      pyForeignTaxCents: 0,
-      overrideForeignTaxCents: null,
-    },
-  ];
+  return [sampleRic1116Line(), sampleJapan1116Line(), sampleGermany1116Line(), sampleIreland1116Line()];
 }
 
 /** Sample 10-year FTC carryforward vintages. */
 export function sampleFtcCarryforwards(): readonly FtcCarryforwardVintage[] {
   return [
-    { originYear: 2018, basket: 'passive', unusedCents: dollars(40) },
-    { originYear: 2022, basket: 'general', unusedCents: dollars(75) },
+    { originYear: SAMPLE_FTC_CF_2018_YEAR, basket: 'passive', unusedCents: dollars(SAMPLE_FTC_CF_2018_DOLLARS) },
+    { originYear: SAMPLE_FTC_CF_2022_YEAR, basket: 'general', unusedCents: dollars(SAMPLE_FTC_CF_2022_DOLLARS) },
   ];
 }
 
@@ -158,32 +236,32 @@ export function sampleOilGasLos(): readonly OilGasLosInput[] {
       propertyName: 'Haynesville Royalty 12-4',
       interestKind: 'royalty',
       destination: 'schedule-e',
-      grossRoyaltyOrWorkingCents: dollars(8_000),
-      leaseOperatingExpenseCents: 0,
-      severanceTaxCents: dollars(320),
-      idcCents: 0,
-      depreciationCents: 0,
+      grossRoyaltyOrWorkingCents: dollars(SAMPLE_ROYALTY_GROSS_DOLLARS),
+      leaseOperatingExpenseCents: ZERO_DOLLARS,
+      severanceTaxCents: dollars(SAMPLE_ROYALTY_SEVERANCE_DOLLARS),
+      idcCents: ZERO_DOLLARS,
+      depreciationCents: ZERO_DOLLARS,
       depletionMethod: 'percentage',
-      costBasisCents: 0,
-      unitsSold: 0,
-      remainingUnits: 0,
-      pyNetCents: dollars(6_400),
+      costBasisCents: ZERO_DOLLARS,
+      unitsSold: ZERO_DOLLARS,
+      remainingUnits: ZERO_DOLLARS,
+      pyNetCents: dollars(SAMPLE_ROYALTY_PY_NET_DOLLARS),
     },
     {
       losId: 'los-wi-1',
       propertyName: 'Cotton Valley WI 8-1',
       interestKind: 'working',
       destination: 'schedule-c',
-      grossRoyaltyOrWorkingCents: dollars(22_000),
-      leaseOperatingExpenseCents: dollars(6_400),
-      severanceTaxCents: dollars(880),
-      idcCents: dollars(1_500),
-      depreciationCents: dollars(2_100),
+      grossRoyaltyOrWorkingCents: dollars(SAMPLE_WI_GROSS_DOLLARS),
+      leaseOperatingExpenseCents: dollars(SAMPLE_WI_LOE_DOLLARS),
+      severanceTaxCents: dollars(SAMPLE_WI_SEVERANCE_DOLLARS),
+      idcCents: dollars(SAMPLE_WI_IDC_DOLLARS),
+      depreciationCents: dollars(SAMPLE_WI_DEPRECIATION_DOLLARS),
       depletionMethod: 'cost',
-      costBasisCents: dollars(40_000),
-      unitsSold: 1_000,
-      remainingUnits: 9_000,
-      pyNetCents: dollars(9_200),
+      costBasisCents: dollars(SAMPLE_WI_COST_BASIS_DOLLARS),
+      unitsSold: SAMPLE_WI_UNITS_SOLD,
+      remainingUnits: SAMPLE_WI_REMAINING_UNITS,
+      pyNetCents: dollars(SAMPLE_WI_PY_NET_DOLLARS),
     },
   ];
 }

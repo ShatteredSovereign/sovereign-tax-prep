@@ -36,7 +36,6 @@ export { classifyDrillDown, isPassThroughDrillDown } from './drilldown.ts';
 export {
   addWorkpaperRow,
   archiveWorkpaperRow,
-  auditRowChange,
   buildRolloverWorkpaper,
   deleteAutoFlowRow,
   refreshWorkpaperFooting,

@@ -188,7 +188,7 @@ export {
   applyOverrideAmount, assertCrossFoot, columnsCrossFoot, crossFootColumns, footWorkpaperRows, totalsCrossFoot,
   pendingReviewAdjustments, recordOverrideAdjustment, recordWorkpaperAudit,
   classifyDrillDown, isPassThroughDrillDown,
-  addWorkpaperRow, archiveWorkpaperRow, auditRowChange, buildRolloverWorkpaper, deleteAutoFlowRow,
+  addWorkpaperRow, archiveWorkpaperRow, buildRolloverWorkpaper, deleteAutoFlowRow,
   refreshWorkpaperFooting, setWorkpaperOverride,
   buildForm1116Reconciliation, computeOilGasLos, scheduleCOilGasNetCents, scheduleEOilGasNetCents,
   applyPayerTemplate, mapStatementField, parseMoneyTokenToCents, savePayerTemplate, tokenizeStatement,

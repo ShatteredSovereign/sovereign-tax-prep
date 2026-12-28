@@ -8,12 +8,12 @@ import {
   SAMPLE_TALENT_STATEMENT,
   appendAdjustment,
   applyPersistedWorkstationState,
-  auditRowChange,
   buildSampleGovernmentFormWorkstation,
   exportWorkpapersToXlsx,
   loadGovernmentFormState,
   mapStatementField,
   recordOverrideAdjustment,
+  recordWorkpaperAudit,
   saveGovernmentFormState,
   savePayerTemplate,
   tokenizeStatement,
@@ -67,7 +67,14 @@ async function handleOverride(req: IncomingMessage, res: ServerResponse, dataDir
     newCents: overrideCents,
     reasonMemo: readStr(body, 'reasonMemo'),
   });
-  const audit = auditRowChange(workpaperId, rowId, 'override', adjustment.actor, adjustment.seat, adjustment.reasonMemo);
+  const audit = recordWorkpaperAudit({
+    workpaperId,
+    rowId,
+    action: 'override',
+    actor: adjustment.actor,
+    seat: adjustment.seat,
+    detail: adjustment.reasonMemo,
+  });
   const next = appendAdjustment({
     ...state,
     rowOverrides: { ...state.rowOverrides, [workpaperOverrideKey(workpaperId, rowId)]: overrideCents },
@@ -85,14 +92,14 @@ async function handleRow(req: IncomingMessage, res: ServerResponse, dataDir: str
   const actor = readStr(body, 'actor', 'Staff Preparer');
   const seat = readStr(body, 'seat', 'staff');
   if (action === 'add') {
-    const audit = auditRowChange(workpaperId, rowId, 'add', actor, seat, 'Added workpaper row');
+    const audit = recordWorkpaperAudit({ workpaperId, rowId, action: 'add', actor, seat, detail: 'Added workpaper row' });
     saveGovernmentFormState(dataDir, {
       ...state,
       addedRows: [...state.addedRows, { workpaperId, rowId, label: readStr(body, 'label', 'Manual row') }],
       audit: [...state.audit, audit],
     });
   } else if (action === 'archive' || action === 'delete') {
-    const audit = auditRowChange(workpaperId, rowId, action, actor, seat, `${action} workpaper row`);
+    const audit = recordWorkpaperAudit({ workpaperId, rowId, action, actor, seat, detail: `${action} workpaper row` });
     const archivedRowIds = action === 'archive' ? [...state.archivedRowIds, rowId] : state.archivedRowIds;
     const deletedRowIds = action === 'delete' ? [...state.deletedRowIds, rowId] : state.deletedRowIds;
     saveGovernmentFormState(dataDir, { ...state, archivedRowIds, deletedRowIds, audit: [...state.audit, audit] });

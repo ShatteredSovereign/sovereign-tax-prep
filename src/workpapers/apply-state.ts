@@ -10,7 +10,8 @@ import {
 import type { PersistedGovernmentFormState } from './store.ts';
 import type { GlassBoxWorkpaper, GovernmentFormBox, GovernmentFormWorkstation } from './types.ts';
 
-function overrideKey(workpaperId: string, rowId: string): string {
+/** Persist key for a workpaper row override. */
+export function workpaperOverrideKey(workpaperId: string, rowId: string): string {
   return `${workpaperId}::${rowId}`;
 }
 
@@ -27,7 +28,7 @@ function applyAddedRows(wp: GlassBoxWorkpaper, state: PersistedGovernmentFormSta
 function applyRowOverrides(wp: GlassBoxWorkpaper, state: PersistedGovernmentFormState): GlassBoxWorkpaper {
   let next = wp;
   for (const row of next.rows) {
-    const ovr = state.rowOverrides[overrideKey(wp.workpaperId, row.rowId)];
+    const ovr = state.rowOverrides[workpaperOverrideKey(wp.workpaperId, row.rowId)];
     if (typeof ovr === 'number' && row.status === 'active') next = setWorkpaperOverride(next, row.rowId, ovr);
   }
   return next;
@@ -84,9 +85,4 @@ export function applyPersistedWorkstationState(
     payerTemplates: state.payerTemplates,
     showPyColumn: state.showPyColumn,
   };
-}
-
-/** Persist key for a workpaper row override. */
-export function workpaperOverrideKey(workpaperId: string, rowId: string): string {
-  return overrideKey(workpaperId, rowId);
 }
