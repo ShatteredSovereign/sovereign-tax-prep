@@ -118,16 +118,25 @@ const GOVERNMENT_FORM_CSS = `
 .gov-form-paper{background:#f7f4ea;color:#16141f;border:1px solid #b9ac8f;border-radius:8px;padding:14px}
 [data-theme="dark"] .gov-form-paper{background:#f4f0e4}
 .gov-form-paper h3{margin:0 0 8px;font-size:15px;letter-spacing:.02em}
-.gov-box{display:grid;grid-template-columns:52px minmax(0,1fr) 88px 88px auto;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px solid #d9d0bb;cursor:pointer}
+.gov-head,.gov-box{display:grid;grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 8.5rem 8rem;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px solid #d9d0bb}
+.gov-nopy .gov-head,.gov-nopy .gov-box,.gov-head.gov-nopy,.gov-box.gov-nopy{grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 8rem}
+.gov-head.gov-cmp,.gov-box.gov-cmp{grid-template-columns:5.5rem minmax(0,1fr) 8.5rem 8rem}
+.gov-head.gov-pop,.gov-box.gov-pop{grid-template-columns:5.5rem minmax(0,1fr) 8.5rem 8.5rem 8rem}
+#gf-1116,#gf-los{overflow-x:auto}
+.gov-head{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5c5648;cursor:default;border-bottom:1px solid #b9ac8f}
+.gov-box{cursor:pointer}
 .gov-box:hover{background:#efe6cc}
-.gov-box .py-col{color:#1d4ed8;font-weight:700;font-variant-numeric:tabular-nums}
-.gov-box .amt{font-variant-numeric:tabular-nums;text-align:right;font-weight:700}
-.gov-flag{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid #c23442;color:#c23442}
-.wp-grid{width:100%;border-collapse:collapse;font-size:12px}
+.gov-box .py-col,.gov-box .amt,.gov-head .num{color:inherit;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gov-box .py-col,.gov-head .py-col{color:#1d4ed8}
+.gov-flag{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid #c23442;color:#c23442;white-space:nowrap}
+.gov-box .gov-flag-slot,.gov-head .gov-flag-slot{min-width:0}
+.wp-grid,.f1116-table,#gf-los table{width:100%;border-collapse:collapse;font-size:12px}
 .wp-grid th,.wp-grid td{border:1px solid var(--border);padding:5px 6px}
 .wp-grid .muted{color:var(--ink-muted);font-style:italic}
 .wp-grid .ovr-blank{color:var(--ink-muted);background:transparent}
 .wp-grid .ovr-set{background:var(--amber-soft);color:var(--amber);font-weight:700}
+.wp-grid th.num,.wp-grid td.num,.f1116-table th.num,.f1116-table td.num,#gf-los th.num,#gf-los td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wp-grid th.src,.wp-grid td.src{text-align:center}
 .gov-split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .gov-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:520px;overflow:auto}
 .f1116-table td,.f1116-table th{font-size:11px}

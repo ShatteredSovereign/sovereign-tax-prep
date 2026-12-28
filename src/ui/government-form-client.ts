@@ -9,8 +9,13 @@ const GF_CORE_JS = `
   try { gfChannel = new BroadcastChannel('sovereign-govform'); } catch (_) { gfChannel = null; }
   function gfMoney(cents) {
     if (cents === null || cents === undefined) return '—';
-    var n = Number(cents) / 100;
-    return (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
+    var n = Number(cents);
+    var neg = n < 0;
+    var abs = Math.abs(n);
+    var whole = String(Math.floor(abs / 100)).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',');
+    var frac = String(abs % 100);
+    if (frac.length < 2) frac = '0' + frac;
+    return (neg ? '-$' : '$') + whole + '.' + frac;
   }
   function gfPost(path, body) {
     return fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
@@ -33,6 +38,11 @@ const GF_RENDER_FORM_JS = `
   function gfFlagHtml(flags) {
     return (flags || []).map(function (f) { return '<span class="gov-flag">' + esc(f) + '</span>'; }).join('');
   }
+  function gfFormHead(showPy) {
+    var py = showPy ? '<span class="num py-col">PRIOR YEAR</span>' : '';
+    return '<div class="gov-head' + (showPy ? '' : ' gov-nopy') + '"><span>LINE</span><span>DESCRIPTION</span>'
+      + py + '<span class="num">CURRENT YEAR</span><span class="gov-flag-slot">FLAG</span></div>';
+  }
   function gfRenderBoxes() {
     var data = gfState.data; if (!data) return;
     var showPy = !!(document.getElementById('gf-py-toggle') || {}).checked;
@@ -40,14 +50,15 @@ const GF_RENDER_FORM_JS = `
     var box = document.getElementById('gf-boxes');
     if (title) title.textContent = gfState.formId;
     if (!box) return;
+    box.classList.toggle('gov-nopy', !showPy);
     var rows = (data.boxes || []).filter(function (b) { return b.formId === gfState.formId; });
-    box.innerHTML = rows.map(function (b) {
+    box.innerHTML = gfFormHead(showPy) + (rows.map(function (b) {
       var py = showPy ? '<span class="py-col">' + gfMoney(b.columns.pyCents) + '</span>' : '';
       var badge = b.reviewBadge ? '<span class="pill pill-amber">OVERRIDE</span>' : '';
-      return '<div class="gov-box" data-box="' + esc(b.boxId) + '" data-kind="' + esc(b.drillDown.kind) + '">'
+      return '<div class="gov-box' + (showPy ? '' : ' gov-nopy') + '" data-box="' + esc(b.boxId) + '" data-kind="' + esc(b.drillDown.kind) + '">'
         + '<span class="mono">' + esc(b.line) + '</span><span>' + esc(b.label) + ' ' + badge + '</span>'
-        + py + '<span class="amt">' + gfMoney(b.columns.finalCents) + '</span><span>' + gfFlagHtml(b.pyFlags) + '</span></div>';
-    }).join('') || '<div class="mono">No boxes on this form.</div>';
+        + py + '<span class="amt">' + gfMoney(b.columns.finalCents) + '</span><span class="gov-flag-slot">' + gfFlagHtml(b.pyFlags) + '</span></div>';
+    }).join('') || '<div class="mono">No boxes on this form.</div>');
     box.querySelectorAll('.gov-box').forEach(function (el) {
       el.addEventListener('dblclick', function () { gfOpenBox(el.getAttribute('data-box')); });
       el.addEventListener('click', function () { gfOpenBox(el.getAttribute('data-box')); });
@@ -61,17 +72,17 @@ const GF_DRILL_JS = `
   }
   function gfRenderWorkpaper(wp) {
     if (!wp) return '<div class="mono">No workpaper.</div>';
-    var head = '<table class="wp-grid"><thead><tr><th>Row</th><th>PY</th><th>Auto-Flow</th><th>Override</th><th>Delta</th><th>Final</th><th>Source</th></tr></thead><tbody>';
+    var head = '<table class="wp-grid"><thead><tr><th>ROW</th><th class="num">PY</th><th class="num">AUTO-FLOW</th><th class="num">OVERRIDE</th><th class="num">DELTA</th><th class="num">FINAL</th><th class="src">SOURCE</th></tr></thead><tbody>';
     var body = (wp.rows || []).map(function (r) {
       var ovr = r.columns.overrideCents === null ? '<span class="ovr-blank muted"> </span>' : '<span class="ovr-set">' + gfMoney(r.columns.overrideCents) + '</span>';
       var src = r.source ? '<button type="button" class="btn-sm gf-src" data-src="' + esc(r.source.sourceId) + '">Source</button>' : '';
       return '<tr data-status="' + esc(r.status) + '"><td>' + esc(r.label) + ' <span class="mono">' + esc(r.status) + '</span></td>'
         + '<td class="num">' + gfMoney(r.columns.pyCents) + '</td><td class="num">' + gfMoney(r.columns.autoFlowCents) + '</td>'
-        + '<td>' + ovr + '</td><td class="num">' + gfMoney(r.columns.deltaCents) + '</td><td class="num">' + gfMoney(r.columns.finalCents) + '</td><td>' + src + '</td></tr>';
+        + '<td class="num">' + ovr + '</td><td class="num">' + gfMoney(r.columns.deltaCents) + '</td><td class="num">' + gfMoney(r.columns.finalCents) + '</td><td class="src">' + src + '</td></tr>';
     }).join('');
     var t = wp.totals || {};
     var foot = '<tr><td><strong>TOTAL</strong></td><td class="num">' + gfMoney(t.pyCents) + '</td><td class="num">' + gfMoney(t.autoFlowCents)
-      + '</td><td class="num">' + gfMoney(t.overrideCents) + '</td><td class="num">' + gfMoney(t.deltaCents) + '</td><td class="num">' + gfMoney(t.finalCents) + '</td><td></td></tr>';
+      + '</td><td class="num">' + gfMoney(t.overrideCents) + '</td><td class="num">' + gfMoney(t.deltaCents) + '</td><td class="num">' + gfMoney(t.finalCents) + '</td><td class="src"></td></tr>';
     return head + body + foot + '</tbody></table>'
       + '<div class="form-grid" style="margin-top:8px;"><div class="field"><label>Override $</label><input id="gf-ovr-amt" type="number" step="0.01" /></div>'
       + '<div class="field"><label>Reason memo</label><input id="gf-ovr-reason" placeholder="Required reason memo" /></div></div>'
@@ -150,7 +161,7 @@ const GF_ACTIONS_JS = `
   function gfRender1116() {
     var box = document.getElementById('gf-1116'); if (!box || !gfState.data) return;
     var rec = gfState.data.form1116 || { rows: [] };
-    box.innerHTML = '<table class="f1116-table"><thead><tr><th>Basket</th><th>Country</th><th>Source</th><th>Gross</th><th>Ded</th><th>Tax Paid</th><th>PY</th><th>Auto-Flow</th><th>Override</th><th>Delta</th><th>Final</th><th>CF</th></tr></thead><tbody>'
+    box.innerHTML = '<table class="f1116-table"><thead><tr><th>BASKET</th><th>COUNTRY</th><th>SOURCE</th><th class="num">GROSS</th><th class="num">DED</th><th class="num">TAX PAID</th><th class="num">PY</th><th class="num">AUTO-FLOW</th><th class="num">OVERRIDE</th><th class="num">DELTA</th><th class="num">FINAL</th><th class="num">CF</th></tr></thead><tbody>'
       + (rec.rows || []).map(function (r) {
         return '<tr><td>' + esc(r.basket) + '</td><td>' + esc(r.countryCode) + '</td><td><button type="button" class="btn-sm gf-jump" data-src="' + esc(r.jumpSourceId) + '">' + esc(r.sourceLabel) + '</button></td>'
           + '<td class="num">' + gfMoney(r.foreignGrossIncomeCents) + '</td><td class="num">' + gfMoney(r.apportionedDeductionsCents) + '</td><td class="num">' + gfMoney(r.foreignTaxPaidCents + r.foreignTaxAccruedCents) + '</td>'
@@ -170,7 +181,7 @@ const GF_ACTIONS_JS = `
 const GF_SIDE_JS = `
   function gfRenderLos() {
     var box = document.getElementById('gf-los'); if (!box || !gfState.data) return;
-    box.innerHTML = '<table><thead><tr><th>Property</th><th>Interest</th><th>Dest</th><th>Gross</th><th>Depletion</th><th>Net</th><th>PY</th></tr></thead><tbody>'
+    box.innerHTML = '<table><thead><tr><th>PROPERTY</th><th>INTEREST</th><th>DEST</th><th class="num">GROSS</th><th class="num">DEPLETION</th><th class="num">NET</th><th class="num">PY</th></tr></thead><tbody>'
       + (gfState.data.oilGas || []).map(function (r) {
         return '<tr><td>' + esc(r.propertyName) + '</td><td>' + esc(r.interestKind) + '</td><td>' + esc(r.destination) + '</td>'
           + '<td class="num">' + gfMoney(r.grossCents) + '</td><td class="num">' + gfMoney(r.depletionCents) + '</td><td class="num">' + gfMoney(r.netCents) + '</td><td class="num py-col">' + gfMoney(r.columns.pyCents) + '</td></tr>';
@@ -193,10 +204,13 @@ const GF_SIDE_JS = `
   function gfRenderCompare() {
     var pane = document.getElementById('gf-compare'); if (!pane || !gfState.data) return;
     var rows = gfState.data.boxes || [];
-    pane.innerHTML = '<div class="gov-form-paper" id="gf-cmp-py"><h3>Prior Year</h3>' + rows.map(function (b) {
-      return '<div class="gov-box" data-sync="' + esc(b.boxId) + '"><span class="mono">' + esc(b.formId + ' ' + b.line) + '</span><span>' + esc(b.label) + '</span><span></span><span class="amt py-col">' + gfMoney(b.columns.pyCents) + '</span><span></span></div>';
-    }).join('') + '</div><div class="gov-form-paper" id="gf-cmp-cy"><h3>Current Year</h3>' + rows.map(function (b) {
-      return '<div class="gov-box" data-sync="' + esc(b.boxId) + '"><span class="mono">' + esc(b.formId + ' ' + b.line) + '</span><span>' + esc(b.label) + '</span><span></span><span class="amt">' + gfMoney(b.columns.finalCents) + '</span><span>' + gfFlagHtml(b.pyFlags) + '</span></div>';
+    var cmpHead = function (amountLabel, pyClass) {
+      return '<div class="gov-head gov-cmp"><span>LINE</span><span>DESCRIPTION</span><span class="num' + (pyClass || '') + '">' + amountLabel + '</span><span class="gov-flag-slot">FLAG</span></div>';
+    };
+    pane.innerHTML = '<div class="gov-form-paper" id="gf-cmp-py"><h3>Prior Year</h3>' + cmpHead('PRIOR YEAR', ' py-col') + rows.map(function (b) {
+      return '<div class="gov-box gov-cmp" data-sync="' + esc(b.boxId) + '"><span class="mono">' + esc(b.formId + ' ' + b.line) + '</span><span>' + esc(b.label) + '</span><span class="amt py-col">' + gfMoney(b.columns.pyCents) + '</span><span class="gov-flag-slot"></span></div>';
+    }).join('') + '</div><div class="gov-form-paper" id="gf-cmp-cy"><h3>Current Year</h3>' + cmpHead('CURRENT YEAR') + rows.map(function (b) {
+      return '<div class="gov-box gov-cmp" data-sync="' + esc(b.boxId) + '"><span class="mono">' + esc(b.formId + ' ' + b.line) + '</span><span>' + esc(b.label) + '</span><span class="amt">' + gfMoney(b.columns.finalCents) + '</span><span class="gov-flag-slot">' + gfFlagHtml(b.pyFlags) + '</span></div>';
     }).join('') + '</div>';
     var left = document.getElementById('gf-cmp-py');
     var right = document.getElementById('gf-cmp-cy');

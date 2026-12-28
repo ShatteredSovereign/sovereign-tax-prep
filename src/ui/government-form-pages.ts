@@ -16,15 +16,22 @@ const POPOUT_SCRIPT = `
   }
   function money(cents) {
     if (cents === null || cents === undefined) return '—';
-    var n = Number(cents) / 100;
-    return (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
+    var n = Number(cents);
+    var neg = n < 0;
+    var abs = Math.abs(n);
+    var whole = String(Math.floor(abs / 100)).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',');
+    var frac = String(abs % 100);
+    if (frac.length < 2) frac = '0' + frac;
+    return (neg ? '-$' : '$') + whole + '.' + frac;
   }
   function paint(data, sel) {
     var root = document.getElementById('pop-root');
     if (!root || !data) return;
     if (view === 'form') {
-      root.innerHTML = (data.boxes || []).map(function (b) {
-        return '<div class="gov-box"><span class="mono">' + esc(b.formId + ' ' + b.line) + '</span><span>' + esc(b.label) + '</span><span class="py-col">' + money(b.columns.pyCents) + '</span><span class="amt">' + money(b.columns.finalCents) + '</span></div>';
+      var head = '<div class="gov-head gov-pop"><span>LINE</span><span>DESCRIPTION</span><span class="num py-col">PRIOR YEAR</span><span class="num">CURRENT YEAR</span><span class="gov-flag-slot">FLAG</span></div>';
+      root.innerHTML = head + (data.boxes || []).map(function (b) {
+        var flags = (b.pyFlags || []).map(function (f) { return '<span class="gov-flag">' + esc(f) + '</span>'; }).join('');
+        return '<div class="gov-box gov-pop"><span class="mono">' + esc(b.formId + ' ' + b.line) + '</span><span>' + esc(b.label) + '</span><span class="py-col">' + money(b.columns.pyCents) + '</span><span class="amt">' + money(b.columns.finalCents) + '</span><span class="gov-flag-slot">' + flags + '</span></div>';
       }).join('');
     } else if (view === 'workpaper') {
       var wp = (data.workpapers || []).filter(function (w) { return !sel.workpaperId || w.workpaperId === sel.workpaperId; })[0];
