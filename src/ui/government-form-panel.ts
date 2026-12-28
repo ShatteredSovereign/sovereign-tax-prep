@@ -1,0 +1,42 @@
+/**
+ * Government Form workstation HTML: actual IRS form view, glass-box workpapers,
+ * Form 1116 table, statement mapping, Oil & Gas LOS, and PY compare.
+ */
+export function renderGovernmentFormPanelHtml(): string {
+  return [
+    '<section id="panel-govform" class="hidden">',
+    '<div class="card"><div class="item-head">',
+    '<div><h2 style="margin:0;">Government Form Workstation</h2>',
+    '<div class="mono">Work directly on Form 1040 and schedules · Double-click a box to drill down · No interview forms</div></div>',
+    '<div class="actions">',
+    '<select id="gf-form" aria-label="Government form"></select>',
+    '<label class="mono" style="display:inline-flex;align-items:center;gap:5px;"><input id="gf-py-toggle" type="checkbox" checked /> PY column</label>',
+    '<button id="gf-compare-btn" type="button" class="btn-sm">Side-by-Side PY Compare</button>',
+    '<button id="gf-split-btn" type="button" class="btn-sm">Split Pane</button>',
+    '<button id="gf-popout-form" type="button" class="btn-sm">Pop-out Form</button>',
+    '<button id="gf-popout-wp" type="button" class="btn-sm">Pop-out Workpaper</button>',
+    '<button id="gf-popout-src" type="button" class="btn-sm">Pop-out Source</button>',
+    '<button id="gf-export-xlsx" type="button" class="btn-accent btn-sm">Export Workpaper Binder (.xlsx)</button>',
+    '</div></div>',
+    '<div id="gf-review-badge" class="mono">Override review badge: clear</div>',
+    '<div id="gf-shell" class="gov-shell" style="margin-top:12px;">',
+    '<div id="gf-form-pane" class="gov-form-paper"><h3 id="gf-form-title">Form 1040</h3><div id="gf-boxes"></div></div>',
+    '<div id="gf-detail-pane" class="card"><h2 id="gf-detail-title">Drill-down</h2><div id="gf-detail" class="mono">Select a government-form box.</div></div>',
+    '</div>',
+    '<div id="gf-compare" class="gov-compare hidden"></div>',
+    '<div class="card" style="margin-top:12px;"><h2>Unified Form 1116 FTC Reconciliation</h2>',
+    '<div class="mono">Basket → Country (incl. RIC) → Source · PY | Auto-Flow | Override | Delta | Final · 10-year carryforwards</div>',
+    '<div id="gf-1116"></div></div>',
+    '<div class="card"><h2>Oil &amp; Gas Lease Operating Statements</h2><div id="gf-los"></div></div>',
+    '<div class="card"><h2>Non-Standard Statement Mapping</h2>',
+    '<div class="form-grid"><div class="field"><label for="gf-payer">Payer</label><input id="gf-payer" value="Crescent Talent LLC" /></div>',
+    '<div class="field"><label for="gf-map-field">Tax field</label><input id="gf-map-field" value="scheduleC.grossReceiptsCents" /></div></div>',
+    '<textarea id="gf-statement" rows="5" style="width:100%"></textarea>',
+    '<div class="actions" style="margin-top:8px;"><button id="gf-tokenize" type="button" class="btn-sm">Tokenize Statement</button>',
+    '<button id="gf-save-template" type="button" class="btn-sm">Save Payer Template</button></div>',
+    '<div id="gf-tokens" style="margin-top:8px;"></div><div id="gf-templates" class="mono"></div></div>',
+    '<div class="card"><h2>CPA Review Queue — Override Adjustments</h2><div id="gf-review-queue" class="mono">No override adjustments.</div></div>',
+    '<div class="card"><h2>Workpaper Binder Audit</h2><div id="gf-audit" class="mono">No workpaper audit events.</div></div>',
+    '</div></section>',
+  ].join('');
+}

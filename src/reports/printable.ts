@@ -61,7 +61,7 @@ export function renderPrintableReturnHtml(params: {
     <tbody>${rows}</tbody>
   </table>
   ${stateSection}
-  <p style="margin-top:24px;font-size:11px;color:#555;">Generated locally by Sovereign Tax Prep (Infinite Systems LLC) — Zero telemetry, AS-IS MIT License. Review every line before filing.</p>
+  <p style="margin-top:24px;font-size:11px;color:#555;">Generated locally by Sovereign Tax Prep (Infinite Systems LLC) — Zero telemetry, Infinite Systems Source-Available License 1.0. Review every line before filing.</p>
 </body>
 </html>`;
 }

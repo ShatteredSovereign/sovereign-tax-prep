@@ -16,6 +16,7 @@ import type { EvaluatedEsignPacket, PacketStatusBadge, WorkspaceSnapshot } from 
 import { renderWhatsNewBanner, type WhatsNewView } from './whats-new-panel.ts';
 import { renderEntityProfilePanelHtml } from './entity-profile-panel.ts';
 import { LICENSE_PERPETUAL_NOTICE, renderLicensePanelHtml, type ActiveLicenseStatus } from './license-panel.ts';
+import { renderGovernmentFormPanelHtml } from './government-form-panel.ts';
 
 const TOPBAR_EMBLEM_SIZE = 28;
 const SHA_PREVIEW_LEN = 16;
@@ -269,6 +270,7 @@ export function renderWebUiHtml(
     '<button type="button" class="tab active" data-tab="deadlines">Busy-Season Deadline Board</button>',
     '<button type="button" class="tab" data-tab="esign">Form 8879 &amp; E-Sign Packets</button>',
     '<button type="button" class="tab" data-tab="entity">Entity Profile</button>',
+    '<button type="button" class="tab" data-tab="govform">Government Form Workstation</button>',
     '<button type="button" class="tab" data-tab="compute">Quick Compute (1040 + State)</button>',
     '<button type="button" class="tab" data-tab="package">Delivery Package</button>',
     '<button type="button" class="tab" data-tab="whatif">What-If Tax Planning</button>',
@@ -280,6 +282,7 @@ export function renderWebUiHtml(
     renderDeadlinePanel(snapshot),
     renderEsignPanel(snapshot),
     renderEntityProfilePanelHtml(),
+    renderGovernmentFormPanelHtml(),
     COMPUTE_PANEL_HTML,
     renderPlanningPanelsHtml(),
     renderWorksheetsPanelHtml(),

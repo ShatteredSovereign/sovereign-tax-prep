@@ -63,5 +63,6 @@ export {
 } from './review.ts';
 export {
   exportWorksheetsToXlsx,
+  packSpreadsheetSheets,
   readXlsxArchiveEntries,
 } from './xlsx-export.ts';

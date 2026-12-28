@@ -214,7 +214,7 @@ describe('Changelog delta and What\'s New state', () => {
       const html = await (await fetch(`${started.url}/`)).text();
       assert.ok(html.includes('id="whats-new-banner"'));
       assert.ok(html.includes("What's New"));
-      assert.ok(html.includes("['deadlines', 'esign', 'entity', 'compute', 'package', 'whatif', 'estimates', 'worksheets', 'compliance', 'license']"));
+      assert.ok(html.includes("['deadlines', 'esign', 'entity', 'govform', 'compute', 'package', 'whatif', 'estimates', 'worksheets', 'compliance', 'license']"));
       const status = await (await fetch(`${started.url}/api/whats-new`)).json() as { show: boolean };
       assert.equal(status.show, true);
       const dismissed = await fetch(`${started.url}/api/whats-new/dismiss`, { method: 'POST' });

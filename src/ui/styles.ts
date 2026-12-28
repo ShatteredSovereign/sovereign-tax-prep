@@ -3,6 +3,7 @@
  * Uses tabular-nums for all dollar, date, and count columns.
  */
 import { SOVEREIGN_DARK_TOKENS, SOVEREIGN_LIGHT_TOKENS } from './brand.ts';
+import { GOVERNMENT_FORM_CSS } from './government-form-styles.ts';
 
 function themeVars(t: typeof SOVEREIGN_DARK_TOKENS | typeof SOVEREIGN_LIGHT_TOKENS): string {
   return [
@@ -113,5 +114,5 @@ pre.out{background:var(--bg-nav);border:1px solid var(--border);border-radius:10
 
 /** Render the full stylesheet with Dark Obsidian default and Paper-Light toggle. */
 export function renderStylesheet(): string {
-  return `:root,[data-theme="dark"]{${themeVars(SOVEREIGN_DARK_TOKENS)}}[data-theme="light"]{${themeVars(SOVEREIGN_LIGHT_TOKENS)}}${LAYOUT_CSS}`;
+  return `:root,[data-theme="dark"]{${themeVars(SOVEREIGN_DARK_TOKENS)}}[data-theme="light"]{${themeVars(SOVEREIGN_LIGHT_TOKENS)}}${LAYOUT_CSS}${GOVERNMENT_FORM_CSS}`;
 }
