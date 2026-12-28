@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/ShatteredSovereign/sovereign-tax-prep/actions/workflows/ci.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-tax-prep/actions/workflows/ci.yml)
 [![PR Gate](https://github.com/ShatteredSovereign/sovereign-tax-prep/actions/workflows/pr-gate.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-tax-prep/actions/workflows/pr-gate.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: Source-Available](https://img.shields.io/badge/license-Source--Available-blue.svg)](LICENSE)
 
 Zero-dependency TypeScript US federal (`1040`, `1120-S`, `1065`, `1120`) and 50-state tax preparation engine, CLI (`stax`), and local Web UI, built for **Node.js**, **Grok Build**, standalone local use, and bolting into `sovereign-accounting` via `sovereign.module.v1`.
 
@@ -19,7 +19,7 @@ Zero-dependency TypeScript US federal (`1040`, `1120-S`, `1065`, `1120`) and 50-
 
 - **Zero Telemetry / Zero PII Hosting**: All calculations, Form 8879 e-sign packets, and MeF XML envelopes are generated strictly on your local machine. Infinite Systems LLC never receives or stores taxpayer PII.
 - **Transmission**: Plug into your CPA firm's own EFIN/transmitter or a licensed third-party MeF transmitter gateway via `MefTransmitterAdapter`.
-- **Decoupled Clickwrap Terms & Pre-Filing Attestation**: `TERMS_VERSION` is hashed with SHA-256 independently of the app version (AS-IS MIT disclaimer, $0 liability cap, not tax/legal advice, B2B/CPA firm indemnification under Infinite Systems LLC), paired with an explicit pre-filing review attestation and an **IRC § 7216** warning whenever a cloud BYOK AI endpoint is configured.
+- **Decoupled Clickwrap Terms & Pre-Filing Attestation**: `TERMS_VERSION` is hashed with SHA-256 independently of the app version (AS-IS disclaimer, $0 liability cap, not tax/legal advice, B2B/CPA firm indemnification under Infinite Systems LLC), paired with an explicit pre-filing review attestation and an **IRC § 7216** warning whenever a cloud BYOK AI endpoint is configured.
 
 ## Core Capabilities
 
@@ -81,7 +81,7 @@ See [docs/BENCHMARK.md](docs/BENCHMARK.md) for reproducible throughput and memor
 
 ## Part of Infinite Systems
 
-Sovereign Tax Prep is a desktop-first tax preparation module with **BYOK AI**. This repository is the MIT source. If you connect an AI provider, you supply your own key.
+Sovereign Tax Prep is a desktop-first tax preparation module with **BYOK AI**. This repository is the public, source-available source. If you connect an AI provider, you supply your own key.
 
 - [Desktop product page](https://infinitesystems.org/products/tax-prep)
 - [Live interactive browser sandbox](https://infinitesystems.org/demo/tax-prep): no signup required
@@ -91,4 +91,6 @@ Sovereign Tax Prep is a desktop-first tax preparation module with **BYOK AI**. T
 
 ## License
 
-MIT © 2026 Infinite Systems LLC (Tyler Tolbert)
+**Source-Available (Infinite Systems Commercial License)** — public and auditable for inspection and math verification; production/commercial use requires a Sovereign Suite license from https://infinitesystems.org.
+
+Copyright (c) 2026 Infinite Systems, LLC. See [LICENSE](LICENSE).
