@@ -2,6 +2,7 @@
  * Pop-out HTML pages for multi-monitor Government Form / Workpaper / Source sync.
  */
 import { escapeHtml } from './brand.ts';
+import { renderIrsForm1040Html } from './irs-form-1040-html.ts';
 import { renderStylesheet } from './styles.ts';
 
 const POPOUT_SCRIPT = `
@@ -24,18 +25,29 @@ const POPOUT_SCRIPT = `
     if (frac.length < 2) frac = '0' + frac;
     return (neg ? '-$' : '$') + whole + '.' + frac;
   }
+  function fillForm(data) {
+    var face = data.returnFace || {};
+    var t = face.taxpayer || {};
+    var set = function (id, v) { var el = document.getElementById(id); if (el) el.textContent = v || ''; };
+    set('irs-first-name', t.firstName); set('irs-last-name', t.lastName); set('irs-ssn', t.ssn);
+    set('irs-street', t.streetAddress); set('irs-city', t.city); set('irs-state', t.state); set('irs-zip', t.zip);
+    document.querySelectorAll('.irs-amt[data-box]').forEach(function (el) {
+      var box = (data.boxes || []).filter(function (b) { return b.boxId === el.getAttribute('data-box'); })[0];
+      el.textContent = box ? money(box.columns.finalCents) : '';
+    });
+    document.querySelectorAll('.irs-py[data-py]').forEach(function (el) {
+      var box = (data.boxes || []).filter(function (b) { return b.boxId === el.getAttribute('data-py'); })[0];
+      el.textContent = box ? money(box.columns.pyCents) : '';
+    });
+  }
   function paint(data, sel) {
     var root = document.getElementById('pop-root');
     if (!root || !data) return;
     if (view === 'form') {
-      var head = '<div class="gov-head gov-pop"><span>LINE</span><span>DESCRIPTION</span><span class="num py-col">PRIOR YEAR</span><span class="num">CURRENT YEAR</span><span class="gov-flag-slot">FLAG</span></div>';
-      root.innerHTML = head + (data.boxes || []).map(function (b) {
-        var flags = (b.pyFlags || []).map(function (f) { return '<span class="gov-flag">' + esc(f) + '</span>'; }).join('');
-        return '<div class="gov-box gov-pop"><span class="mono">' + esc(b.formId + ' ' + b.line) + '</span><span>' + esc(b.label) + '</span><span class="py-col">' + money(b.columns.pyCents) + '</span><span class="amt">' + money(b.columns.finalCents) + '</span><span class="gov-flag-slot">' + flags + '</span></div>';
-      }).join('');
+      fillForm(data);
     } else if (view === 'workpaper') {
       var wp = (data.workpapers || []).filter(function (w) { return !sel.workpaperId || w.workpaperId === sel.workpaperId; })[0];
-      root.innerHTML = wp ? ('<h3>' + esc(wp.title) + '</h3><pre>' + esc(JSON.stringify(wp.totals, null, 2)) + '</pre>') : 'Open a workpaper from the Government Form.';
+      root.innerHTML = wp ? ('<h3>' + esc(wp.title) + '</h3><div>PY | Auto-Flow | Override | Delta | Final</div><pre>' + esc(JSON.stringify(wp.totals, null, 2)) + '</pre>') : 'Open a workpaper from the Government Form.';
     } else {
       var src = (data.sources || []).filter(function (s) { return !sel.sourceId || s.sourceId === sel.sourceId; })[0];
       root.innerHTML = src ? ('<h3>' + esc(src.title) + '</h3>' + (src.fields || []).map(function (f) { return '<div>' + esc(f.label) + ': ' + esc(f.value) + '</div>'; }).join('')) : 'Open a source document.';
@@ -56,12 +68,16 @@ const POPOUT_SCRIPT = `
 export function renderGovernmentFormPopoutHtml(view: string): string {
   const safeView = view === 'workpaper' || view === 'source' ? view : 'form';
   const title = safeView === 'workpaper' ? 'Glass-Box Workpaper' : safeView === 'source' ? 'Source Document' : 'Government Form';
+  const body = safeView === 'form'
+    ? `<div id="pop-root" class="gov-desk">${renderIrsForm1040Html()}</div>`
+    : '<div id="pop-root" class="gov-form-paper">Loading…</div>';
   return [
     '<!DOCTYPE html><html lang="en" data-theme="dark"><head><meta charset="utf-8" />',
     `<title>${escapeHtml(title)} — Sovereign Tax Prep</title>`,
     `<style>${renderStylesheet()}</style></head>`,
     `<body data-view="${escapeHtml(safeView)}"><div class="shell"><h2>${escapeHtml(title)}</h2>`,
-    '<div id="pop-root" class="gov-form-paper">Loading…</div></div>',
+    body,
+    '</div>',
     `<script>${POPOUT_SCRIPT}</script></body></html>`,
   ].join('');
 }

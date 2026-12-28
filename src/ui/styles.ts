@@ -111,37 +111,88 @@ pre.out{background:var(--bg-nav);border:1px solid var(--border);border-radius:10
 }
 `;
 
-/** Government Form workstation CSS: split-pane, PY column, cross-foot grid, 1116 table. */
+/** Government Form workstation CSS: IRS paper sheets, navigator, and workpaper grids. */
 const GOVERNMENT_FORM_CSS = `
-.gov-shell{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,1fr);gap:12px}
-@media(max-width:980px){.gov-shell{grid-template-columns:1fr}}
-.gov-form-paper{background:#f7f4ea;color:#16141f;border:1px solid #b9ac8f;border-radius:8px;padding:14px}
-[data-theme="dark"] .gov-form-paper{background:#f4f0e4}
-.gov-form-paper h3{margin:0 0 8px;font-size:15px;letter-spacing:.02em}
-.gov-head,.gov-box{display:grid;grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 8.5rem 8rem;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px solid #d9d0bb}
-.gov-nopy .gov-head,.gov-nopy .gov-box,.gov-head.gov-nopy,.gov-box.gov-nopy{grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 8rem}
-.gov-head.gov-cmp,.gov-box.gov-cmp{grid-template-columns:5.5rem minmax(0,1fr) 8.5rem 8rem}
-.gov-head.gov-pop,.gov-box.gov-pop{grid-template-columns:5.5rem minmax(0,1fr) 8.5rem 8.5rem 8rem}
-#gf-1116,#gf-los{overflow-x:auto}
-.gov-head{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5c5648;cursor:default;border-bottom:1px solid #b9ac8f}
-.gov-box{cursor:pointer}
-.gov-box:hover{background:#efe6cc}
-.gov-box .py-col,.gov-box .amt,.gov-head .num{color:inherit;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.gov-box .py-col,.gov-head .py-col{color:#1d4ed8}
-.gov-flag{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid #c23442;color:#c23442;white-space:nowrap}
-.gov-box .gov-flag-slot,.gov-head .gov-flag-slot{min-width:0}
-.wp-grid,.f1116-table,#gf-los table{width:100%;border-collapse:collapse;font-size:12px}
+body.govform-open .shell{max-width:1760px}
+body.govform-open .stats{display:none}
+.gov-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:8px 10px;background:#1a1c22;border:1px solid #2c3140;border-radius:8px;margin-bottom:10px}
+.gov-toolbar .gov-title{font-weight:700;color:#f3f4f6;white-space:nowrap;margin-right:6px}
+.gov-toolbar label,.gov-toolbar .pill,.gov-toolbar button{white-space:nowrap}
+.gov-shell{display:grid;grid-template-columns:220px minmax(0,1fr) minmax(280px,340px);gap:10px;align-items:start;min-height:720px}
+.gov-shell.gov-drawer-closed{grid-template-columns:220px minmax(0,1fr)}
+.gov-shell.gov-split{grid-template-columns:220px minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:1100px){.gov-shell,.gov-shell.gov-drawer-closed,.gov-shell.gov-split{grid-template-columns:1fr}}
+.gov-nav{background:#14161c;border:1px solid #2c3140;border-radius:8px;padding:8px 6px;max-height:86vh;overflow:auto;position:sticky;top:64px}
+.gov-nav h2{margin:4px 8px 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9aa3b5}
+.gov-nav-group{margin:0 0 8px}
+.gov-nav-label{display:flex;align-items:center;justify-content:space-between;width:100%;background:transparent;border:none;color:#c5cddb;font-size:11px;font-weight:700;padding:4px 8px;text-align:left}
+.gov-nav-item{display:flex;align-items:center;gap:6px;width:100%;background:transparent;border:none;color:#d7deea;font-size:12px;padding:4px 8px 4px 16px;text-align:left;border-radius:6px}
+.gov-nav-item:hover,.gov-nav-item.active{background:#232836;color:#fff}
+.gov-nav-dot{width:7px;height:7px;border-radius:50%;background:#3b82f6;flex:0 0 7px}
+.gov-nav-dot.override{background:#f59e0b}
+.gov-nav-dot.empty{background:transparent;border:1px solid #4b5568}
+.gov-desk{background:#2b2d33;border-radius:8px;padding:16px 12px 28px;overflow:auto;max-height:86vh}
+.irs-sheet{width:min(8.5in,100%);margin:0 auto 18px;background:#ffffff;color:#111111;font-family:Arial,"Helvetica Neue",Helvetica,sans-serif;border:1px solid #111111;box-shadow:0 10px 28px rgba(0,0,0,.45);padding:0.32in 0.34in 0.28in;position:relative}
+.irs-sheet,.irs-sheet *{box-sizing:border-box}
+.irs-rule{border:none;border-top:2px solid #111;margin:0 0 4px}
+.irs-rule-thin{border:none;border-top:1px solid #111;margin:4px 0}
+.irs-mast{display:grid;grid-template-columns:92px minmax(0,1fr) 168px;gap:8px;align-items:start;padding-bottom:4px;border-bottom:2px solid #111}
+.irs-form-kicker{font-size:11px;font-weight:700}
+.irs-form-no{font-size:34px;font-weight:800;line-height:.9;letter-spacing:-.03em}
+.irs-dept{text-align:center;font-size:11px;line-height:1.25}
+.irs-dept strong{display:block;font-size:15px;margin-top:2px}
+.irs-year{font-size:28px;font-weight:800;text-align:right;line-height:1}
+.irs-omb,.irs-use-only{font-size:9px;text-align:right;line-height:1.25}
+.irs-status{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border:1px solid #111;padding:4px 6px;margin:6px 0;font-size:11px}
+.irs-check{display:inline-flex;align-items:center;gap:4px}
+.irs-box{width:11px;height:11px;border:1px solid #111;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;background:#fff}
+.irs-box.on{background:#111;color:#fff}
+.irs-id{width:100%;border-collapse:collapse;margin:4px 0 6px}
+.irs-id td{border:1px solid #111;padding:2px 5px 3px;vertical-align:top;font-size:10px}
+.irs-id .cap{display:block;font-size:8px;color:#111;line-height:1.2}
+.irs-id .val{display:block;min-height:14px;font-size:12px;font-weight:700}
+.irs-q{font-size:10px;border:1px solid #111;padding:4px 6px;margin:4px 0}
+.irs-deps{width:100%;border-collapse:collapse;margin:4px 0 8px;font-size:10px}
+.irs-deps th,.irs-deps td{border:1px solid #111;padding:3px 4px;text-align:left}
+.irs-income{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px;margin-top:4px}
+.irs-vert{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:800;font-size:12px;letter-spacing:.12em;text-align:center;border-right:1px solid #111;padding:4px 0}
+.irs-line{display:grid;grid-template-columns:2.1rem minmax(0,1fr) 5.6rem 6.6rem;gap:4px;align-items:end;padding:1px 0;font-size:11px;line-height:1.25}
+.irs-sheet.gov-nopy .irs-line,.irs-line.gov-nopy-line{grid-template-columns:2.1rem minmax(0,1fr) 6.6rem}
+.irs-line .ln{font-weight:800;font-size:11px}
+.irs-line .lbl{border-bottom:1px dotted #111;padding-bottom:1px}
+.irs-line.emph .lbl,.irs-line.emph .ln{font-weight:800}
+.irs-amt,.irs-py{display:block;min-height:16px;border:1px solid #111;background:#e7f1fb;text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:11px;padding:0 4px;white-space:nowrap;cursor:pointer}
+.irs-py{background:#eef4ff;color:#1d4ed8}
+.irs-sheet.gov-nopy .irs-py{display:none}
+.irs-amt.override{background:#fff4d6}
+.irs-line:hover .irs-amt{outline:1px solid #1d4ed8}
+.irs-foot{display:flex;justify-content:space-between;gap:8px;font-size:8px;margin-top:8px;border-top:1px solid #111;padding-top:3px}
+.irs-page-break{margin:10px auto;width:min(8.5in,100%);text-align:center;color:#d1d5db;font-size:11px;letter-spacing:.08em}
+.irs-page2-head{display:flex;justify-content:space-between;font-size:11px;font-weight:700;border-bottom:2px solid #111;margin-bottom:6px;padding-bottom:3px}
+.irs-sign{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;border-top:2px solid #111;padding-top:6px;font-size:10px}
+.irs-sign .box{border:1px solid #111;min-height:42px;padding:4px}
+.irs-sec{font-size:11px;font-weight:800;margin:8px 0 3px;border-bottom:1px solid #111}
+.irs-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;margin:1px 0}
+.irs-pair .irs-line{grid-template-columns:2.1rem minmax(0,1fr) 4.4rem 5.2rem}
+.irs-sheet.gov-nopy .irs-pair .irs-line,.irs-pair .irs-line.gov-nopy-line{grid-template-columns:2.1rem minmax(0,1fr) 5.2rem}
+.irs-year-span{font-size:8px;margin-top:4px;line-height:1.2}
+.irs-std-note{font-size:9px;margin:2px 0 6px}
+.gov-nav-group.collapsed .gov-nav-item{display:none}
+.gov-drawer{background:#171920;border:1px solid #2c3140;border-radius:8px;padding:10px;max-height:86vh;overflow:auto;position:sticky;top:64px}
+.gov-drawer h2{margin:0 0 8px;font-size:13px}
+.gov-form-paper{background:#ffffff;color:#111111}
+.gov-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:86vh;overflow:auto;background:#2b2d33;padding:12px;border-radius:8px}
+.wp-grid,.f1116-table,#gf-los table,#gf-1116 table{width:100%;border-collapse:collapse;font-size:12px}
 .wp-grid th,.wp-grid td{border:1px solid var(--border);padding:5px 6px}
 .wp-grid .muted{color:var(--ink-muted);font-style:italic}
 .wp-grid .ovr-blank{color:var(--ink-muted);background:transparent}
 .wp-grid .ovr-set{background:var(--amber-soft);color:var(--amber);font-weight:700}
-.wp-grid th.num,.wp-grid td.num,.f1116-table th.num,.f1116-table td.num,#gf-los th.num,#gf-los td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wp-grid th.num,.wp-grid td.num,.f1116-table th.num,.f1116-table td.num,#gf-los th.num,#gf-los td.num,.irs-amt,.irs-py{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .wp-grid th.src,.wp-grid td.src{text-align:center}
-.gov-split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.gov-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:520px;overflow:auto}
-.f1116-table td,.f1116-table th{font-size:11px}
 .map-token{display:inline-block;margin:2px;padding:2px 6px;border:1px dashed var(--border-strong);border-radius:6px;cursor:pointer}
 .map-token.mapped{border-color:var(--accent);color:var(--accent)}
+.support-sheet{background:#fff;color:#111;padding:16px;border:1px solid #111;width:min(8.5in,100%);margin:0 auto}
+.f1116-recon{margin-top:12px;background:#fff;color:#111;border:1px solid #111;padding:10px}
 `;
 
 /** Render the full stylesheet with Dark Obsidian default and Paper-Light toggle. */

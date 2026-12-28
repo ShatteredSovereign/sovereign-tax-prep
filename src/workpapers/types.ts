@@ -5,6 +5,7 @@
  */
 import type { Cents } from '../core/money.ts';
 import type { PreparerRole } from '../worksheets/types.ts';
+import type { ReturnFace } from './return-face.ts';
 
 /** Left-to-right workpaper columns: PY | Auto-Flow | Override | Delta | Final. */
 export interface CrossFootColumns {
@@ -270,6 +271,7 @@ export interface GovernmentFormWorkstation {
   readonly reviewQueue: readonly OverrideAdjustment[];
   readonly payerTemplates: readonly PayerTemplate[];
   readonly showPyColumn: boolean;
+  readonly returnFace: ReturnFace;
 }
 
 /** Renderable source document for drill-down. */

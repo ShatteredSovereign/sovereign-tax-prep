@@ -205,13 +205,11 @@ describe('Government Form workpapers, Form 1116, mapping, and LOS', () => {
       assert.ok(html.includes('panel-govform'));
       assert.ok(html.includes('Government Form Workstation'));
       assert.ok(html.includes('PY | Auto-Flow | Override | Delta | Final') || html.includes('Unified Form 1116'));
-      assert.ok(html.includes('grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 8.5rem 8rem'));
-      assert.ok(html.includes('grid-template-columns:3.5rem minmax(0,1fr) 8.5rem 8rem'));
-      assert.ok(html.includes('PRIOR YEAR'));
-      assert.ok(html.includes('CURRENT YEAR'));
-      assert.ok(html.includes('>LINE</span>'));
-      assert.ok(html.includes('>DESCRIPTION</span>'));
-      assert.ok(html.includes('>FLAG</span>'));
+      assert.ok(html.includes('U.S. Individual Income Tax Return'));
+      assert.ok(html.includes('OMB No. 1545-0074'));
+      assert.ok(html.includes('Your social security number'));
+      assert.ok(html.includes('Ordinary dividends'));
+      assert.ok(html.includes('grid-template-columns:220px minmax(0,1fr) minmax(280px,340px)'));
       assert.ok(html.includes('text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap'));
       assert.ok(html.includes('function gfMoney(cents)'));
       assert.ok(html.includes(".replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',')"));
@@ -223,9 +221,10 @@ describe('Government Form workpapers, Form 1116, mapping, and LOS', () => {
         const body = await page.text();
         assert.ok(body.includes('data-tab="govform"'));
         const ws = await fetch(server.url + '/api/govform/workstation', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-        const json = await ws.json() as { boxes: unknown[]; form1116: { rows: unknown[] } };
+        const json = await ws.json() as { boxes: unknown[]; form1116: { rows: unknown[] }; returnFace: { taxpayer: { lastName: string } } };
         assert.ok(json.boxes.length > 5);
         assert.ok(json.form1116.rows.length >= 4);
+        assert.equal(json.returnFace.taxpayer.lastName, 'Hale');
         const pop = await fetch(server.url + '/gov/popout?view=workpaper');
         assert.ok((await pop.text()).includes('Glass-Box Workpaper'));
       } finally {
