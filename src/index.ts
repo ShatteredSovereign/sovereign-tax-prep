@@ -28,6 +28,8 @@ export type { FilingMode, SelfSelectPinSignature, PaidPreparerCredentials, Taxpa
   OpenSecurityLotInput, Form8582Input, Form6781Input,
 } from './federal/types.ts';
 export { computeForm1040 } from './federal/form1040.ts';
+export { computeScheduleF, type ScheduleFInput, type ScheduleFResult } from './federal/schedule-f.ts';
+export { computeForm6251, type Form6251Input, type Form6251Result } from './federal/form-6251.ts'; export { computeForm8995A, type Form8995AResult, type QbiActivityInput, type QbiActivityResult } from './federal/form-8995-a.ts';
 export { computeQbiDeduction, computeScheduleSe, computeIrsTaxTableTax, computeRegularAndLtcgTax, computeForeignTaxCredit, computeNiit, computeAdditionalMedicareTax } from './federal/schedules-tax.ts';
 export { computeSaversCredit, computeCtcAndActc, computeDeduction, computeEitc, computeSeniorDeduction, computeSeniorDeductionMagiCents, form1040QbiDeductionLine, form1040SeniorDeductionLine, form1040SeniorWorksheetId, schedule1ASeniorDeductionLine, type Form1040DeductionLine } from './federal/schedules-credits.ts';
 export { parseChangelogMarkdown, parseGitHubReleases, type ChangelogGroup, type ChangelogRelease, type GitHubReleaseLike } from './support/changelog-parse.ts';

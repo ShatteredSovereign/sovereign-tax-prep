@@ -70,6 +70,7 @@
     "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json",
     "smoke": "node scripts/smoke.mjs",
     "benchmark": "node scripts/benchmark.mjs",
+    "benchmark:phase4": "npm run build && node scripts/benchmark-phase4.mjs",
     "verify": "npm run typecheck && npm run lint && npm run test:coverage && npm run build && npm run smoke",
     "prepack": "npm run build"
   },

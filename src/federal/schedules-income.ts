@@ -11,6 +11,9 @@ import type {
   Form8606Input,
 } from './types.ts';
 import { detectWashSales, type Form8949AdjustedRow } from './wash-sales.ts';
+import { computeScheduleF } from './schedule-f.ts';
+
+export { computeScheduleF };
 
 /** Type `ScheduleBResult`. */
 export interface ScheduleBResult {

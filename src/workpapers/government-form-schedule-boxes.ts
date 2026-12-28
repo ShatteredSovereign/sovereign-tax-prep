@@ -26,7 +26,7 @@ function sch1Specs(result: Form1040Result): LineBoxSpec[] {
     [['sch1', '3'], ['Business income or (loss). Attach Schedule C', 'Schedule 1 Line 3'], result.scheduleCNetProfitCents, [src('schC-0', 'manual', 'Schedule C', 'Line 31')], BOX_ROLLUP],
     [['sch1', '4'], ['Other gains or (losses). Attach Form 4797', 'Schedule 1 Line 4'], z, rollupSource('f4797', 'Form 4797', 'Line 17'), BOX_ROLLUP],
     [['sch1', '5'], ['Rental real estate, royalties, partnerships, S corporations, trusts, etc. Attach Schedule E', 'Schedule 1 Line 5'], result.scheduleENetIncomeCents, [src('schE-0', 'manual', 'Schedule E', 'Line 26')], BOX_ROLLUP],
-    [['sch1', '6'], ['Farm income or (loss). Attach Schedule F', 'Schedule 1 Line 6'], z, rollupSource('schF', 'Schedule F', 'Line 34'), BOX_ROLLUP],
+    [['sch1', '6'], ['Farm income or (loss). Attach Schedule F', 'Schedule 1 Line 6'], result.scheduleFNetProfitCents, rollupSource('schF', 'Schedule F', 'Line 34'), BOX_ROLLUP],
     [['sch1', '7'], ['Unemployment compensation', 'Schedule 1 Line 7'], z, rollupSource('sch1-7', 'Unemployment', 'Line 7'), BOX_ROLLUP],
     [['sch1', '8z'], ['Other income', 'Schedule 1 Line 8z'], z, rollupSource('sch1-8z', 'Other income', 'Line 8z'), BOX_ROLLUP],
     [['sch1', '9'], ['Total other income. Add lines 8a through 8z', 'Schedule 1 Line 9'], z, rollupSource('sch1-9', 'Other income total', 'Line 9'), BOX_ROLLUP],
@@ -45,7 +45,7 @@ function sch2Specs(result: Form1040Result): LineBoxSpec[] {
   const z = 0;
   return [
     [['sch2', '1'], ['Additions to tax', 'Schedule 2 Line 1'], z, rollupSource('sch2-1', 'Additions to tax', 'Line 1'), BOX_ROLLUP],
-    [['sch2', '2'], ['Alternative minimum tax. Attach Form 6251', 'Schedule 2 Line 2'], z, rollupSource('f6251', 'Form 6251', 'Line 11'), BOX_ROLLUP],
+    [['sch2', '2'], ['Alternative minimum tax. Attach Form 6251', 'Schedule 2 Line 2'], result.amtCents, rollupSource('f6251', 'Form 6251', 'Line 11'), BOX_ROLLUP],
     [['sch2', '3'], ['Add lines 1 and 2', 'Schedule 2 Line 3'], z, rollupSource('sch2-3', 'Schedule 2 Part I', 'Line 3'), BOX_ROLLUP],
     [['sch2', '4'], ['Self-employment tax. Attach Schedule SE', 'Schedule 2 Line 4'], result.selfEmploymentTaxCents, [src('schSE', 'manual', 'Schedule SE', 'Line 12')], BOX_ROLLUP],
     [['sch2', '11'], ['Additional Medicare Tax. Attach Form 8959', 'Schedule 2 Line 11'], result.additionalMedicareTaxCents, [src('f8959', 'w2', 'Form 8959', 'Line 18')], BOX_ROLLUP],
@@ -120,7 +120,7 @@ function schCSpecs(result: Form1040Result, input: Form1040Input): LineBoxSpec[] 
   ];
 }
 
-function remainingScheduleSpecs(result: Form1040Result): LineBoxSpec[] {
+function remainingScheduleSpecs(result: Form1040Result, input: Form1040Input): LineBoxSpec[] {
   const z = 0;
   return [
     [['schD', '7'], ['Net short-term capital gain or (loss)', 'Schedule D Line 7'], z, rollupSource('schD-7', 'Short-term', 'Line 7'), BOX_ROLLUP],
@@ -130,9 +130,9 @@ function remainingScheduleSpecs(result: Form1040Result): LineBoxSpec[] {
     [['schE', '3'], ['Rents received', 'Schedule E Line 3'], z, rollupSource('schE-3', 'Rents', 'Line 3'), BOX_ROLLUP],
     [['schE', '20'], ['Total expenses. Add lines 5 through 19', 'Schedule E Line 20'], z, rollupSource('schE-20', 'Rental expenses', 'Line 20'), BOX_ROLLUP],
     [['schE', '26'], ['Total rental real estate and royalty income or (loss)', 'Schedule E Line 26'], result.scheduleENetIncomeCents, [src('schE-0', 'manual', 'Schedule E properties', 'Part I')], BOX_COMPUTED],
-    [['schF', '9'], ['Gross income', 'Schedule F Line 9'], z, rollupSource('schF-9', 'Farm gross', 'Line 9'), BOX_EDGE_ROLLUP],
-    [['schF', '33'], ['Total expenses', 'Schedule F Line 33'], z, rollupSource('schF-33', 'Farm expenses', 'Line 33'), BOX_EDGE_ROLLUP],
-    [['schF', '34'], ['Net farm profit or (loss)', 'Schedule F Line 34'], z, [src('schF', 'manual', 'Schedule F', 'Line 34')], BOX_EDGE_ROLLUP],
+    [['schF', '9'], ['Gross income', 'Schedule F Line 9'], input.scheduleF?.grossFarmIncomeCents ?? 0, rollupSource('schF-9', 'Farm gross', 'Line 9'), BOX_EDGE_ROLLUP],
+    [['schF', '33'], ['Total expenses', 'Schedule F Line 33'], input.scheduleF?.totalFarmExpensesCents ?? 0, rollupSource('schF-33', 'Farm expenses', 'Line 33'), BOX_EDGE_ROLLUP],
+    [['schF', '34'], ['Net farm profit or (loss)', 'Schedule F Line 34'], result.scheduleFNetProfitCents, [src('schF', 'manual', 'Schedule F', 'Line 34')], BOX_EDGE_ROLLUP],
     [['schSE', '2'], ['Net profit or (loss) from Schedule C, line 31', 'Schedule SE Line 2'], result.scheduleCNetProfitCents, [src('schC-0', 'manual', 'Schedule C', 'Line 31')], BOX_ROLLUP],
     [['schSE', '4a'], ['If line 3 is more than zero, multiply line 3 by 92.35%', 'Schedule SE Line 4a'], z, rollupSource('schSE-4a', 'SE base', 'Line 4a'), BOX_ROLLUP],
     [['schSE', '12'], ['Self-employment tax. Add lines 10 and 11', 'Schedule SE Line 12'], result.selfEmploymentTaxCents, [src('schSE', 'manual', 'Schedule SE', 'Line 12')], BOX_ROLLUP],
@@ -154,7 +154,7 @@ export function buildScheduleBoxes(
     ...schASpecs(result, input),
     ...schBSpecs(result, input),
     ...schCSpecs(result, input),
-    ...remainingScheduleSpecs(result),
+    ...remainingScheduleSpecs(result, input),
   ].map(lineBox);
   return catalogBoxes(prior, adjustments, specs);
 }

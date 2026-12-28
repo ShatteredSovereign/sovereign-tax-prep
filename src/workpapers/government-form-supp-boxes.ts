@@ -39,7 +39,7 @@ function otherFormSpecs(input: WorkstationBoxInput): LineBoxSpec[] {
     [['f4562', '22'], ['Total depreciation', 'Form 4562 Line 22'], input.result.form4562TotalDepreciationCents, [src('f4562', 'manual', 'Form 4562 assets', 'Part III')], BOX_ROLLUP],
     [['f4797', '17'], ['Ordinary gain or (loss)', 'Form 4797 Line 17'], input.current.form4797OrdinaryGainLossCents ?? 0, [src('f4797', 'manual', 'Form 4797', 'Part II')], BOX_EDGE_ROLLUP],
     [['f6251', '4'], ['Alternative minimum taxable income', 'Form 6251 Line 4'], input.result.taxableIncomeCents, rollupSource('f6251-4', 'AMTI', 'Line 4'), BOX_EDGE_ROLLUP],
-    [['f6251', '11'], ['Tentative minimum tax', 'Form 6251 Line 11'], z, [src('f6251', 'manual', 'Form 6251 AMT', 'Line 11')], BOX_EDGE_ROLLUP],
+    [['f6251', '11'], ['Tentative minimum tax', 'Form 6251 Line 11'], input.result.amtCents, [src('f6251', 'manual', 'Form 6251 AMT', 'Line 11')], BOX_EDGE_ROLLUP],
     [['f8582', '11'], ['Allowed passive loss', 'Form 8582 Line 11'], f8582?.allowedPassiveLossCents ?? 0, [src('f8582', 'manual', 'Form 8582', 'Part II')], BOX_EDGE_COMPUTED],
     [['f8949', 'gain'], ['Form 8949 net gain or (loss)', 'Form 8949'], input.result.capitalGainOrLossCents, [src('8949', '1099-b', '1099-B lots', 'Box 1d')], BOX_COMPUTED],
     [['f8959', '18'], ['Additional Medicare Tax', 'Form 8959 Line 18'], input.result.additionalMedicareTaxCents, [src('f8959', 'w2', 'Medicare wages', 'W-2 Box 5')], BOX_ROLLUP],
