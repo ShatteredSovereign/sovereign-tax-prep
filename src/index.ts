@@ -38,7 +38,14 @@ export { computeForm1120S, computeForm1065, computeForm1120, type BusinessIncome
 export { computeForm8582, computeSpecialAllowanceCents, type Form8582Result } from './federal/form-8582.ts';
 export { allocateByOwnershipBps } from './federal/k1-allocation.ts';
 export { computeForm6781, splitSection1256GainLoss, type Form6781Result } from './federal/form-6781.ts';
-export { detectWashSales, type WashSaleResult, type Form8949AdjustedRow } from './federal/wash-sales.ts';
+export {
+  detectWashSales,
+  normalizeSecurityDescription,
+  securitiesAreSubstantiallyIdentical,
+  type WashSaleResult,
+  type Form8949AdjustedRow,
+  type SecurityIdentity,
+} from './federal/wash-sales.ts';
 export { executeCompareCommand, type ReturnCompareResult, type ReturnCompareRow } from './cli/compare-command.ts';
 export { STATE_TAX_CONTRACT, type StateWave, type StateIndividualInput, type StateIndividualResult,
   type StateBusinessInput, type StateBusinessResult, type StateCatalogEntry, type StateTaxPlugin,

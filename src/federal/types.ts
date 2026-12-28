@@ -100,6 +100,9 @@ export interface Form1099B {
   readonly term: 'short' | 'long';
   readonly basisReportedToIrs: boolean;
   readonly quantity?: number;
+  readonly ticker?: string;
+  readonly cusip?: string;
+  readonly isin?: string;
 }
 
 /** Unsold replacement lot used for IRC §1091 wash-sale basis adjustments. */
@@ -108,6 +111,9 @@ export interface OpenSecurityLotInput {
   readonly dateAcquired: string;
   readonly costBasisCents: Cents;
   readonly quantity?: number;
+  readonly ticker?: string;
+  readonly cusip?: string;
+  readonly isin?: string;
 }
 
 /** Type `Form1099Nec`. */
