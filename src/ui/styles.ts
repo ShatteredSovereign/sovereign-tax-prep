@@ -175,6 +175,8 @@ body.govform-open .stats{display:none}
 .irs-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;margin:1px 0}
 .irs-pair .irs-line{grid-template-columns:2.1rem minmax(0,1fr) 4.4rem 5.2rem}
 .irs-sheet.gov-nopy .irs-pair .irs-line,.irs-pair .irs-line.gov-nopy-line{grid-template-columns:2.1rem minmax(0,1fr) 5.2rem}
+/* Keep paired-line descriptions readable and aligned with the other amount columns on narrow screens. */
+@media screen and (max-width:1000px){.irs-pair{grid-template-columns:minmax(0,1fr);gap:1px}.irs-pair .irs-line{grid-template-columns:2.1rem minmax(0,1fr) 5.6rem 6.6rem}.irs-sheet.gov-nopy .irs-pair .irs-line,.irs-pair .irs-line.gov-nopy-line{grid-template-columns:2.1rem minmax(0,1fr) 6.6rem}}
 .irs-year-span{font-size:8px;margin-top:4px;line-height:1.2}
 .irs-std-note{font-size:9px;margin:2px 0 6px}
 .gov-nav-group.collapsed .gov-nav-item{display:none}
