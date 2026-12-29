@@ -36,7 +36,7 @@ export function renderEntityProfilePanelHtml(
   const ein = profileField(profile, 'einMasked') || '**-***XXXX';
   return [
     '<section id="panel-entity" class="card hidden">',
-    '<h2>Shared Entity Profile <span class="mono">sovereign.entity-profile.v1</span></h2>',
+    '<h2>Shared Business Profile</h2>',
     '<p class="mono">Load entity-profile.json to autofill legal name, address, and state without re-typing. EIN values stay masked.</p>',
     `<div id="entity-profile-status" class="mono">${statusLine(profile)}</div>`,
     '<div class="form-grid" style="margin-top:12px;">',

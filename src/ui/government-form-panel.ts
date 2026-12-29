@@ -11,6 +11,8 @@ function navItem(id: string, label: string): string {
 function formNavigator(): string {
   return [
     '<nav id="gf-nav" class="gov-nav" aria-label="Return forms">',
+    '<input id="gf-nav-expand" class="gov-nav-expand" type="checkbox" aria-label="Show all forms and schedules" />',
+    '<label for="gf-nav-expand" class="gov-nav-toggle"><span>Choose form or schedule ▾</span></label>',
     '<h2>Return Forms</h2>',
     '<div class="gov-nav-group">',
     navItem('1040', 'Form 1040'),

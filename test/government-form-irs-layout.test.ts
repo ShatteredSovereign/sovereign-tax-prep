@@ -67,9 +67,12 @@ describe('Authentic IRS Form 1040 workstation layout', () => {
 
   it('keeps the form navigator from covering the IRS form in stacked layouts', () => {
     const html = renderWebUiHtml();
-    const narrow = '@media(max-width:1100px){.gov-nav{position:static;top:auto;max-height:160px}.gov-drawer{position:static;top:auto}}';
-    const at = html.indexOf(narrow);
+    const at = html.indexOf('@media(max-width:1100px){.gov-nav{');
     assert.ok(at >= 0, 'stacked layout must disable sticky navigator and drawer');
+    const narrow = html.slice(at, html.indexOf('.gov-form-paper', at));
+    assert.match(narrow, /\.gov-nav\{position:(?:static|relative);top:auto;/, 'navigator must scroll away with the page');
+    assert.match(narrow, /\.gov-drawer\{position:static;top:auto/, 'drawer must scroll away with the page');
+    assert.doesNotMatch(narrow, /overflow(?:-y)?:(?:auto|scroll)|max-height:\d/, 'stacked navigator and drawer must use the page scroll');
     const nav = html.indexOf('.gov-nav{background:');
     const drawer = html.indexOf('.gov-drawer{background:');
     assert.ok(nav >= 0 && drawer >= 0 && at > nav && at > drawer, 'narrow override must follow base rules');

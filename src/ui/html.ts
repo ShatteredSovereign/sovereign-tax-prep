@@ -60,11 +60,11 @@ function renderBoardRow(row: BoardRow, withinDays: number): string {
   return [
     `<tr data-risk="${risk}" data-type="${rtype}" data-stage="${stage}" data-partner="${partner}" data-reviewer="${reviewer}" data-client="${client}">`,
     `<td><strong>${client}</strong><div class="mono">${escapeHtml(row.engagementId)}</div></td>`,
-    `<td class="num"><span class="pill pill-gold">${rtype}</span> TY ${row.taxYear}</td>`,
+    `<td><span class="pill pill-gold">${rtype}</span> TY ${row.taxYear}</td>`,
     `<td><span class="pill">${stage}</span></td>`,
-    `<td class="num">${escapeHtml(row.effectiveDueDate)}<div>${renderRiskPill(risk, row.daysUntilDue)}</div></td>`,
+    `<td>${escapeHtml(row.effectiveDueDate)}<div>${renderRiskPill(risk, row.daysUntilDue)}</div></td>`,
     `<td>${renderBlockersCell(row)}</td>`,
-    `<td><div class="mono">${partner}</div><div class="mono">Rev: ${reviewer}</div></td>`,
+    `<td><div class="mono">${partner}</div><div class="mono">${reviewer}</div></td>`,
     `<td><button type="button" class="btn-sm ext-draft-btn" data-client="${client}" data-type="${rtype}" data-year="${row.taxYear}">Extension Draft</button></td>`,
     '</tr>',
   ].join('');
@@ -139,7 +139,7 @@ function renderTopbar(): string {
   return [
     '<header class="topbar"><div class="brand">',
     renderSovereignEmblemSvg(TOPBAR_EMBLEM_SIZE),
-    '<div><div>Sovereign Tax Prep</div><div class="brand-sub">CPA Busy-Season Workstation · 127.0.0.1 Only · Zero Telemetry</div></div></div>',
+    '<div><div>Sovereign Tax Prep</div><div class="brand-sub">CPA Busy-Season Workstation · Works privately offline</div></div></div>',
     '<div class="actions"><button id="cmd-open" type="button">Quick Jump <span class="kbd">Ctrl+K</span></button>',
     '<button id="replay-tutorial" type="button">Replay Tutorial</button>',
     '<button id="theme-toggle" type="button">Paper-Light</button></div></header>',
@@ -173,7 +173,7 @@ function renderDeadlinePanel(snap: WorkspaceSnapshot): string {
     '<select id="filter-stage" aria-label="Workflow stage"><option value="all">All Stages</option><option value="intake">intake</option><option value="missing_docs">missing_docs</option><option value="in_prep">in_prep</option><option value="partner_review">partner_review</option><option value="awaiting_8879">awaiting_8879</option><option value="ready_to_efile">ready_to_efile</option><option value="extended">extended</option><option value="filed">filed</option></select>',
     `<select id="filter-partner" aria-label="Partner or reviewer"><option value="all">All Partners / Reviewers</option>${owners}</select>`,
     '</div>',
-    '<table><thead><tr><th>Client</th><th>Return</th><th>Stage</th><th>Effective Due</th><th>Missing-Docs Blockers</th><th>Owner</th><th>Extension</th></tr></thead>',
+    '<table><thead><tr><th>Client</th><th>Return</th><th>Stage</th><th>Effective Due</th><th>Missing documents</th><th>Owner</th><th>Extension</th></tr></thead>',
     `<tbody id="board-tbody">${rowsHtml}</tbody></table></div></div>`,
     '<aside><div class="card" id="partner-review-queue"><h2>Partner Review Queue</h2>',
     renderReviewQueue(snap.reviewQueue),
@@ -196,13 +196,13 @@ function renderEsignPanel(snap: WorkspaceSnapshot): string {
 const COMPLIANCE_PANEL_HTML = [
   '<section id="panel-compliance" class="hidden"><div id="compliance-card" class="card">',
   '<h2>Compliance — Engagement Letters, GLBA &amp; IRC §7216 Consent Gate</h2>',
-  '<p class="mono">Fail-closed §7216 cloud-AI consent gate: local computation works without consent; any cloud-AI call requires a signed, non-expired §7216 consent.</p>',
+  '<p class="mono">Calculations on this computer do not require additional consent. Before sending tax information to an online AI service, the client must sign a current consent form under IRC §7216.</p>',
   '<div class="form-grid">',
   '<div class="field"><label for="cmp-firm">Firm ID</label><input id="cmp-firm" value="firm-1" /></div>',
   '<div class="field"><label for="cmp-client">Client ID</label><input id="cmp-client" value="client-1" /></div>',
-  '<div class="field"><label for="cmp-provider">Provider ID</label><input id="cmp-provider" value="openai-api" /></div>',
-  '</div><button id="cmpGateBtn" class="btn-accent" type="button">Check §7216 Consent Gate</button>',
-  '<pre id="cmp-out" class="out" style="margin-top:12px;">Click to evaluate fail-closed IRC §7216 gate status.</pre>',
+  '<div class="field"><label for="cmp-provider">AI service</label><select id="cmp-provider"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="xai">xAI</option><option value="gemini">Google Gemini</option><option value="openrouter">OpenRouter</option><option value="ollama-local">Assistant on this computer</option></select></div>',
+  '</div><button id="cmpGateBtn" class="btn-accent" type="button">Check client consent</button>',
+  '<pre id="cmp-out" class="out" style="margin-top:12px;">Check whether this client has agreed to share tax information with this AI service.</pre>',
   '</div></section>',
 ].join('');
 
@@ -218,7 +218,7 @@ const COMPUTE_PANEL_HTML = [
   '<div class="field"><label for="qc-st">State Withheld ($)</label><input id="qc-st" type="number" value="2500" /></div>',
   '</div><button id="compute-btn" class="btn-accent" type="button">Compute Federal + State Return</button>',
   '<div id="compute-summary" class="cpa-summary" style="margin-top:12px;"><div class="mono">Click Compute to run the deterministic Form 1040 + State engine.</div></div>',
-  '<details id="compute-audit" style="margin-top:12px;"><summary>Inspect JSON / audit trace</summary><pre id="compute-out" class="out">Underlying engine JSON appears here after Compute.</pre></details></section>',
+  '<details id="compute-audit" style="margin-top:12px;"><summary>View calculation details</summary><pre id="compute-out" class="out">Calculation details appear here after you calculate the return.</pre></details></section>',
 ].join('');
 
 const MODALS_HTML = [
