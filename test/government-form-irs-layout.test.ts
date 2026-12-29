@@ -76,6 +76,14 @@ describe('Authentic IRS Form 1040 workstation layout', () => {
     assert.ok(html.slice(nav, html.indexOf('}', nav)).includes('position:sticky'), 'wide layout keeps sticky navigator');
   });
 
+  it('stacks paired income lines on narrow screens so descriptions do not overlap amounts', () => {
+    const html = renderWebUiHtml();
+    const rule = '@media screen and (max-width:1000px){.irs-pair{grid-template-columns:minmax(0,1fr);gap:1px}.irs-pair .irs-line{grid-template-columns:2.1rem minmax(0,1fr) 5.6rem 6.6rem}.irs-sheet.gov-nopy .irs-pair .irs-line,.irs-pair .irs-line.gov-nopy-line{grid-template-columns:2.1rem minmax(0,1fr) 6.6rem}}';
+    const at = html.indexOf(rule);
+    assert.ok(at > html.indexOf('.irs-pair{display:grid'), 'narrow-screen override must follow the paired-line rules');
+    assert.ok(html.includes('@media screen and (max-width:1000px)'));
+  });
+
   it('catalogs every Form 1040 line and keeps 1a / 3b drill-down behavior', () => {
     const ws = buildSampleGovernmentFormWorkstation();
     for (const line of FORM_1040_LINES) {

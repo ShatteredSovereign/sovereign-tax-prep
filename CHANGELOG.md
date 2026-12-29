@@ -41,6 +41,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 - Added a busy-season deadline and extension tracker, plus zero-SaaS client e-signature packets.
 
 ### Bug fixes
+
+- Stacked paired Form 1040 income lines on narrow screens, preventing descriptions from overlapping amount fields and aligning those amounts with the other lines.
 - Fixed the Government Form navigator and drill-down drawer covering the IRS form when Tax Prep is displayed in a narrow desktop window. Both now stay in normal page flow.
 
 - Government Form Workstation rows now keep LINE, DESCRIPTION, PRIOR YEAR, CURRENT YEAR, and FLAG on fixed CSS Grid tracks, with accounting-style column headers, right-aligned tabular currency, and thousands separators (`$82,000.00`) so PY/CY amounts stay aligned whether a variance badge is present.
