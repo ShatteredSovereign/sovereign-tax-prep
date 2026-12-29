@@ -150,11 +150,11 @@ function renderSupplementalFormsHtml(): string {
 export function renderIrsSupportViewsHtml(): string {
   return [
     '<article class="support-sheet" data-form-sheet="los" style="display:none"><h2>Oil &amp; Gas Lease Operating Statements</h2><div id="gf-los"></div></article>',
-    '<article class="support-sheet" data-form-sheet="statements" style="display:none"><h2>Non-Standard Statement Mapping</h2>',
+    '<article class="support-sheet" data-form-sheet="statements" style="display:none"><h2>Match a custom statement to your tax return</h2>',
     '<div class="form-grid"><div class="field"><label for="gf-payer">Payer</label><input id="gf-payer" value="Crescent Talent LLC" /></div>',
-    '<div class="field"><label for="gf-map-field">Tax field</label><input id="gf-map-field" value="scheduleC.grossReceiptsCents" /></div></div>',
+    '<div class="field"><label for="gf-map-field">Tax field</label><select id="gf-map-field"><option value="scheduleC.grossReceiptsCents">Schedule C: Gross receipts</option><option value="scheduleC.operatingExpensesCents">Schedule C: Commissions and business expenses</option><option value="scheduleC.netPayableCents">Schedule C: Net payment</option><option value="scheduleE.grossRentsCents">Schedule E: Gross rents</option><option value="scheduleE.royaltiesCents">Schedule E: Royalties</option><option value="scheduleE.expensesCents">Schedule E: Expenses</option><option value="federalTaxWithheldCents">Federal tax withheld</option><option value="stateTaxWithheldCents">State tax withheld</option></select><label for="gf-map-custom">Other tax field (optional)</label><input id="gf-map-custom" placeholder="Overrides the selection above" /></div></div>',
     '<textarea id="gf-statement" rows="5" style="width:100%"></textarea>',
-    '<div class="actions" style="margin-top:8px;"><button id="gf-tokenize" type="button" class="btn-sm">Tokenize Statement</button>',
+    '<div class="actions" style="margin-top:8px;"><button id="gf-tokenize" type="button" class="btn-sm">Show amounts to match</button>',
     '<button id="gf-save-template" type="button" class="btn-sm">Save Payer Template</button></div>',
     '<div id="gf-tokens" style="margin-top:8px;"></div><div id="gf-templates" class="mono"></div></article>',
     '<article class="support-sheet" data-form-sheet="cpa-queue" style="display:none"><h2>CPA Review Queue — Override Adjustments</h2><div id="gf-review-queue" class="mono">No override adjustments.</div>',
