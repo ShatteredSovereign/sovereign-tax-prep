@@ -350,7 +350,7 @@ const GF_MAP_JS = `
       }).join('');
       box.querySelectorAll('.map-token').forEach(function (el) {
         el.addEventListener('click', function () {
-          var field = (document.getElementById('gf-map-field') || {}).value || 'amount';
+          var field = (document.getElementById('gf-map-custom') || {}).value.trim() || (document.getElementById('gf-map-field') || {}).value || 'amount';
           gfPost('/api/govform/map', { tokenIndex: Number(el.getAttribute('data-idx')), tokens: gfState.tokens, taxField: field, fieldId: 'map-' + el.getAttribute('data-idx') })
             .then(function (mapped) { el.classList.add('mapped'); gfState.mappings.push(mapped.mapping); });
         });

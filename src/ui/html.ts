@@ -59,12 +59,12 @@ function renderBoardRow(row: BoardRow, withinDays: number): string {
   const reviewer = escapeHtml(row.reviewerId);
   return [
     `<tr data-risk="${risk}" data-type="${rtype}" data-stage="${stage}" data-partner="${partner}" data-reviewer="${reviewer}" data-client="${client}">`,
-    `<td><strong>${client}</strong><div class="mono">${escapeHtml(row.engagementId)}</div></td>`,
+    `<td><strong>${client}</strong></td>`,
     `<td><span class="pill pill-gold">${rtype}</span> TY ${row.taxYear}</td>`,
     `<td><span class="pill">${stage}</span></td>`,
     `<td>${escapeHtml(row.effectiveDueDate)}<div>${renderRiskPill(risk, row.daysUntilDue)}</div></td>`,
     `<td>${renderBlockersCell(row)}</td>`,
-    `<td><div class="mono">${partner}</div><div class="mono">${reviewer}</div></td>`,
+    `<td><div>${partner}</div><div>${reviewer}</div></td>`,
     `<td><button type="button" class="btn-sm ext-draft-btn" data-client="${client}" data-type="${rtype}" data-year="${row.taxYear}">Extension Draft</button></td>`,
     '</tr>',
   ].join('');
