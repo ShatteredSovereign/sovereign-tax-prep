@@ -41,6 +41,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 - Added a busy-season deadline and extension tracker, plus zero-SaaS client e-signature packets.
 
 ### Bug fixes
+- Fixed the Government Form navigator and drill-down drawer covering the IRS form when Tax Prep is displayed in a narrow desktop window. Both now stay in normal page flow.
 
 - Government Form Workstation rows now keep LINE, DESCRIPTION, PRIOR YEAR, CURRENT YEAR, and FLAG on fixed CSS Grid tracks, with accounting-style column headers, right-aligned tabular currency, and thousands separators (`$82,000.00`) so PY/CY amounts stay aligned whether a variance badge is present.
 - IRC §1091 wash-sale matching now treats replacement lots as substantially identical when descriptions differ only by case, whitespace, or trailing lot annotations such as `(replacement shares)`, and prefers explicit ticker / CUSIP / ISIN identifiers when both lots carry them.

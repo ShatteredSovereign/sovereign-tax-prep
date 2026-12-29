@@ -65,6 +65,17 @@ describe('Authentic IRS Form 1040 workstation layout', () => {
     assert.equal(html.includes('>LINE</span>'), false);
   });
 
+  it('keeps the form navigator from covering the IRS form in stacked layouts', () => {
+    const html = renderWebUiHtml();
+    const narrow = '@media(max-width:1100px){.gov-nav{position:static;top:auto;max-height:160px}.gov-drawer{position:static;top:auto}}';
+    const at = html.indexOf(narrow);
+    assert.ok(at >= 0, 'stacked layout must disable sticky navigator and drawer');
+    const nav = html.indexOf('.gov-nav{background:');
+    const drawer = html.indexOf('.gov-drawer{background:');
+    assert.ok(nav >= 0 && drawer >= 0 && at > nav && at > drawer, 'narrow override must follow base rules');
+    assert.ok(html.slice(nav, html.indexOf('}', nav)).includes('position:sticky'), 'wide layout keeps sticky navigator');
+  });
+
   it('catalogs every Form 1040 line and keeps 1a / 3b drill-down behavior', () => {
     const ws = buildSampleGovernmentFormWorkstation();
     for (const line of FORM_1040_LINES) {
