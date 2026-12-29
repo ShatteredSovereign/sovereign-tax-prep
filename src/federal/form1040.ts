@@ -30,7 +30,7 @@ import {
   computeRegularAndLtcgTax,
   computeScheduleSe,
 } from './schedules-tax.ts';
-import { computeForm8582, disallowedPassiveLossCents, form8582MagiCents, passiveNetIncludedInAgi } from './form-8582.ts';
+import { computeForm8582, form8582AgiAdjustmentCents, form8582MagiCents, passiveNetIncludedInAgi } from './form-8582.ts';
 import { computeForm1040AmtCents } from './form-6251.ts';
 import { collectForm1040Diagnostics } from './form1040-diagnostics.ts';
 import { assertForm1040Input, type Form1040ValidationOptions } from './input-validation.ts';
@@ -133,11 +133,11 @@ function computeIncomeStage(input: Form1040Input, pack: FederalTaxPack) {
   const agiRaw = totalIncomeRaw - adj.schedule1AdjustmentsCents;
   const magiCents = form8582MagiCents(agiRaw, passiveNetIncludedInAgi(input));
   const form8582 = computeForm8582(input, magiCents);
-  const disallowed = disallowedPassiveLossCents(form8582);
-  const schedE = { ...schedERaw, rentalNetCents: schedERaw.rentalNetCents + disallowed, totalScheduleECents: schedERaw.totalScheduleECents + disallowed };
-  const schedule1AdditionalIncomeCents = schedule1Raw + disallowed;
-  const totalIncomeCents = totalIncomeRaw + disallowed;
-  const agiCents = agiRaw + disallowed;
+  const palAgiAdj = form8582AgiAdjustmentCents(form8582);
+  const schedE = { ...schedERaw, rentalNetCents: schedERaw.rentalNetCents + palAgiAdj, totalScheduleECents: schedERaw.totalScheduleECents + palAgiAdj };
+  const schedule1AdditionalIncomeCents = schedule1Raw + palAgiAdj;
+  const totalIncomeCents = totalIncomeRaw + palAgiAdj;
+  const agiCents = agiRaw + palAgiAdj;
   return {
     wagesCents, w2MedWages, schedB, schedC, schedD, schedE, schedF, f8606, form8582,
     iraDistributionsTaxableCents, schedule1AdditionalIncomeCents, totalIncomeCents,
@@ -157,8 +157,11 @@ function computeTaxAndCreditsStage(
   const netCapGain = Math.max(0, Math.min(inc.schedD.netLongTermCents, inc.schedD.combinedGainOrLossCents));
   const useIrsTaxTable = input.useIrsTaxTable ?? true;
   const qbiReductionCents = inc.seResult.deductibleHalfCents + inc.seHealthCents + inc.seRetirementCents;
+  const rawBusinessQbi = inc.schedC.qbiEligibleCents + inc.schedE.k1QbiEligibleCents;
+  const currentYearQbiCents = rawBusinessQbi > 0 ? clampMinZero(rawBusinessQbi - qbiReductionCents) : rawBusinessQbi;
   const qbi = computeQbiDeduction({
-    currentYearQbiCents: clampMinZero(inc.schedC.qbiEligibleCents + inc.schedE.k1QbiEligibleCents - qbiReductionCents),
+    currentYearQbiCents,
+    section199ADividendsCents: inc.schedB.section199ADividendsCents,
     priorYearQbiLossCents: input.priorYearSaly?.qbiLossCarryforwardCents ?? 0,
     taxableBeforeQbiCents: taxableBeforeQbi,
     netCapitalGainCents: netCapGain + inc.schedB.qualifiedDividendsCents,

@@ -87,6 +87,8 @@ export interface Form1099Div {
   readonly ordinaryDividendsCents: Cents;
   readonly qualifiedDividendsCents: Cents;
   readonly capitalGainDistributionsCents?: Cents;
+  /** Form 1099-DIV Box 5: Section 199A qualified REIT dividends (Form 8995 Line 6). */
+  readonly section199ADividendsCents?: Cents;
   readonly foreignTaxPaidCents?: Cents;
   readonly federalWithheldCents?: Cents;
 }
