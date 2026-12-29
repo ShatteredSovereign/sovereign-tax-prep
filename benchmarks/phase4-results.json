@@ -353,10 +353,10 @@
     "oilGasNetScheduleECents": 5508148
   },
   "metrics": {
-    "elapsedMs": 86.79,
-    "peakRssMb": 67.9,
-    "docsPerSec": 3905.98,
-    "linesPerSec": 207.4,
+    "elapsedMs": 13.47,
+    "peakRssMb": 109.5,
+    "docsPerSec": 25167.04,
+    "linesPerSec": 1336.3,
     "documentCount": 339,
     "traceLineCount": 18,
     "tieOutPass": true,
