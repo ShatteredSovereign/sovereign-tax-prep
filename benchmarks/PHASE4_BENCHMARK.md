@@ -8,9 +8,9 @@ npm run benchmark:phase4
 
 ## Recorded Results
 
-- **Elapsed time**: `86.79 ms`
-- **Peak RSS**: `67.9 MB`
-- **Throughput**: `3905.98 docs/sec`, `207.4 lines/sec`
+- **Elapsed time**: `13.47 ms`
+- **Peak RSS**: `109.5 MB`
+- **Throughput**: `25167.04 docs/sec`, `1336.3 lines/sec`
 - **Tie-out**: PASS — $0.00 internal rounding error
 - **Repeatability**: two consecutive runs produced byte-identical deterministic JSON
 
