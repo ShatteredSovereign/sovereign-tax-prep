@@ -86,6 +86,33 @@ tr:last-child td{border-bottom:none}
 .field{display:flex;flex-direction:column;gap:4px}
 .field label{font-size:11px;color:var(--ink-muted);font-weight:600}
 .override-cell{background:var(--amber-soft);color:var(--amber);font-weight:700}
+.ws-layout{grid-template-columns:minmax(0,2.2fr) minmax(290px,1fr)}
+.ws-layout>div,.ws-layout>aside{min-width:0}
+.ws-lines-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px}
+.ws-lines-table .ws-col-form{width:19%}
+.ws-lines-table .ws-col-description{width:21%}
+.ws-lines-table .ws-col-computed{width:16%}
+.ws-lines-table .ws-col-override{width:15%}
+.ws-lines-table .ws-col-final{width:16%}
+.ws-lines-table .ws-col-review{width:13%}
+.ws-lines-table th,.ws-lines-table td{padding:8px 6px;overflow-wrap:anywhere;vertical-align:top}
+.ws-lines-table th.num,.ws-lines-table td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ws-lines-table th.num{white-space:normal}
+.ws-lines-table th:last-child,.ws-lines-table td:last-child{padding-left:12px}
+.ws-table-scroll{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:auto;scrollbar-color:#8793a5 transparent}
+.ws-table-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ws-scroll-hint{display:none}
+@media screen and (max-width:1000px){
+  #panel-worksheets > .card{padding:10px}
+  .ws-layout{grid-template-columns:minmax(0,1fr);gap:0}
+  .ws-layout .card h2{flex-wrap:wrap}
+  .ws-lines-table{min-width:580px;font-size:12px}
+  .ws-lines-table th,.ws-lines-table td{padding:7px 4px}
+  .ws-lines-table .pill{padding:1px 2px}
+}
+@media screen and (max-width:679px){
+  .ws-scroll-hint{display:block;margin:0 0 6px;color:var(--ink-secondary)}
+}
 .ws-line-row{cursor:pointer}
 .ws-line-row:hover{background:var(--bg-subtle)}
 .ctx-menu{position:fixed;z-index:60;min-width:220px;background:var(--bg-surface);border:1px solid var(--border-strong);border-radius:10px;padding:6px;box-shadow:0 14px 36px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:2px}
