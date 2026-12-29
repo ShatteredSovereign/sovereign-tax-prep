@@ -180,6 +180,8 @@ body.govform-open .stats{display:none}
 .gov-nav-group.collapsed .gov-nav-item{display:none}
 .gov-drawer{background:#171920;border:1px solid #2c3140;border-radius:8px;padding:10px;max-height:86vh;overflow:auto;position:sticky;top:64px}
 .gov-drawer h2{margin:0 0 8px;font-size:13px}
+/* Stacked layouts must scroll the navigator and drawer away instead of covering the form. */
+@media(max-width:1100px){.gov-nav{position:static;top:auto;max-height:160px}.gov-drawer{position:static;top:auto}}
 .gov-form-paper{background:#ffffff;color:#111111}
 .gov-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:86vh;overflow:auto;background:#2b2d33;padding:12px;border-radius:8px}
 .wp-grid,.f1116-table,#gf-los table,#gf-1116 table{width:100%;border-collapse:collapse;font-size:12px}
