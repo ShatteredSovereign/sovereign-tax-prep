@@ -206,11 +206,6 @@ export function form8582MagiCents(agiRawCents: Cents, currentPassiveNetCents: Ce
   return currentPassiveNetCents < 0 ? agiRawCents - currentPassiveNetCents : agiRawCents;
 }
 
-/** Total Form 8582 disallowed passive loss carried forward to the next tax year. */
-export function disallowedPassiveLossCents(result: Form8582Result | null): Cents {
-  return result === null ? 0 : result.disallowedPassiveLossCents;
-}
-
 /**
  * Net Schedule E / AGI adjustment from Form 8582:
  * disallowed current-year passive loss minus any prior-year suspended loss released this year.
