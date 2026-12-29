@@ -75,6 +75,7 @@ export function computeScheduleSe(
  */
 export function computeQbiDeduction(params: {
   readonly currentYearQbiCents: Cents;
+  readonly section199ADividendsCents?: Cents;
   readonly priorYearQbiLossCents: Cents;
   readonly taxableBeforeQbiCents: Cents;
   readonly netCapitalGainCents: Cents;
@@ -82,7 +83,14 @@ export function computeQbiDeduction(params: {
   readonly pack: FederalTaxPack;
   readonly roundToWholeDollars?: boolean;
 }): QbiResult {
-  const combinedQbi = params.currentYearQbiCents - params.priorYearQbiLossCents;
+  const reitDivs = clampMinZero(params.section199ADividendsCents ?? 0);
+  // IRC §199A(b)(1)(A)-(B): negative trade-or-business QBI carries forward (Form 8995 Line 16)
+  // without wiping out positive Section 199A REIT dividends (Form 8995 Lines 6-9).
+  const businessSplit = params.currentYearQbiCents < 0 && reitDivs > 0;
+  const combinedQbi = businessSplit
+    ? reitDivs
+    : params.currentYearQbiCents + reitDivs - params.priorYearQbiLossCents;
+  const splitCarryforward = businessSplit ? Math.abs(params.currentYearQbiCents) + params.priorYearQbiLossCents : 0;
   if (combinedQbi <= 0) {
     return {
       qualifiedBusinessIncomeCents: combinedQbi,
@@ -103,7 +111,7 @@ export function computeQbiDeduction(params: {
     deduction = Math.round(rawDeduction * phaseFactor);
   }
   const deductionCents = params.roundToWholeDollars ? roundToDollarCents(deduction) : deduction;
-  return { qualifiedBusinessIncomeCents: combinedQbi, deductionCents, lossCarryforwardCents: 0 };
+  return { qualifiedBusinessIncomeCents: combinedQbi, deductionCents, lossCarryforwardCents: splitCarryforward };
 }
 
 function irsTaxTableMidpoint(taxableCents: Cents): Cents {

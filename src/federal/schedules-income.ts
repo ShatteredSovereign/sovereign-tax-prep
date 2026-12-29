@@ -22,6 +22,7 @@ export interface ScheduleBResult {
   readonly ordinaryDividendsCents: Cents;
   readonly qualifiedDividendsCents: Cents;
   readonly capitalGainDistributionsCents: Cents;
+  readonly section199ADividendsCents: Cents;
   readonly foreignTaxPaidCents: Cents;
 }
 
@@ -98,6 +99,7 @@ export function computeScheduleB(input: Form1040Input): ScheduleBResult {
       sumOptional(input.forms1099Div, (d) => d.qualifiedDividendsCents) +
       sumOptional(input.scheduleK1s, (k) => k.qualifiedDividendsCents),
     capitalGainDistributionsCents: sumOptional(input.forms1099Div, (d) => d.capitalGainDistributionsCents),
+    section199ADividendsCents: sumOptional(input.forms1099Div, (d) => d.section199ADividendsCents),
     foreignTaxPaidCents: sumOptional(input.forms1099Div, (d) => d.foreignTaxPaidCents),
   };
 }
@@ -189,7 +191,10 @@ function buildCapitalLossResult(p: {
   const deductibleLoss = Math.min(Math.abs(p.combinedGainOrLossCents), p.lossLimit);
   const excessLoss = Math.abs(p.combinedGainOrLossCents) - deductibleLoss;
   const stLossPart = p.netShortTermCents < 0 ? Math.abs(p.netShortTermCents) : 0;
-  const shortTermCarryforwardCents = clampMinZero(stLossPart - Math.min(stLossPart, deductibleLoss));
+  // IRS Schedule D Capital Loss Carryover Worksheet: net LT gain offsets ST loss before carryover.
+  const ltGainOffset = p.netLongTermCents > 0 ? p.netLongTermCents : 0;
+  const stAfterLtOffset = clampMinZero(stLossPart - ltGainOffset);
+  const shortTermCarryforwardCents = Math.min(excessLoss, clampMinZero(stAfterLtOffset - Math.min(stAfterLtOffset, deductibleLoss)));
   const longTermCarryforwardCents = clampMinZero(excessLoss - shortTermCarryforwardCents);
   return {
     form8949Rows: p.form8949Rows,

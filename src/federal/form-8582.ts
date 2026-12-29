@@ -206,7 +206,12 @@ export function form8582MagiCents(agiRawCents: Cents, currentPassiveNetCents: Ce
   return currentPassiveNetCents < 0 ? agiRawCents - currentPassiveNetCents : agiRawCents;
 }
 
-/** Passive loss dollars added back to Schedule E after Form 8582 limitation. */
-export function disallowedPassiveLossCents(result: Form8582Result | null): Cents {
-  return result === null ? 0 : result.disallowedPassiveLossCents;
+/**
+ * Net Schedule E / AGI adjustment from Form 8582:
+ * disallowed current-year passive loss minus any prior-year suspended loss released this year.
+ * Prior-year suspended losses were never subtracted from current-year raw AGI, so adding
+ * total disallowedPassiveLossCents directly would fabricate phantom current-year income.
+ */
+export function form8582AgiAdjustmentCents(result: Form8582Result | null): Cents {
+  return result === null ? 0 : result.disallowedPassiveLossCents - result.priorYearSuspendedLossCents;
 }
