@@ -42,6 +42,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Bug fixes
 
+- Aligned the prior-year and current-year amount boxes of paired Form 1040 lines with the full-width lines above and below them, with or without the prior-year column.
+
 - Stacked paired Form 1040 income lines on narrow screens, preventing descriptions from overlapping amount fields and aligning those amounts with the other lines.
 - Fixed the Government Form navigator and drill-down drawer covering the IRS form when Tax Prep is displayed in a narrow desktop window. Both now stay in normal page flow.
 

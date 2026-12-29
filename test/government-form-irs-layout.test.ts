@@ -84,6 +84,14 @@ describe('Authentic IRS Form 1040 workstation layout', () => {
     assert.ok(html.includes('@media screen and (max-width:1000px)'));
   });
 
+  it('aligns paired prior-year and current-year columns with full-width lines on wide screens', () => {
+    const html = renderWebUiHtml();
+    const rule = "@media screen and (min-width:1001px){.irs-pair{grid-template-columns:2.1rem minmax(0,1fr) 4.4rem 5.2rem 4px 2.1rem minmax(0,1fr) 5.6rem 6.6rem;gap:4px}.irs-pair>.irs-line:first-child{grid-column:1 / span 4}.irs-pair>.irs-line:last-child{grid-column:6 / span 4}.irs-sheet.gov-nopy .irs-pair,.irs-pair:has(>.irs-line.gov-nopy-line:first-child):has(>.irs-line.gov-nopy-line:last-child){grid-template-columns:2.1rem minmax(0,1fr) 5.2rem 4px 2.1rem minmax(0,1fr) 6.6rem}.irs-sheet.gov-nopy .irs-pair>.irs-line:first-child,.irs-pair:has(>.irs-line.gov-nopy-line:first-child):has(>.irs-line.gov-nopy-line:last-child)>.irs-line:first-child{grid-column:1 / span 3}.irs-sheet.gov-nopy .irs-pair>.irs-line:last-child,.irs-pair:has(>.irs-line.gov-nopy-line:first-child):has(>.irs-line.gov-nopy-line:last-child)>.irs-line:last-child{grid-column:5 / span 3}.irs-pair>.irs-line,.irs-sheet.gov-nopy .irs-pair>.irs-line,.irs-pair>.irs-line.gov-nopy-line{grid-template-columns:subgrid}}";
+    const at = html.indexOf(rule);
+    assert.ok(at > html.indexOf('.irs-pair .irs-line{grid-template-columns:'), 'shared-column rule must follow the base paired-line rules');
+    assert.ok(rule.includes('5.6rem 6.6rem'));
+  });
+
   it('catalogs every Form 1040 line and keeps 1a / 3b drill-down behavior', () => {
     const ws = buildSampleGovernmentFormWorkstation();
     for (const line of FORM_1040_LINES) {
