@@ -18,7 +18,7 @@ export function renderLicensePanelHtml(status: ActiveLicenseStatus, csrf: string
   return [
     `<section id="${LICENSE_PANEL_ID}" class="card hidden">`,
     '<h2>License &amp; Updates</h2>',
-    '<p class="mono">Offline Ed25519 SOV1 activation. This panel never phones home and never prints the raw key or email.</p>',
+    '<p class="mono">Activate your license without an internet connection. This screen does not contact our servers.</p>',
     '<div id="license-status">',
     row('Status', status.status),
     row('Tier', status.tier),
@@ -50,9 +50,7 @@ export const LICENSE_CLIENT_SCRIPT = `
     box.innerHTML = '<div class="mono">Status: ' + esc(status.status || 'community') + '</div>'
       + '<div class="mono">Tier: ' + esc(status.tier || 'free') + '</div>'
       + '<div class="mono">License type: ' + esc(status.licenseType || 'community') + '</div>'
-      + '<div class="mono">Entitled through: ' + esc(status.entitledThrough == null ? 'null' : status.entitledThrough) + '</div>'
-      + '<div class="mono">SKU: ' + esc(status.productSku == null ? 'null' : status.productSku) + '</div>'
-      + '<div class="mono">Key fingerprint: ' + esc(status.keyFingerprint == null ? 'null' : status.keyFingerprint) + '</div>'
+      + '<div class="mono">Updates through: ' + esc(status.entitledThrough == null ? 'No active subscription' : status.entitledThrough) + '</div>'
       + '<p class="mono">' + esc(status.notice || '') + '</p>';
   }
   var licenseForm = document.getElementById('license-activate-form');

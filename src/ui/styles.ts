@@ -179,7 +179,7 @@ body.govform-open .stats{display:none}
 .gov-shell.gov-drawer-closed{grid-template-columns:220px minmax(0,1fr)}
 .gov-shell.gov-split{grid-template-columns:220px minmax(0,1fr) minmax(0,1fr)}
 @media(max-width:1100px){.gov-shell,.gov-shell.gov-drawer-closed,.gov-shell.gov-split{grid-template-columns:1fr}}
-.gov-nav{background:#14161c;border:1px solid #2c3140;border-radius:8px;padding:8px 6px;max-height:86vh;overflow:auto;position:sticky;top:8px}
+.gov-nav{background:#14161c;border:1px solid #2c3140;border-radius:8px;padding:8px 6px;max-height:none;overflow:visible;position:sticky;top:8px}
 .gov-nav h2{margin:4px 8px 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9aa3b5}
 .gov-nav-group{margin:0 0 8px}
 .gov-nav-label{display:flex;align-items:center;justify-content:space-between;width:100%;background:transparent;border:none;color:#c5cddb;font-size:11px;font-weight:700;padding:4px 8px;text-align:left}
@@ -188,7 +188,7 @@ body.govform-open .stats{display:none}
 .gov-nav-dot{width:7px;height:7px;border-radius:50%;background:#3b82f6;flex:0 0 7px}
 .gov-nav-dot.override{background:#f59e0b}
 .gov-nav-dot.empty{background:transparent;border:1px solid #4b5568}
-.gov-desk{background:#2b2d33;border-radius:8px;padding:16px 12px 28px;overflow:auto;max-height:86vh}
+.gov-desk{background:#2b2d33;border-radius:8px;padding:16px 12px 28px;overflow:visible;max-height:none;min-width:0}
 .irs-sheet{width:min(8.5in,100%);margin:0 auto 18px;background:#ffffff;color:#111111;font-family:Arial,"Helvetica Neue",Helvetica,sans-serif;border:1px solid #111111;box-shadow:0 10px 28px rgba(0,0,0,.45);padding:0.32in 0.34in 0.28in;position:relative}
 .irs-sheet,.irs-sheet *{box-sizing:border-box}
 .irs-rule{border:none;border-top:2px solid #111;margin:0 0 4px}
@@ -239,12 +239,13 @@ body.govform-open .stats{display:none}
 .irs-year-span{font-size:8px;margin-top:4px;line-height:1.2}
 .irs-std-note{font-size:9px;margin:2px 0 6px}
 .gov-nav-group.collapsed .gov-nav-item{display:none}
-.gov-drawer{background:#171920;border:1px solid #2c3140;border-radius:8px;padding:10px;max-height:86vh;overflow:auto;position:sticky;top:64px}
+.gov-drawer{background:#171920;border:1px solid #2c3140;border-radius:8px;padding:10px;max-height:none;overflow:visible;position:sticky;top:8px}
 .gov-drawer h2{margin:0 0 8px;font-size:13px}
 /* Stacked layouts must scroll the navigator and drawer away instead of covering the form. */
-@media(max-width:1100px){.gov-nav{position:static;top:auto;max-height:160px}.gov-drawer{position:static;top:auto}}
+.gov-nav-expand,.gov-nav-toggle{display:none}
+@media(max-width:1100px){.gov-nav{position:relative;top:auto;max-height:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;position:relative}.gov-nav h2,.gov-nav-label{display:none}.gov-nav-group{display:contents}.gov-nav-item{width:auto;padding:4px 8px}.gov-nav-toggle{order:-1;display:inline-flex;align-items:center;margin-left:0;margin-right:8px;padding:4px 10px;border:1px solid #3b4d68;border-radius:6px;color:#e5edf8;font-size:12px;cursor:pointer}.gov-nav-expand{display:block;position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.gov-nav-expand:focus-visible+.gov-nav-toggle{outline:2px solid #8ab4f8}.gov-nav:not(:has(.gov-nav-expand:checked)) .gov-nav-item:not(.active){display:none}.gov-drawer{position:static;top:auto}}
 .gov-form-paper{background:#ffffff;color:#111111}
-.gov-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:86vh;overflow:auto;background:#2b2d33;padding:12px;border-radius:8px}
+.gov-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:none;overflow:visible;background:#2b2d33;padding:12px;border-radius:8px}
 .wp-grid,.f1116-table,#gf-los table,#gf-1116 table{width:100%;border-collapse:collapse;font-size:12px}
 .wp-grid th,.wp-grid td{border:1px solid var(--border);padding:5px 6px}
 .wp-grid .muted{color:var(--ink-muted);font-style:italic}

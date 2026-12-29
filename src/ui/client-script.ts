@@ -300,17 +300,22 @@ const EXTENSION_AND_COMPUTE_JS = `
   if (cmpBtn) {
     cmpBtn.addEventListener('click', async function () {
       var out = document.getElementById('cmp-out');
+      try {
       var res = await fetch('/api/compliance/gate', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           firmId: (document.getElementById('cmp-firm') || {}).value || 'firm-1',
           clientId: (document.getElementById('cmp-client') || {}).value || 'client-1',
-          providerId: (document.getElementById('cmp-provider') || {}).value || 'openai-api',
+          providerId: (document.getElementById('cmp-provider') || {}).value || 'openai',
           purpose: 'disclosure',
           now: '2026-04-06'
         })
       });
-      if (out) out.textContent = JSON.stringify(await res.json(), null, 2);
+      var data = await res.json();
+      if (out) out.textContent = (res.ok || (data && typeof data.allowed === 'boolean')) ? JSON.stringify(data, null, 2) : 'The consent check could not be completed. Do not share client information until the check succeeds.';
+      } catch (_) {
+        if (out) out.textContent = 'The consent check could not be completed. Do not share client information until the check succeeds.';
+      }
     });
   }
   var termsBtn = document.getElementById('terms-accept-btn');
