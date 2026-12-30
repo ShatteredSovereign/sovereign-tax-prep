@@ -116,4 +116,12 @@ describe('Client Return & Tax Packet UI workstation', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('uses fetch via crApiPost with no undefined apiPost reference in browser script', () => {
+    const html = renderWebUiHtml();
+    assert.ok(html.includes('function crApiPost(url, body)'), 'crApiPost helper must be present');
+    assert.ok(html.includes("crApiPost('/api/client-return/compute'"), 'compute uses crApiPost');
+    assert.ok(html.includes("crApiPost('/api/import-handoff'"), 'handoff uses crApiPost');
+    assert.ok(!/\bapiPost\s*\(/.test(html), 'must not reference undefined apiPost()');
+  });
 });
