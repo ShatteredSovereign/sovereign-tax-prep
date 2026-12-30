@@ -248,3 +248,128 @@ describe('Changelog delta and What\'s New state', () => {
       '- Ordinary changed note.',
       '-   ',
       '### Features:',
+      '- Sectioned feature.',
+      '### Unknown heading',
+      '- Mapped to changed.',
+      '## not-a-version',
+    ].join('\r\n'));
+    assert.ok(classified[0]?.features.includes('Added a feature without a section.'));
+    assert.ok(classified[0]?.features.includes('New helper without a section.'));
+    assert.ok(classified[0]?.bugFixes.includes('Fixed a bug without a section.'));
+    assert.ok(classified[0]?.bugFixes.includes('Fix another bug without a section.'));
+    assert.ok(classified[0]?.taxLawUpdates.includes('Tax-law note without a section.'));
+    assert.ok(classified[0]?.taxLawUpdates.includes('Statutory note without a section.'));
+    assert.ok(classified[0]?.changed.includes('Ordinary changed note.'));
+    assert.ok(classified[0]?.changed.includes('Mapped to changed.'));
+
+    const stamped = parseGitHubReleases([
+      { tag_name: 'v0.2.0', body: '## [0.2.0]\n\n### Features\n\n- Dated from GitHub.\n', published_at: '2026-12-25T12:00:00Z' },
+      { tag_name: 'v0.2.0', body: '- duplicate skipped.\n' },
+      { tag_name: 'not-semver', body: '- ignored.\n' },
+      { body: '- missing tag.\n' },
+      { tag_name: '   ', body: '- blank tag.\n' },
+      'nope',
+      { tag_name: 'v0.5.0', body: null, published_at: 'not-a-date' },
+      { tag_name: 'v0.6.0', body: '## [0.6.0] - 2026-12-20\n\n### Features\n\n- Already dated.\n', published_at: '2026-12-25T00:00:00Z' },
+      { tag_name: 'v0.7.0', body: '## [0.7.0]\n\n### Features\n\n- No published date.\n' },
+    ]);
+    assert.equal(stamped[0]?.date, '2026-12-25');
+    assert.equal(stamped.find((r) => r.version === '0.6.0')?.date, '2026-12-20');
+    assert.equal(stamped.find((r) => r.version === '0.7.0')?.date, null);
+    assert.equal(stamped.some((r) => r.version === '0.5.0'), true);
+
+    assert.equal(computeChangelogDelta(42, '0.1.0', '0.2.0').releases.length, 0);
+    assert.equal(computeChangelogDelta(MULTI_VERSION, 1, '0.3.0').releases.length, 0);
+    assert.equal(changelogDeltaHasNotes(computeChangelogDelta('', '0.1.0', '0.2.0')), false);
+    assert.equal(computeChangelogDelta([{ tag_name: 'v0.3.0', body: MULTI_VERSION }], '0.2.0', '0.3.0').releases[0]?.version, 'unreleased');
+    assert.ok(formatChangelogDelta(null).includes('No documented changes'));
+    assert.ok(formatChangelogDelta({ features: ['Only feature.'] }, 'markdown').includes('### New Features'));
+    assert.ok(formatChangelogDelta({ fromVersion: 'custom', toVersion: 'also-custom', changed: ['Keep raw.'] }).includes('custom -> also-custom'));
+    assert.ok(formatChangelogDelta({ features: ['Json feature.'] }, 'json').includes('Json feature.'));
+    assert.ok(formatChangelogDelta({ features: ['Unknown format.'] }, 'yaml' as 'text').includes('Unknown format.'));
+    assert.equal(normalizeVersion(1), null);
+    assert.equal(normalizeVersion('v1.2.3'), '1.2.3');
+    assert.equal(compareSemver('1.2.3', '1.2.3'), 0);
+    assert.equal(compareSemver('1.2.2', '1.2.3'), -1);
+    assert.equal(compareSemver('v2.0.0', '1.9.9'), 1);
+    assert.equal(compareSemver('1.0.0', '1.1.0'), -1);
+    assert.equal(isVaultPath(1), false);
+    assert.equal(isVaultPath('   '), false);
+
+    const dir = mkdtempSync(join(tmpdir(), 'stax-cov-'));
+    try {
+      assert.equal(readLastSeenVersion(''), null);
+      assert.equal(readLastSeenVersion('bad\0path'), null);
+      assert.equal(shouldShowWhatsNew(join(dir, 'missing.json'), 'nope'), false);
+      assert.equal(shouldShowWhatsNew(join(dir, 'vault', 'state.json'), '0.1.0'), false);
+      assert.equal(markVersionSeen(join(dir, 'state.json'), 'nope'), false);
+      mkdirSync(join(dir, 'as-dir.json'));
+      assert.equal(readLastSeenVersion(join(dir, 'as-dir.json')), null);
+      writeFileSync(join(dir, 'huge.json'), 'x'.repeat(5000));
+      assert.equal(readLastSeenVersion(join(dir, 'huge.json')), null);
+      writeFileSync(join(dir, 'bad-ver.json'), JSON.stringify({ lastSeenVersion: 'nope' }));
+      assert.equal(readLastSeenVersion(join(dir, 'bad-ver.json')), null);
+      writeFileSync(join(dir, 'bad-json.json'), '{');
+      assert.equal(readLastSeenVersion(join(dir, 'bad-json.json')), null);
+      writeFileSync(join(dir, 'blocked'), 'x');
+      assert.equal(markVersionSeen(join(dir, 'blocked', 'state.json'), '0.1.0'), false);
+      assert.equal(markVersionSeen(join(dir, 'no-parent', 'nested', 'state.json'), '0.1.0'), true);
+      assert.equal(shouldShowWhatsNew(join(dir, 'no-parent', 'nested', 'state.json'), '0.1.0'), false);
+      assert.equal(shouldShowWhatsNew(join(dir, 'no-parent', 'nested', 'state.json'), '0.2.0'), true);
+
+      assert.equal(readLocalChangelogMarkdown(undefined, ''), null);
+      assert.equal(readLocalChangelogMarkdown('', dir), null);
+      assert.equal(readLocalChangelogMarkdown(join(dir, 'missing-bin.js'), dir), null);
+      assert.equal(readLocalChangelogMarkdown('/', dir), null);
+      mkdirSync(join(dir, 'pkg'));
+      writeFileSync(join(dir, 'pkg', 'package.json'), '{"name":"x"}\n');
+      assert.equal(readLocalChangelogMarkdown(join(dir, 'pkg', 'bin.js'), join(dir, 'pkg')), null);
+      mkdirSync(join(dir, 'pkg', 'CHANGELOG.md'));
+      assert.equal(readLocalChangelogMarkdown(join(dir, 'pkg', 'bin.js'), join(dir, 'pkg')), null);
+      rmSync(join(dir, 'pkg', 'CHANGELOG.md'), { recursive: true, force: true });
+      writeFileSync(join(dir, 'pkg', 'CHANGELOG.md'), 'x'.repeat(1_048_577));
+      assert.equal(readLocalChangelogMarkdown(join(dir, 'pkg', 'bin.js'), join(dir, 'pkg')), null);
+      writeFileSync(join(dir, 'pkg', 'CHANGELOG.md'), '# Changelog\n');
+      const linkedTarget = join(dir, 'pkg', 'CHANGELOG.real.md');
+      writeFileSync(linkedTarget, '# linked changelog\n');
+      rmSync(join(dir, 'pkg', 'CHANGELOG.md'));
+      symlinkSync(linkedTarget, join(dir, 'pkg', 'CHANGELOG.md'));
+      assert.equal(readLocalChangelogMarkdown(join(dir, 'pkg', 'bin.js'), join(dir, 'pkg')), null);
+      rmSync(join(dir, 'pkg', 'CHANGELOG.md'));
+      writeFileSync(join(dir, 'pkg', 'CHANGELOG.md'), '# Changelog\n');
+      mkdirSync(join(dir, 'cwd-notes'));
+      writeFileSync(join(dir, 'cwd-notes', 'CHANGELOG.md'), '# from cwd\n');
+      assert.equal(readLocalChangelogMarkdown(join(dir, 'pkg', 'bin.js'), join(dir, 'cwd-notes')), '# Changelog\n');
+      rmSync(join(dir, 'pkg', 'CHANGELOG.md'));
+      assert.equal(readLocalChangelogMarkdown(join(dir, 'pkg', 'bin.js'), join(dir, 'cwd-notes')), '# from cwd\n');
+      const nested = join(dir, 'a', 'b', 'c', 'd', 'e', 'f', 'g');
+      mkdirSync(nested, { recursive: true });
+      assert.equal(readLocalChangelogMarkdown(join(nested, 'bin.js'), dir), null);
+
+      const emptyNotes: string[] = [];
+      executeWhatsNewCommand([], {
+        stdout: (t) => emptyNotes.push(t),
+        stderr: () => undefined,
+        statePath: join(dir, 'empty-notes.json'),
+        changelogMarkdown: '# Changelog\n',
+      });
+      assert.ok(emptyNotes.join('\n').includes('No documented changes'));
+
+      const vaultDir = join(dir, 'vault');
+      mkdirSync(vaultDir);
+      assert.equal(buildWhatsNewView(vaultDir).show, false);
+      assert.equal(dismissWhatsNew(vaultDir, '0.1.0'), false);
+      assert.equal(renderWhatsNewBanner({ show: false, version: '0.1.0', text: '' }), '');
+
+      const uiDir = join(dir, 'ui-data');
+      mkdirSync(uiDir);
+      const first = buildWhatsNewView(uiDir);
+      assert.equal(first.show, true);
+      assert.ok(first.text.length > 0);
+      assert.equal(dismissWhatsNew(uiDir, first.version), true);
+      assert.equal(buildWhatsNewView(uiDir).show, false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
