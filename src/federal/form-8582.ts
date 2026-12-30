@@ -4,7 +4,9 @@
  * rental real estate special allowance, and tracks suspended PAL carryforward.
  */
 import { rentalsForPassiveLoss } from './rental-assets.ts';
-import { clampMinZero, type Cents } from '../core/money.ts';
+import { clampMinZero, sumCents, type Cents } from '../core/money.ts';
+import { allocateSuspension, passiveGroups } from './passive-allocation.ts';
+import type { Form8582Result } from './passive-types.ts';
 import type { FilingStatus } from '../tax-packs/types.ts';
 import type { Form1040Input, ScheduleEPropertyInput, ScheduleK1Input } from './types.ts';
 
@@ -12,78 +14,20 @@ const SPECIAL_ALLOWANCE_CENTS = 2_500_000;
 const SPECIAL_ALLOWANCE_MFS_CENTS = 1_250_000;
 const PHASEOUT_START_CENTS = 10_000_000;
 const PHASEOUT_START_MFS_CENTS = 5_000_000;
-const PHASEOUT_RATE_BPS_HALF = 5_000;
+const FIRST_YEAR_SE_DEDUCTION = 2026;
 
-/** Type `Form8582Result`. */
-export interface Form8582Result {
-  readonly passiveIncomeCents: Cents;
-  readonly passiveLossCents: Cents;
-  readonly priorYearSuspendedLossCents: Cents;
-  readonly netPassiveCents: Cents;
-  readonly magiCents: Cents;
-  readonly specialAllowanceCents: Cents;
-  readonly allowedPassiveLossCents: Cents;
-  readonly disallowedPassiveLossCents: Cents;
-  readonly suspendedPassiveLossCarryforwardCents: Cents;
-  readonly rentalAllowedCents: Cents;
-  readonly k1PassiveAllowedCents: Cents;
-}
+export type { Form8582Result } from './passive-types.ts';
 
 function rentalNet(property: ScheduleEPropertyInput): Cents {
   return property.rentsReceivedCents - property.expensesCents;
 }
 
 function isPassiveRental(property: ScheduleEPropertyInput): boolean {
-  return property.passiveActivity === true;
+  return property.passiveActivity === true || !!property.priorActiveRentalLossCents;
 }
 
 function isPassiveK1(k1: ScheduleK1Input): boolean {
-  return k1.passiveActivity === true;
-}
-
-function collectRentalBuckets(properties: readonly ScheduleEPropertyInput[]): {
-  readonly rentalIncome: Cents;
-  readonly rentalLoss: Cents;
-  readonly activeRentalLoss: Cents;
-} {
-  let rentalIncome = 0;
-  let rentalLoss = 0;
-  let activeRentalLoss = 0;
-  for (const property of properties) {
-    if (!isPassiveRental(property)) continue;
-    const net = rentalNet(property);
-    if (net >= 0) rentalIncome += net;
-    else {
-      rentalLoss += -net;
-      if (property.activeParticipation !== false) activeRentalLoss += -net;
-    }
-  }
-  return { rentalIncome, rentalLoss, activeRentalLoss };
-}
-
-function collectK1Buckets(k1s: readonly ScheduleK1Input[]): { readonly k1Income: Cents; readonly k1Loss: Cents } {
-  let k1Income = 0;
-  let k1Loss = 0;
-  for (const k1 of k1s) {
-    if (!isPassiveK1(k1)) continue;
-    const ordinary = k1.ordinaryBusinessIncomeCents + (k1.netRentalIncomeCents ?? 0);
-    if (ordinary >= 0) k1Income += ordinary;
-    else k1Loss += -ordinary;
-  }
-  return { k1Income, k1Loss };
-}
-
-function collectPassiveBuckets(input: Form1040Input): {
-  readonly rentalIncome: Cents;
-  readonly rentalLoss: Cents;
-  readonly k1Income: Cents;
-  readonly k1Loss: Cents;
-  readonly activeRentalLoss: Cents;
-} {
-  return {
-    ...collectRentalBuckets(rentalsForPassiveLoss(input)),
-    ...collectK1Buckets(input.scheduleK1s ?? []),
-  };
+  return k1.passiveActivity === true || k1.rentalPassiveActivity === true;
 }
 
 function specialAllowanceCap(filingStatus: FilingStatus, livedApart: boolean): Cents {
@@ -106,9 +50,7 @@ export function computeSpecialAllowanceCents(
   if (cap === 0) return 0;
   const start = phaseoutStart(filingStatus, livedApart);
   if (magiCents <= start) return cap;
-  const excess = magiCents - start;
-  const reduction = Math.round((excess * PHASEOUT_RATE_BPS_HALF) / 10_000);
-  return clampMinZero(cap - reduction);
+  return clampMinZero(Math.round((start + 2 * cap - magiCents) / 2));
 }
 
 function priorSuspendedLoss(input: Form1040Input): Cents {
@@ -125,59 +67,28 @@ function hasPassiveItems(input: Form1040Input): boolean {
 /** Compute Form 8582. MAGI should exclude the passive loss being limited. */
 export function computeForm8582(input: Form1040Input, magiCents: Cents): Form8582Result | null {
   if (!hasPassiveItems(input)) return null;
-  const buckets = collectPassiveBuckets(input);
   const prior = priorSuspendedLoss(input);
-  const passiveIncomeCents = buckets.rentalIncome + buckets.k1Income;
-  const passiveLossCents = buckets.rentalLoss + buckets.k1Loss + prior;
-  const netPassiveCents = passiveIncomeCents - passiveLossCents;
-  const magi = input.form8582?.magiCents ?? magiCents;
   const livedApart = input.form8582?.marriedFilingSeparatelyLivedApart === true;
-  const allowanceRaw = computeSpecialAllowanceCents(magi, input.filingStatus, livedApart);
-  const specialAllowanceCents = Math.min(allowanceRaw, buckets.activeRentalLoss);
-  if (netPassiveCents >= 0) {
-    return allowedAll({
-      passiveIncomeCents, passiveLossCents, prior, netPassiveCents, magiCents: magi, specialAllowanceCents,
-    });
-  }
-  const netLoss = -netPassiveCents;
-  const allowedFromAllowance = Math.min(netLoss, specialAllowanceCents);
-  const allowedPassiveLossCents = passiveIncomeCents + allowedFromAllowance;
-  const disallowed = netLoss - allowedFromAllowance;
+  const cap = specialAllowanceCap(input.filingStatus, livedApart);
+  const { rows, activeRentals, otherActivities } = passiveGroups(input, prior, cap > 0);
+  const passiveIncomeCents = sumCents([activeRentals.incomeCents, otherActivities.incomeCents]);
+  const passiveLossCents = sumCents([activeRentals.lossCents, otherActivities.lossCents, prior]);
+  const netPassiveCents = passiveIncomeCents - passiveLossCents;
+  const magi = clampMinZero(input.form8582?.magiCents ?? magiCents);
+  const eligibleLossCents = clampMinZero(Math.min(-activeRentals.netCents, -netPassiveCents));
+  const maximumAllowanceCents = computeSpecialAllowanceCents(magi, input.filingStatus, livedApart);
+  const specialAllowanceCents = Math.min(eligibleLossCents, maximumAllowanceCents);
+  const disallowed = clampMinZero(-netPassiveCents - specialAllowanceCents);
   return {
-    passiveIncomeCents,
-    passiveLossCents,
-    priorYearSuspendedLossCents: prior,
-    netPassiveCents,
-    magiCents: magi,
-    specialAllowanceCents,
-    allowedPassiveLossCents,
+    activeRentals, otherActivities,
+    passiveIncomeCents, passiveLossCents, priorYearSuspendedLossCents: prior,
+    netPassiveCents, eligibleLossCents, magiCents: magi,
+    phaseoutEndCents: phaseoutStart(input.filingStatus, livedApart) + 2 * cap,
+    maximumAllowanceCents, specialAllowanceCents,
+    allowedPassiveLossCents: passiveLossCents - disallowed,
     disallowedPassiveLossCents: disallowed,
     suspendedPassiveLossCarryforwardCents: disallowed,
-    rentalAllowedCents: buckets.rentalIncome - buckets.rentalLoss + Math.min(buckets.rentalLoss, allowedPassiveLossCents),
-    k1PassiveAllowedCents: buckets.k1Income - buckets.k1Loss,
-  };
-}
-
-function allowedAll(p: {
-  readonly passiveIncomeCents: Cents;
-  readonly passiveLossCents: Cents;
-  readonly prior: Cents;
-  readonly netPassiveCents: Cents;
-  readonly magiCents: Cents;
-  readonly specialAllowanceCents: Cents;
-}): Form8582Result {
-  return {
-    passiveIncomeCents: p.passiveIncomeCents,
-    passiveLossCents: p.passiveLossCents,
-    priorYearSuspendedLossCents: p.prior,
-    netPassiveCents: p.netPassiveCents,
-    magiCents: p.magiCents,
-    specialAllowanceCents: p.specialAllowanceCents,
-    allowedPassiveLossCents: p.passiveLossCents,
-    disallowedPassiveLossCents: 0,
-    suspendedPassiveLossCarryforwardCents: 0,
-    rentalAllowedCents: 0,
-    k1PassiveAllowedCents: 0,
+    ...allocateSuspension(rows, specialAllowanceCents, disallowed),
   };
 }
 
@@ -185,6 +96,7 @@ function addPassiveRentalNet(properties: readonly ScheduleEPropertyInput[]): Cen
   let net = 0;
   for (const property of properties) {
     if (property.passiveActivity === true) net += rentalNet(property);
+    else net += Math.min(property.priorActiveRentalLossCents ?? 0, clampMinZero(rentalNet(property)));
   }
   return net;
 }
@@ -192,19 +104,22 @@ function addPassiveRentalNet(properties: readonly ScheduleEPropertyInput[]): Cen
 function addPassiveK1Net(k1s: readonly ScheduleK1Input[]): Cents {
   let net = 0;
   for (const k1 of k1s) {
-    if (k1.passiveActivity === true) net += k1.ordinaryBusinessIncomeCents + (k1.netRentalIncomeCents ?? 0);
+    if (k1.passiveActivity) net += k1.ordinaryBusinessIncomeCents;
+    if (k1.rentalPassiveActivity ?? k1.passiveActivity) net += k1.netRentalIncomeCents ?? 0;
   }
   return net;
 }
 
 /** Current-year passive net already included in AGI before Form 8582 limitation. */
-export function passiveNetIncludedInAgi(input: Form1040Input): Cents {
+function passiveNetIncludedInAgi(input: Form1040Input): Cents {
   return addPassiveRentalNet(rentalsForPassiveLoss(input)) + addPassiveK1Net(input.scheduleK1s ?? []);
 }
 
-/** MAGI for Form 8582: AGI with current-year passive losses added back. */
-export function form8582MagiCents(agiRawCents: Cents, currentPassiveNetCents: Cents): Cents {
-  return currentPassiveNetCents < 0 ? agiRawCents - currentPassiveNetCents : agiRawCents;
+/** Line 6 excludes net PAL and, through 2025, adds back the deductible part of SE tax. */
+export function form8582MagiCents(input: Form1040Input, agiRawCents: Cents, deductibleHalfCents: Cents): Cents {
+  const current = passiveNetIncludedInAgi(input);
+  const addBack = input.taxYear < FIRST_YEAR_SE_DEDUCTION ? deductibleHalfCents : 0;
+  return sumCents([agiRawCents, addBack, -Math.min(current, priorSuspendedLoss(input))]);
 }
 
 /**

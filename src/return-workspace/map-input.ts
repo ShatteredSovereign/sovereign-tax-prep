@@ -37,12 +37,13 @@ export function mergedLots(workspace: ReturnWorkspace) {
   });
   const fifo = activity.length > 0 || workspace.lots.length > 0
     ? runFifoLots(workspace.lots.filter((lot) => lot.dateAcquired <= yearEnd), activityWithBasis(workspace, activity))
-    : { dispositions: [], openLots: workspace.individual.openSecurityLots, remainingLots: [] };
+    : { dispositions: [], retirementSales: [], openLots: workspace.individual.openSecurityLots, remainingLots: [] };
   const year = String(workspace.taxYear);
   const computed = fifo.dispositions.filter((lot) => lot.dateSold.startsWith(year));
   const reports = workspace.individual.forms1099B.filter((row) => row.dateSold.startsWith(year));
   const forms1099B = reconcileSales(computed, reports);
-  return { forms1099B, openLots: fifo.openLots, remainingLots: fifo.remainingLots };
+  const retirementSales = fifo.retirementSales.filter((lot) => lot.dateSold.startsWith(year));
+  return { forms1099B, retirementSales, openLots: fifo.openLots, remainingLots: fifo.remainingLots };
 }
 
 function activityInterest(workspace: ReturnWorkspace): NonNullable<Form1040Input['forms1099Int']> {
@@ -97,11 +98,16 @@ export function workspaceToForm1040Input(workspace: ReturnWorkspace): Form1040In
     forms1099Nec: papers.forms1099Nec,
     forms1099B: lots.forms1099B,
     openSecurityLots: lots.openLots,
+    retirementSales: lots.retirementSales,
     scheduleC: papers.scheduleC,
     scheduleEProperties: papers.scheduleEProperties,
+    scheduleK1s: papers.scheduleK1s?.map(k => ({
+      ...k, taxExemptInterestCents: (k.taxExemptInterestCents ?? 0) + k.exemptInterestDividendsCents,
+    })),
     ...(papers.form8582 !== undefined ? { form8582: papers.form8582 } : {
       form8582: { priorYearSuspendedLossCents: papers.passiveActivityLossCarryforwardCents },
     }),
+    ...(papers.investmentAdjustments ? { investmentAdjustments: papers.investmentAdjustments } : {}),
     ...(papers.form6781 !== undefined ? { form6781: papers.form6781 } : {}),
     ...(assets.length > 0 ? { fixedAssets: assets } : {}),
     otherIncomeCents: papers.otherIncomeCents + stakingCents,
@@ -112,6 +118,7 @@ export function workspaceToForm1040Input(workspace: ReturnWorkspace): Form1040In
     priorYearSaly: {
       shortTermCapitalLossCarryforwardCents: papers.shortTermCapitalLossCarryforwardCents,
       longTermCapitalLossCarryforwardCents: papers.longTermCapitalLossCarryforwardCents,
+      qbiLossCarryforwardCents: papers.qbiLossCarryforwardCents,
       passiveActivityLossCarryforwardCents: papers.passiveActivityLossCarryforwardCents,
     },
   };

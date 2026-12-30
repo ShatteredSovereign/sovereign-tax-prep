@@ -4,6 +4,19 @@ import { assertCents, type Cents } from '../core/money.ts';
 
 const SCALE = 100_000_000n;
 
+/** Taxable transactions always need an actual amount, including an explicit zero. */
+export function knownBasis(value: Cents | null): Cents {
+  if (value === null) fail('INVALID_INPUT', 'Enter the cost basis for the taxable holding.');
+  return assertCents(value, 'lot basis');
+}
+
+/** A missing retirement statement cost is never an assumed zero-dollar purchase. */
+export function holdingBasis(value: Cents | null, ira?: boolean): Cents | null {
+  if (value === null && ira === true) return null;
+  if (knownBasis(value) < 0) fail('INVALID_INPUT', 'A long lot cannot have negative basis.');
+  return value;
+}
+
 function scaled(raw: string): bigint {
   const match = /^(\d{1,16})(?:\.(\d{1,8}))?$/.exec(raw);
   if (!match) fail('INVALID_INPUT', 'Enter a decimal quantity or price with up to eight decimal places.');

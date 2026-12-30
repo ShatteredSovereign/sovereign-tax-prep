@@ -299,6 +299,10 @@ const EXTENSION_AND_COMPUTE_JS = `
       renderComputeSummary(await res.json());
     });
   }
+  function localCalendarDate() {
+    var now = new Date();
+    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  }
   var cmpBtn = document.getElementById('cmpGateBtn');
   if (cmpBtn) {
     cmpBtn.addEventListener('click', async function () {
@@ -311,7 +315,7 @@ const EXTENSION_AND_COMPUTE_JS = `
           clientId: (document.getElementById('cmp-client') || {}).value || 'client-1',
           providerId: (document.getElementById('cmp-provider') || {}).value || 'openai',
           purpose: 'disclosure',
-          now: '2026-04-06'
+          now: localCalendarDate()
         })
       });
       var data = await res.json();
@@ -325,13 +329,23 @@ const EXTENSION_AND_COMPUTE_JS = `
   if (termsBtn) {
     termsBtn.addEventListener('click', async function () {
       var nameEl = document.getElementById('terms-name');
-      var res = await fetch('/api/terms/accept', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ acceptedBy: (nameEl && nameEl.value) || 'Preparer', accepted: true })
-      });
-      if (res.ok) {
+      var error = document.getElementById('terms-error');
+      var name = nameEl.value.trim();
+      if (!name) { error.textContent = 'Enter your name to accept the terms.'; nameEl.focus(); return; }
+      termsBtn.disabled = true;
+      error.textContent = '';
+      try {
+        var res = await fetch('/api/terms/accept', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ acceptedBy: name, accepted: true })
+        });
+        if (!res.ok) throw new Error();
         var b = document.getElementById('terms-banner');
         if (b) b.classList.add('hidden');
+      } catch (_) {
+        error.textContent = 'Acceptance could not be confirmed. Please try again.';
+      } finally {
+        termsBtn.disabled = false;
       }
     });
   }

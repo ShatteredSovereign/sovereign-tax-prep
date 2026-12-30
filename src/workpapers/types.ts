@@ -34,6 +34,8 @@ export interface SourceDocumentRef {
   readonly kind: SourceDocumentKind;
   readonly label: string;
   readonly pageHint: string;
+  /** Amount from this source for the selected line, before return-level adjustments. */
+  readonly contributionCents?: Cents;
 }
 
 /** Source document kinds the workstation can open. */

@@ -94,7 +94,7 @@ describe('return workspace coverage', () => {
         { action: 'schedule-c', businessName: 'X', grossReceipts: '1', returnsAndAllowances: '0', operatingExpenses: '0' },
         { action: 'schedule-e', propertyAddress: 'P', rents: '1', expenses: '0', passive: true },
         { action: 'asset', description: 'Desk', placedInService: '2025-05-01', cost: '1000', recoveryYears: '7', section179: '0', electOutOfBonus: true },
-        { action: 'disposition', description: 'Desk', dateSold: '2025-08-01', proceeds: '100', cost: '1000', accumulated: '100' },
+        { action: 'disposition', description: 'Desk', acquisitionDate: '2024-05-01', dateSold: '2025-08-01', proceeds: '100', cost: '1000', accumulated: '100' },
         { action: 'owner', name: 'Pat', tin: '111-11-1111', ownershipPercent: '100', stockBasis: '10' },
         { action: 'schedule-l', column: 'beginning', cash: '10', buildings: '0', accumDep: '0', land: '0', otherAssets: '0', accountsPayable: '0', otherCurrentLiabilities: '0', loansFromOwners: '0', mortgages: '0', capitalStock: '10', apic: '0', retainedEarnings: '0' },
         { action: 'support', section1256: '100', magi: '240000', suspendedPal: '0', beginningAaa: '0', aep: '0', distributions: '0', nondeductible: '0' },

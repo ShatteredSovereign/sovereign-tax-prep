@@ -14,7 +14,9 @@ import {
 } from './edits.ts';
 import { applyOpeningRefresh, previewOpeningRefresh } from './opening-refresh.ts';
 import { emptyReturnWorkspace } from './empty.ts';
-import { individualSummary } from './individual-summary.ts';
+import { saveIndividualK1, saveInvestmentAdjustments } from './investment-tax.ts';
+import { saveCustodialCash } from './custodial-cash.ts';
+import { individualSummary, workspaceReview } from './workspace-review.ts';
 import {
   addInvestmentIncome,
   addOpeningLot,
@@ -36,13 +38,17 @@ export {
   applyPriorYearTakeover,
   applyWorkspaceField,
   emptyReturnWorkspace,
+  saveIndividualK1,
+  saveInvestmentAdjustments,
   individualSummary,
   parseActivityCsv,
   readText,
   rollForwardWorkspace,
+  saveCustodialCash,
   saveScheduleL,
   saveSupportAmounts,
   summarizeActivityImport,
   upsertScheduleC,
   upsertScheduleEProperty,
+  workspaceReview,
 };

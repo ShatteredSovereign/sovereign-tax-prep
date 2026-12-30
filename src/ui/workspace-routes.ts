@@ -91,9 +91,9 @@ async function handleCreateEngagement(
     clientName: str(body, 'clientName'),
     taxYear: intVal(body, 'taxYear', DEFAULT_TAX_YEAR),
     returnType: str(body, 'returnType', '1040') as DeadlineReturnType,
-    signingPartnerId: str(body, 'signingPartnerId', 'partner-castille'),
-    preparerId: str(body, 'preparerId', 'prep-tolbert'),
-    reviewerId: str(body, 'reviewerId', 'rev-castille'),
+    signingPartnerId: str(body, 'signingPartnerId', 'unassigned'),
+    preparerId: str(body, 'preparerId', 'unassigned'),
+    reviewerId: str(body, 'reviewerId', 'unassigned'),
     ...(docs ? { requestedDocuments: docs } : {}),
   });
   const next = [...loadEngagements(dataDir), created];

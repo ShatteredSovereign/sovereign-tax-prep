@@ -1,9 +1,8 @@
 /** A stable acquisition-date queue per account and asset, including transferred lots. */
 import { fail } from '../core/errors.ts';
 import { isCalendarDate } from '../core/identity.ts';
-import { assertCents } from '../core/money.ts';
 import type { WorkspaceActivity, WorkspaceLot } from '../return-workspace/types.ts';
-import { allocate, quantityText, units } from './lot-units.ts';
+import { allocate, holdingBasis, quantityText, units } from './lot-units.ts';
 
 interface Entry {
   lot: WorkspaceLot;
@@ -55,16 +54,18 @@ function consume(queue: Entry[], head: Entry, take: bigint): WorkspaceLot {
     dequeue(queue);
     return head.lot;
   }
-  const costCents = allocate(head.lot.costCents, take, head.quantity);
+  const basis = head.lot.costCents;
+  const costCents = basis === null ? null : allocate(basis, take, head.quantity);
   const part = { ...head.lot, quantity: quantityText(take), costCents };
   head.quantity -= take;
-  head.lot = { ...head.lot, quantity: quantityText(head.quantity), costCents: head.lot.costCents - costCents };
+  const remaining = basis === null || costCents === null ? null : basis - costCents;
+  head.lot = { ...head.lot, quantity: quantityText(head.quantity), costCents: remaining };
   return part;
 }
 
 function key(row: WorkspaceActivity | WorkspaceLot): string {
   if (!row.accountId.trim() || !row.symbol.trim()) fail('INVALID_INPUT', 'A tax lot needs an account and a symbol.');
-  return JSON.stringify([row.accountId, row.symbol.toUpperCase()]);
+  return JSON.stringify([row.accountId, row.symbol.toUpperCase(), row.ira]);
 }
 
 /** FIFO book for one computation. Neither input rows nor saved opening lots are mutated. */
@@ -75,7 +76,7 @@ export class LotBook {
   add(lot: WorkspaceLot): void {
     const id = key(lot);
     if (!isCalendarDate(lot.dateAcquired)) fail('INVALID_INPUT', 'Enter a valid acquisition date.');
-    if (assertCents(lot.costCents) < 0) fail('INVALID_INPUT', 'A long lot cannot have negative basis.');
+    holdingBasis(lot.costCents, lot.ira);
     const list = this.queues.get(id) ?? [];
     enqueue(list, { lot, quantity: units(lot.quantity), order: this.sequence++ });
     this.queues.set(id, list);

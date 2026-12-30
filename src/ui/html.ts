@@ -12,7 +12,7 @@ import {
 import { renderClientScript } from './client-script.ts';
 import { renderStylesheet } from './styles.ts';
 import { renderClientReturnPanelHtml, renderGovernmentFormPanelHtml, renderPlanningPanelsHtml, renderWorksheetsPanelHtml } from './worksheet-panel.ts';
-import type { EvaluatedEsignPacket, PacketStatusBadge, WorkspaceSnapshot } from './workspace-store.ts';
+import { workspaceDate, type EvaluatedEsignPacket, type PacketStatusBadge, type WorkspaceSnapshot } from './workspace-store.ts';
 import { renderWhatsNewBanner, type WhatsNewView } from './whats-new-panel.ts';
 import { renderEntityProfilePanelHtml } from './entity-profile-panel.ts';
 import { LICENSE_PERPETUAL_NOTICE, renderLicensePanelHtml, type ActiveLicenseStatus } from './license-panel.ts';
@@ -20,15 +20,14 @@ import { LICENSE_PERPETUAL_NOTICE, renderLicensePanelHtml, type ActiveLicenseSta
 const TOPBAR_EMBLEM_SIZE = 28;
 const SHA_PREVIEW_LEN = 16;
 
-const EMPTY_SNAPSHOT: WorkspaceSnapshot = {
-  asOf: '2026-04-06',
-  withinDays: 14,
-  board: [],
-  buckets: { asOf: '2026-04-06', withinDays: 14, overdue: [], dueSoon: [], later: [], completed: [] },
-  reviewQueue: [],
-  missingSummary: { engagementsWithBlockers: 0, totalBlockers: 0, rows: [] },
-  esignPackets: [],
-};
+function emptySnapshot(): WorkspaceSnapshot {
+  const asOf = workspaceDate();
+  return {
+    asOf, withinDays: 14, board: [],
+    buckets: { asOf, withinDays: 14, overdue: [], dueSoon: [], later: [], completed: [] },
+    reviewQueue: [], missingSummary: { engagementsWithBlockers: 0, totalBlockers: 0, rows: [] }, esignPackets: [],
+  };
+}
 
 function rowRiskKey(row: BoardRow, withinDays: number): 'completed' | 'overdue' | 'dueSoon' | 'later' {
   if (row.stage === 'filed') return 'completed';
@@ -91,6 +90,7 @@ function renderReviewQueue(rows: readonly BoardRow[]): string {
 }
 
 function renderMissingStrip(snap: WorkspaceSnapshot): string {
+  if (!snap.board.length) return '<div class="mono">No document checklists yet.</div>';
   if (snap.missingSummary.rows.length === 0) return '<div class="mono">All active engagements have complete client docs.</div>';
   return snap.missingSummary.rows.map((r) => [
     '<div class="item">',
@@ -148,13 +148,14 @@ function renderTopbar(): string {
 
 function renderStats(snap: WorkspaceSnapshot): string {
   const readyCount = snap.esignPackets.filter((p) => p.preflight.ready).length;
+  const readiness = snap.esignPackets.length ? `${readyCount}/${snap.esignPackets.length}` : '—';
   return [
     '<section class="stats">',
     `<div class="stat"><div class="stat-label">Overdue Returns</div><div class="stat-val danger">${snap.buckets.overdue.length}</div></div>`,
     `<div class="stat"><div class="stat-label">Due Within ${snap.withinDays}d</div><div class="stat-val amber">${snap.buckets.dueSoon.length}</div></div>`,
     `<div class="stat"><div class="stat-label">On Track / Extended</div><div class="stat-val emerald">${snap.buckets.later.length}</div></div>`,
     `<div class="stat"><div class="stat-label">Missing-Docs Blockers</div><div class="stat-val">${snap.missingSummary.totalBlockers}</div></div>`,
-    `<div class="stat"><div class="stat-label">8879 E-File Ready</div><div class="stat-val emerald">${readyCount}/${snap.esignPackets.length}</div></div>`,
+    `<div class="stat"><div class="stat-label">8879 E-File Ready</div><div class="stat-val emerald">${readiness}</div></div>`,
     '</section>',
   ].join('');
 }
@@ -163,7 +164,8 @@ function renderDeadlinePanel(snap: WorkspaceSnapshot): string {
   const owners = uniqueOwners(snap.board)
     .map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`)
     .join('');
-  const rowsHtml = snap.board.map((r) => renderBoardRow(r, snap.withinDays)).join('');
+  const rowsHtml = snap.board.map((r) => renderBoardRow(r, snap.withinDays)).join('') ||
+    '<tr><td colspan="7" style="text-align:center;padding:24px">No deadline engagements yet. Saved engagements will appear here.</td></tr>';
   return [
     '<section id="panel-deadlines" class="grid"><div><div class="card">',
     `<h2>Busy-Season Deadline &amp; Extension Board <span class="mono">As of ${escapeHtml(snap.asOf)}</span></h2>`,
@@ -248,11 +250,29 @@ interface LicenseUiView {
 
 const DEFAULT_LICENSE_VIEW: LicenseUiView = { status: COMMUNITY_LICENSE, csrf: '' };
 
+interface TermsView {
+  readonly accepted: boolean;
+  readonly text: string;
+}
+
+function termsBanner(view: TermsView): string {
+  if (view.accepted) return '';
+  return [
+    '<div id="terms-banner" class="banner" data-cpa-preserve>',
+    '<div>Preparer review is required before filing.',
+    view.text ? `<details><summary>Read Terms of Use</summary><pre class="out" style="white-space:pre-wrap">${escapeHtml(view.text)}</pre></details>` : '',
+    '</div><div><label for="terms-name">Your name </label><input id="terms-name" required style="margin-right:6px;" />',
+    '<button id="terms-accept-btn" class="btn-accent btn-sm" type="button">Accept Terms</button>',
+    '<div id="terms-error" role="alert"></div></div></div>',
+  ].join('');
+}
+
 /** Render the standalone Flagship Local Web UI HTML document. */
 export function renderWebUiHtml(
-  snapshot: WorkspaceSnapshot = EMPTY_SNAPSHOT,
+  snapshot: WorkspaceSnapshot = emptySnapshot(),
   whatsNew: WhatsNewView = HIDDEN_WHATS_NEW,
   license: LicenseUiView = DEFAULT_LICENSE_VIEW,
+  terms: TermsView = { accepted: false, text: '' },
 ): string {
   const html = [
     '<!DOCTYPE html><html lang="en" data-theme="dark"><head><meta charset="utf-8" />',
@@ -263,7 +283,7 @@ export function renderWebUiHtml(
     renderTopbar(),
     '<div class="shell">',
     renderWhatsNewBanner(whatsNew),
-    '<div id="terms-banner" class="banner"><span class="mono">Terms of Use: Local deterministic tax engine — preparer review required before filing.</span><div><input id="terms-name" placeholder="Your name" style="margin-right:6px;" /><button id="terms-accept-btn" class="btn-accent btn-sm" type="button">Accept Terms</button></div></div>',
+    termsBanner(terms),
     renderStats(snapshot),
     '<nav class="tabs" role="tablist">',
     '<button type="button" class="tab active" data-tab="deadlines">Busy-Season Deadline Board</button>',

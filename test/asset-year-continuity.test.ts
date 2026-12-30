@@ -30,7 +30,7 @@ function amounts(ws: ReturnWorkspace, ...ids: string[]) {
 
 describe('Sale date and asset register reconciliation', () => {
   it('rejects invalid and out-of-period sale dates and excludes legacy entries from the wrong year', () => {
-    const item = { description: 'Printer', proceeds: '800', cost: '1000', accumulated: '400' };
+    const item = { description: 'Printer', acquisitionDate: '2023-01-01', proceeds: '800', cost: '1000', accumulated: '400' };
     assert.throws(() => addDisposition(corporation, item), /return year/);
     for (const dateSold of ['2024-12-31', '2026-01-01', '2025-02-29', '']) {
       assert.throws(() => addDisposition(corporation, { ...item, dateSold }), /return year/);

@@ -65,7 +65,7 @@ export function buildGovernmentFormWorkstation(input: WorkstationBuildInput): Go
     ftcCredit: form1116.creditAllowedCents,
     adjustments: input.adjustments,
   });
-  const workpapers = boxes.map(workpaperForBox).filter((wp): wp is GlassBoxWorkpaper => wp !== null);
+  const workpapers = boxes.filter(box => !box.unsupported).map(workpaperForBox).filter((wp): wp is GlassBoxWorkpaper => wp !== null);
   return {
     taxYear: input.current.taxYear,
     priorTaxYear: input.current.taxYear - 1,

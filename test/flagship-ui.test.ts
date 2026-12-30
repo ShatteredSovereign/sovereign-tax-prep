@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { seedDeadlineTestWorkspace } from './workspace-fixtures.ts';
 import {
   SOVEREIGN_DARK_TOKENS,
   SOVEREIGN_LIGHT_TOKENS,
@@ -86,8 +87,10 @@ describe('Flagship Local Web UI, Loopback Security, Deadlines & 8879 E-Sign', ()
     assert.ok(emptyHtml.includes('No e-signature packets recorded yet.'));
   });
 
-  it('serves CSP security headers and live workspace, extension-draft, and 8879 preflight APIs', async () => {
+  it('serves CSP security headers and live workspace, extension-draft, and 8879 preflight APIs', async (context) => {
+    context.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-04-06T14:00:00Z') });
     const dir = mkdtempSync(join(tmpdir(), 'stax-flagship-'));
+    seedDeadlineTestWorkspace(dir);
     const started = await startLocalUiServer({ dataDir: dir, port: 0, host: '127.0.0.1' });
     try {
       assert.equal(started.host, '127.0.0.1');

@@ -87,12 +87,29 @@ function parseBrokerActivity(table: CsvTable, accountId: string, sourceFile: str
     action: csvCell(table, row, 'action').toUpperCase(),
     symbol: csvCell(table, row, 'symbol'),
     quantity: csvCell(table, row, 'quantity'),
-    proceedsCents: parseDollarAmountToCents(csvCell(table, row, 'net_cash_change_usd'), 'net cash'),
+    ...netCash(csvCell(table, row, 'net_cash_change_usd')),
     costCents: parseDollarAmountToCents(csvCell(table, row, 'price_usd'), 'price'),
     feeCents: parseDollarAmountToCents(csvCell(table, row, 'commission_fees_usd'), 'fees'),
     ira,
     sourceFile,
   }, csvCell(table, row, 'net_cash_change_usd')));
+}
+
+function netCash(raw: string) {
+  const proceedsCents = parseDollarAmountToCents(raw, 'net cash');
+  return /\d/.test(raw) ? { proceedsCents } : { proceedsCents, cashSource: 'unreported' as const };
+}
+
+/** Older imports identify swaps by their quote and wallet transfers by action. */
+export function tokenOnly(row: WorkspaceActivity): boolean {
+  if (row.swapQuote) return true;
+  if (row.cashSource) return row.cashSource === 'onchain';
+  return !!row.digitalAsset && /^(INBOUND|OUTBOUND)_TRANSFER$/.test(row.action);
+}
+
+/** Tag only ambiguous transfers so reimporting a previously recognized swap stays idempotent. */
+function cashOrigin(row: WorkspaceActivity, chain: boolean): WorkspaceActivity {
+  return tokenOnly(row) === chain ? row : { ...row, cashSource: chain ? 'onchain' : 'usd' };
 }
 
 function parseCryptoExchange(table: CsvTable, accountId: string, sourceFile: string): WorkspaceActivity[] {
@@ -104,12 +121,12 @@ function parseCryptoExchange(table: CsvTable, accountId: string, sourceFile: str
     action: csvCell(table, row, 'txn_type').toUpperCase(),
     symbol: csvCell(table, row, 'asset'),
     quantity: csvCell(table, row, 'quantity'),
-    proceedsCents: parseDollarAmountToCents(csvCell(table, row, 'net_usd_cash_change'), 'net usd'),
+    ...netCash(csvCell(table, row, 'net_usd_cash_change')),
     costCents: parseDollarAmountToCents(csvCell(table, row, 'gross_usd'), 'gross usd'),
     feeCents: parseDollarAmountToCents(csvCell(table, row, 'fee_usd'), 'fee'),
     ira: false,
     sourceFile,
-  }, csvCell(table, row, 'net_usd_cash_change')));
+  }, csvCell(table, row, 'net_usd_cash_change'))).map(row => cashOrigin(row, false));
 }
 
 function parseOnchain(table: CsvTable, accountId: string, sourceFile: string): WorkspaceActivity[] {
@@ -126,7 +143,7 @@ function parseOnchain(table: CsvTable, accountId: string, sourceFile: string): W
     feeCents: parseDollarAmountToCents(csvCell(table, row, 'paymaster_gas_fee_usdc'), 'gas'),
     ira: false,
     sourceFile,
-  }, csvCell(table, row, 'swap_principal_usdc')));
+  }, csvCell(table, row, 'swap_principal_usdc'))).map(row => cashOrigin(row, true));
 }
 
 /** Parsed source file ready to merge into the working return. */

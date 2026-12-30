@@ -144,6 +144,8 @@ describe('Form 6781 source presentation', () => {
       rwVal: (id: string) => field(id).value, form: saved.individual.form6781,
     };
     const run = (body: string): unknown => new Script(INVESTMENT_CLIENT + '\n' + body).runInNewContext(context);
+    assert.equal(run('rwContractDollars(-123456789)'), '-1,234,567.89');
+    assert.equal(run('rwContractDollars(0)'), '0.00');
     const payload = structuredClone(run('rwLoadContracts(form); rwContractInput()'));
     assert.equal(field('rw-1256-method').value, 'detail');
     assert.equal(field('rw-1256-net').hidden, true);

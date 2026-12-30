@@ -9,6 +9,7 @@ import { currentLosses, lossSchedule, priorLosses } from './form-7203-losses.ts'
 import { netRental, nonnegative } from './separate-items.ts';
 
 function hasBasisInputs(owner: OwnerShareInput): boolean {
+  if (owner.basisPending) return false;
   return owner.beginningStockBasisCents !== undefined || owner.beginningDebtBasisCents !== undefined ||
     owner.capitalContributionsCents !== undefined || owner.shareholderLoanAdvancesCents !== undefined ||
     owner.beginningLoanBalanceCents !== undefined;

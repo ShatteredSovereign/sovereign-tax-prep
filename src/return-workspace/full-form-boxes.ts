@@ -5,19 +5,9 @@
 import type { GovernmentFormBox } from '../workpapers/types.ts';
 import { catalogBoxes, type AmountMap } from './full-form-box-core.ts';
 import type { BusinessIncomeInput, BusinessReturnResult } from '../federal/business-types.ts';
-import { scheduleLBoxes } from './full-form-l-boxes.ts';
-import {
-  FORM_1120S_L_LINES,
-  FORM_1120S_LINES,
-  FORM_1120S_M1_LINES,
-  FORM_1120S_M2_LINES,
-} from '../ui/irs-form-lines.ts';
-import {
-  FORM_1065_L_LINES,
-  FORM_1065_LINES,
-  FORM_1065_M1_LINES,
-  FORM_1065_M2_LINES,
-} from '../ui/irs-form-lines-more.ts';
+import { balanceSchedules } from './business-schedules.ts';
+import { FORM_1120S_LINES } from '../ui/irs-form-lines.ts';
+import { FORM_1065_LINES } from '../ui/irs-form-lines-more.ts';
 import { guaranteedPayments, ownerBoxes, scheduleKBoxes } from './business-k-boxes.ts';
 import { form4562Amounts, businessDispositions } from './business-assets.ts';
 import { form4562Lines, FORM_4797_LINES } from '../ui/irs-form-lines-invest.ts';
@@ -73,28 +63,26 @@ function page1(workspace: ReturnWorkspace, result: BusinessReturnResult, input: 
   return map;
 }
 
-function m2Amounts(result: BusinessReturnResult): AmountMap {
-  const map = new Map<string, number>();
-  const m2 = result.scheduleM2;
-  if (m2 === null) return map;
-  map.set('1', m2.beginningAaaCents);
-  map.set('2', m2.ordinaryIncomeCents);
-  map.set('3', m2.separatelyStatedIncomeCents + m2.otherAdditionsCents);
-  map.set('4', m2.ordinaryLossCents);
-  map.set('5', m2.separatelyStatedLossCents + m2.nondeductibleExpensesCents + m2.otherReductionsCents);
-  map.set('6', m2.aaaBeforeDistributionsCents);
-  map.set('7', m2.distributionsFromAaaCents);
-  map.set('8', m2.endingAaaCents);
-  return map;
-}
-
 function assetBoxes(workspace: ReturnWorkspace): GovernmentFormBox[] {
   const sales = businessDispositions(workspace);
   const deduction = form4562Amounts(workspace);
   const gains = new Map<string, number>([
-    ['13', sales.recapture], ['17', sales.ordinary], ['31', sales.recapture], ['32', sales.remaining],
+    ['2', sales.loss], ['6', sales.excess], ['7', sales.remaining], ['10', sales.shortTerm],
+    ['13', sales.recapture], ['17', sales.ordinary], ['30', sales.recapture + sales.excess],
+    ['31', sales.recapture], ['32', sales.excess],
   ]);
-  return [...catalogBoxes('f4562', form4562Lines(workspace.taxYear), deduction), ...catalogBoxes('f4797', FORM_4797_LINES, gains)];
+  const depreciation = catalogBoxes('f4562', form4562Lines(workspace.taxYear), deduction);
+  return [...depreciation.map(row => depreciationLabel(row, deduction)), ...catalogBoxes('f4797', FORM_4797_LINES, gains)];
+}
+
+function depreciationLabel(row: GovernmentFormBox, deduction: AmountMap): GovernmentFormBox {
+  if (row.line === '12' && !deduction.has('6')) {
+    return { ...row, label: row.label + ' · Includes a deduction entered outside the register. Verify limits.' };
+  }
+  if (row.line === '22' && !deduction.has('14')) {
+    return { ...row, label: row.label + ' · Includes manual amounts. Class breakdown unavailable.' };
+  }
+  return row;
 }
 
 /** Boxes for a live 1120-S or 1065 return, including unsupported official lines. */
@@ -107,9 +95,7 @@ export function buildBusinessFullFormBoxes(
     return [
       ...catalogBoxes('f1065', FORM_1065_LINES, page1(workspace, result, input)),
       ...scheduleKBoxes(input, result),
-      ...scheduleLBoxes('f1065L', FORM_1065_L_LINES, { beginning: workspace.business.scheduleLBeginning, ending: workspace.business.scheduleLEnding }, true),
-      ...catalogBoxes('f1065M1', FORM_1065_M1_LINES, new Map([['1', workspace.business.bookIncomeCents]])),
-      ...catalogBoxes('f1065M2', FORM_1065_M2_LINES, new Map()),
+      ...balanceSchedules(workspace.business, result),
       ...ownerBoxes(result, index),
       ...assets,
     ];
@@ -117,9 +103,7 @@ export function buildBusinessFullFormBoxes(
   return [
     ...catalogBoxes('f1120s', FORM_1120S_LINES, page1(workspace, result, input)),
     ...scheduleKBoxes(input, result),
-    ...scheduleLBoxes('f1120sL', FORM_1120S_L_LINES, { beginning: workspace.business.scheduleLBeginning, ending: workspace.business.scheduleLEnding }, false),
-    ...catalogBoxes('f1120sM1', FORM_1120S_M1_LINES, new Map([['1', workspace.business.bookIncomeCents]])),
-    ...catalogBoxes('f1120sM2', FORM_1120S_M2_LINES, m2Amounts(result)),
+    ...balanceSchedules(workspace.business, result),
     ...ownerBoxes(result, index),
     ...assets,
   ];

@@ -18,7 +18,19 @@ export interface OwnerShareInput {
   readonly name: string;
   readonly tin: string;
   readonly ownershipBps: number; // 10000 = 100.00%
+  /** The preparer has not confirmed all required opening basis amounts. */
+  readonly basisPending?: boolean;
   readonly guaranteedPaymentsCents?: Cents;
+  readonly guaranteedCapitalCents?: Cents;
+  /** Portion of service payments already included above. */
+  readonly partnerMedicalCents?: Cents;
+  readonly beginningTaxCapitalCents?: Cents;
+  readonly propertyContributionCents?: Cents;
+  readonly propertyDistributionCents?: Cents;
+  readonly capitalIncreaseCents?: Cents;
+  readonly capitalDecreaseCents?: Cents;
+  readonly capitalExplanation?: string;
+  readonly serviceDistributions?: boolean;
   readonly generalPartner?: boolean;
   /** Actual cash/property distribution for this owner. When any owner supplies this, K-1 uses actuals. */
   readonly distributionsCents?: Cents;
@@ -149,6 +161,18 @@ export interface BusinessIncomeInput extends SeparateItems {
   readonly scheduleM2?: ScheduleM2Input;
 }
 
+/** Schedule K-1 (1065) item L, distinct from the partner's outside basis. */
+export interface TaxCapitalAccount {
+  readonly beginningCents?: Cents;
+  readonly cashContributedCents: Cents;
+  readonly propertyContributedCents: Cents;
+  readonly netIncomeCents: Cents;
+  readonly increaseCents: Cents;
+  readonly decreaseCents: Cents;
+  readonly propertyDistributedCents: Cents;
+  readonly endingCents?: Cents;
+}
+
 /** Type `GeneratedK1`. */
 export interface GeneratedK1 extends SeparateItems {
   readonly ownerName: string;
@@ -159,6 +183,13 @@ export interface GeneratedK1 extends SeparateItems {
   readonly dividendsCents: Cents;
   readonly taxExemptInterestCents: Cents;
   readonly guaranteedPaymentsCents: Cents;
+  readonly guaranteedCapitalCents?: Cents;
+  readonly partnerMedicalCents?: Cents;
+  readonly nondeductibleExpensesCents?: Cents;
+  readonly shareholderLoanRepaymentsCents?: Cents;
+  readonly taxCapital?: TaxCapitalAccount;
+  readonly serviceDistributions?: boolean;
+  readonly deemedDistributionCents?: Cents;
   readonly selfEmploymentEarningsCents: Cents;
   readonly distributionsCents: Cents;
 }
@@ -280,6 +311,7 @@ export interface BusinessReturnResult {
   readonly balanceDueCents: Cents;
   readonly refundCents: Cents;
   readonly scheduleM1BookToTaxDiffCents: Cents;
+  readonly analysisIncomeCents?: Cents;
   readonly k1s: readonly GeneratedK1[];
   readonly scheduleL: ScheduleLResult | null;
   readonly scheduleM2: ScheduleM2Result | null;

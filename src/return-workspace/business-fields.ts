@@ -2,6 +2,7 @@
 import { parseDollarAmountToCents } from '../core/dollars-parse.ts';
 import { fail } from '../core/errors.ts';
 import { sanitizeText } from '../core/sanitizer.ts';
+import { nonnegative } from '../federal/separate-items.ts';
 import type { BusinessReturnPapers, ReturnWorkspace } from './types.ts';
 
 type Field = readonly [id: string, key: keyof BusinessReturnPapers, label: string, form?: '1065' | '1120-S'];
@@ -29,9 +30,8 @@ export const INCOME_FIELDS = [
   ['energy', 'energyBuildingsCents', 'Energy efficient building deduction'],
   ['meals', 'mealsCents', 'Deductible meals'],
   ['other', 'otherDeductionsCents', 'Other deductions'],
-  ['nd', 'nondeductibleExpensesCents', 'Nondeductible expenses'],
+  ['nd', 'nondeductibleExpensesCents', 'Nondeductible expenses excluding OAA expenses'],
   ['dist', 'distributionsCents', 'Distributions if owner amounts are blank'],
-  ['book', 'bookIncomeCents', 'Net income (loss) per books'],
 ] as const satisfies readonly Field[];
 
 export const SEPARATE_FIELDS = [
@@ -56,13 +56,75 @@ export const SEPARATE_FIELDS = [
   ['foreign', 'foreignTaxesCents', 'Foreign taxes paid or accrued'],
 ] as const satisfies readonly Field[];
 
-type AmountInput = Partial<Record<(typeof INCOME_FIELDS | typeof SEPARATE_FIELDS)[number][0] | 'aaa' | 'aep', unknown>>;
+export const BOOK_FIELDS = [
+  ['book', 'bookIncomeCents', 'Net income (loss) per books'],
+  ['tax-income', 'taxOnlyIncomeCents', 'Taxable income absent from books'],
+  ['book-dep', 'bookOnlyDepreciationCents', 'Book expenses only · depreciation'],
+  ['book-travel', 'bookOnlyTravelCents', 'Book expenses only · travel, meals and entertainment'],
+  ['book-expenses', 'bookOnlyExpensesCents', 'Other book expenses absent from Schedule K'],
+  ['book-exempt', 'bookExemptInterestCents', 'Book income only · tax-exempt interest'],
+  ['book-income', 'bookOnlyIncomeCents', 'Other book income absent from Schedule K'],
+  ['tax-dep', 'taxOnlyDepreciationCents', 'Tax deductions only · depreciation'],
+  ['tax-deductions', 'taxOnlyDeductionsCents', 'Other Schedule K deductions absent from books'],
+] as const satisfies readonly Field[];
 
-function depreciationEdit(body: AmountInput) {
-  if (!Object.hasOwn(body, 'dep')) return {};
-  const value = typeof body.dep === 'string' ? sanitizeText(body.dep) : body.dep;
-  if (value === '-' || value === '$') fail('INVALID_INPUT', 'Enter a depreciation amount or leave it blank.');
-  return { depreciationOverride: value != null && value !== '' };
+export const M2_FIELDS = [
+  ['aaa', 'beginningAaaCents', 'Beginning AAA'],
+  ['pti', 'beginningPtiCents', 'Beginning previously taxed income (pre-1983)'],
+  ['aep', 'accumulatedEarningsAndProfitsCents', 'Beginning AE&P'],
+  ['oaa', 'beginningOaaCents', 'Beginning other adjustments account (OAA)'],
+  ['aaa-plus', 'otherAdditionsCents', 'Additional AAA increases outside Schedule K'],
+  ['aaa-minus', 'otherReductionsCents', 'Additional AAA reductions outside Schedule K'],
+  ['oaa-expenses', 'taxExemptExpensesCents', 'Expenses related to exempt income, excluded from AAA'],
+] as const;
+
+type AmountId = (typeof INCOME_FIELDS | typeof SEPARATE_FIELDS | typeof BOOK_FIELDS | typeof M2_FIELDS)[number][0];
+type AmountInput = Partial<Record<AmountId | 'bookReviewed' | 'taxBasis' | 'bookDetails', unknown>>;
+
+function amountEntered(raw: unknown, label: string): boolean {
+  const value = typeof raw === 'string' ? sanitizeText(raw) : raw;
+  if (value === '-' || value === '$') fail('INVALID_INPUT', 'Enter ' + label + ' or leave it blank.');
+  return value != null && value !== '';
+}
+
+function explicitAmounts(body: AmountInput) {
+  return {
+    ...(Object.hasOwn(body, 'dep') ? { depreciationOverride: amountEntered(body.dep, 'a depreciation amount') } : {}),
+    ...(Object.hasOwn(body, 'book') ? { bookIncomeEntered: amountEntered(body.book, 'income or loss per books') } : {}),
+  };
+}
+
+const UNSIGNED = new Set(['dist', 'nd', 'dep', 'elsewhere', '179', 'rent-cost', 'charity', 'noncash', 'investment', '59e', 'deductions', 'foreign']);
+
+function businessAmount(id: string, value: unknown, label: string): number {
+  const amount = parseDollarAmountToCents(value, label);
+  return UNSIGNED.has(id) ? nonnegative(amount, label) : amount;
+}
+
+function m2Amounts(ws: ReturnWorkspace, body: AmountInput) {
+  if (ws.form !== '1120-S') return ws.business.scheduleM2;
+  const schedule = { ...ws.business.scheduleM2 };
+  for (const [id, key, label] of M2_FIELDS) {
+    if (!Object.hasOwn(body, id)) continue;
+    const cents = parseDollarAmountToCents(body[id], label);
+    schedule[key] = id === 'aaa' || id === 'oaa' ? cents : nonnegative(cents, label);
+  }
+  return schedule;
+}
+
+function bookEdits(body: AmountInput) {
+  const changes = new Map<string, number>();
+  for (const [id, key, label] of BOOK_FIELDS) {
+    if (!Object.hasOwn(body, id)) continue;
+    const amount = parseDollarAmountToCents(body[id], label);
+    changes.set(key, id === 'book' ? amount : nonnegative(amount, label));
+  }
+  return {
+    ...Object.fromEntries(changes),
+    ...(Object.hasOwn(body, 'bookReviewed') ? { bookAdjustmentsReviewed: body.bookReviewed === true } : {}),
+    ...(Object.hasOwn(body, 'taxBasis') ? { taxBasisBalanceSheet: body.taxBasis === true } : {}),
+    ...(typeof body.bookDetails === 'string' ? { bookAdjustmentDetails: sanitizeText(body.bookDetails) } : {}),
+  };
 }
 
 /** A malformed field fails the entire save. No partial updates or unrelated 1040 edits. */
@@ -70,13 +132,11 @@ export function saveBusinessAmounts(ws: ReturnWorkspace, body: AmountInput): Ret
   const changes = new Map<string, number>();
   for (const [id, key, label, form] of [...INCOME_FIELDS, ...SEPARATE_FIELDS]) {
     if (form && ws.form !== form) continue;
-    if (Object.hasOwn(body, id)) changes.set(key, parseDollarAmountToCents(body[id], label));
+    if (Object.hasOwn(body, id)) changes.set(key, businessAmount(id, body[id], label));
   }
-  const scheduleM2 = { ...ws.business.scheduleM2 };
-  if (Object.hasOwn(body, 'aaa')) scheduleM2.beginningAaaCents = parseDollarAmountToCents(body['aaa'], 'Beginning AAA');
-  if (Object.hasOwn(body, 'aep')) scheduleM2.accumulatedEarningsAndProfitsCents = parseDollarAmountToCents(body['aep'], 'Beginning earnings and profits');
+  const scheduleM2 = m2Amounts(ws, body);
   return {
-    ...ws, business: { ...ws.business, ...Object.fromEntries(changes), ...depreciationEdit(body), scheduleM2 },
+    ...ws, business: { ...ws.business, ...Object.fromEntries(changes), ...bookEdits(body), ...explicitAmounts(body), scheduleM2 },
     audit: [...ws.audit, { at: new Date().toISOString(), actor: 'preparer', action: 'edit', detail: 'Business amounts' }],
   };
 }

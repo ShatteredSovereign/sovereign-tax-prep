@@ -5,7 +5,7 @@ import type { Cents } from '../core/money.ts';
 import { classifyDrillDown } from './drilldown.ts';
 import { crossFootColumns } from './crossfoot.ts';
 import { pyVarianceFlags } from './py-compare.ts';
-import type { Form1040Input, Form1040Result } from '../federal/types.ts';
+import type { Form1040Input, Form1040Result, ScheduleK1Input } from '../federal/types.ts';
 import type {
   GovernmentFormBox,
   GovernmentFormId,
@@ -140,14 +140,46 @@ export function w2Sources(input: Form1040Input): readonly SourceDocumentRef[] {
   return (input.w2s ?? []).map((w, idx) => src(`w2-${String(idx)}`, 'w2', `W-2 ${w.employerName}`, 'Box 1'));
 }
 
-/** 1099-INT source documents for interest drill-down. */
-export function intSources(input: Form1040Input): readonly SourceDocumentRef[] {
-  return (input.forms1099Int ?? []).map((f, idx) => src(`1099int-${String(idx)}`, '1099-int', `1099-INT ${f.payerName}`, 'Box 1'));
+const K1_AMOUNTS = {
+  interest: (k: ScheduleK1Input) => k.interestIncomeCents,
+  exempt: (k: ScheduleK1Input) => k.taxExemptInterestCents,
+  dividend: (k: ScheduleK1Input) => k.ordinaryDividendsCents ?? k.qualifiedDividendsCents,
+  qualified: (k: ScheduleK1Input) => k.qualifiedDividendsCents,
+  short: (k: ScheduleK1Input) => k.shortTermGainCents,
+  long: (k: ScheduleK1Input) => k.longTermGainCents,
+  se: (k: ScheduleK1Input) => k.farmSelfEmployment ? undefined : k.selfEmploymentEarningsCents,
+  farm: (k: ScheduleK1Input) => k.farmSelfEmployment ? k.selfEmploymentEarningsCents : undefined,
+  business: (k: ScheduleK1Input) => k.entityType === '1041' ? undefined : k.ordinaryBusinessIncomeCents + (k.netRentalIncomeCents ?? 0),
+  trust: (k: ScheduleK1Input) => k.entityType === '1041' ? k.ordinaryBusinessIncomeCents + (k.netRentalIncomeCents ?? 0) : undefined,
+};
+
+/** Use the same stable index as the K-1 source views, even when filtering by income type. */
+export function k1Sources(input: Form1040Input, category: keyof typeof K1_AMOUNTS): SourceDocumentRef[] {
+  return (input.scheduleK1s ?? []).flatMap((k, index) => {
+    const contributionCents = K1_AMOUNTS[category](k);
+    if (contributionCents === undefined) return [];
+    if (!contributionCents && category !== 'business' && category !== 'trust') return [];
+    const ref = src('schedule-k1-' + String(index), 'k1', 'Schedule K-1 · ' + k.entityName, 'Form ' + k.entityType);
+    return [{ ...ref, contributionCents }];
+  });
 }
 
-/** 1099-DIV source documents for dividend drill-down. */
-export function divSources(input: Form1040Input): readonly SourceDocumentRef[] {
-  return (input.forms1099Div ?? []).map((f, idx) => src(`1099div-${String(idx)}`, '1099-div', `1099-DIV ${f.payerName}`, 'Box 1a'));
+/** Interest sources from statements and pass-through entities. */
+export function intSources(input: Form1040Input, exempt = false): readonly SourceDocumentRef[] {
+  const forms = (input.forms1099Int ?? []).map((f, idx) => ({
+    ...src(`1099int-${String(idx)}`, '1099-int', `1099-INT ${f.payerName}`, exempt ? 'Box 8' : 'Box 1'),
+    contributionCents: exempt ? f.taxExemptInterestCents ?? 0 : f.taxableInterestCents,
+  }));
+  return [...forms, ...k1Sources(input, exempt ? 'exempt' : 'interest')];
+}
+
+/** Dividend sources from statements and pass-through entities. */
+export function divSources(input: Form1040Input, qualified = false): readonly SourceDocumentRef[] {
+  const forms = (input.forms1099Div ?? []).map((f, idx) => ({
+    ...src(idx === 0 ? '1099div-vanguard' : `1099div-${String(idx)}`, '1099-div', `1099-DIV ${f.payerName}`, qualified ? 'Box 1b' : 'Box 1a'),
+    contributionCents: qualified ? f.qualifiedDividendsCents : f.ordinaryDividendsCents,
+  }));
+  return [...forms, ...k1Sources(input, qualified ? 'qualified' : 'dividend')];
 }
 
 /** Manual rollup source used by computed IRS total lines. */

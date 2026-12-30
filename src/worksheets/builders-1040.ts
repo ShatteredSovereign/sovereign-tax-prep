@@ -58,7 +58,7 @@ function buildIncomeAndAgiWorksheets(
   },
   active: ReadonlyMap<string, GovernedOverride>,
 ): { wsLine9: CalculationWorksheet; wsLine11: CalculationWorksheet } {
-  const otherInc = (input.otherIncomeCents ?? 0) + (input.form4797OrdinaryGainLossCents ?? 0);
+  const otherInc = (input.otherIncomeCents ?? 0) + (input.form4797OrdinaryGainLossCents ?? 0) + base.scheduleFNetProfitCents;
   const totalIncComputed = upstream.wsWages.finalReturnTotalCents + upstream.wsSchedB.finalReturnTotalCents
     + base.iraDistributionsTaxableCents + upstream.wsSchedD.finalReturnTotalCents
     + upstream.wsSchedC.finalReturnTotalCents + upstream.wsSchedE.finalReturnTotalCents + otherInc;
@@ -76,8 +76,8 @@ function buildIncomeAndAgiWorksheets(
       makeWsRow(3, 'Taxable IRA / Pension Distributions', { label: 'Form 1099-R / Form 8606', refType: 'input' }, ['1099R_Taxable', base.iraDistributionsTaxableCents]),
       makeWsRow(4, 'Net Capital Gain/(Loss) (Sched D)', { label: 'Schedule D Line 16', refType: 'worksheet', targetId: 'SchedD:L16' }, ['SchedD!L16', upstream.wsSchedD.finalReturnTotalCents]),
       makeWsRow(5, 'Schedule C Net Business Profit/(Loss)', { label: 'Schedule C Line 31', refType: 'worksheet', targetId: 'SchedC:L31' }, ['SchedC!L31', upstream.wsSchedC.finalReturnTotalCents]),
-      makeWsRow(6, 'Schedule E Supplemental Income/(Loss)', { label: 'Schedule E Line 26', refType: 'worksheet', targetId: 'SchedE:L26' }, ['SchedE!L26', upstream.wsSchedE.finalReturnTotalCents]),
-      makeWsRow(7, 'Other Income & Form 4797', { label: 'Schedule 1 Part I', refType: 'input' }, ['SUM(OtherIncome, Form4797)', otherInc]),
+      makeWsRow(6, 'Schedule E Supplemental Income/(Loss)', { label: 'Schedule E Line 41', refType: 'worksheet', targetId: 'SchedE:L26' }, ['SchedE!L41', upstream.wsSchedE.finalReturnTotalCents]),
+      makeWsRow(7, 'Other Income, Farm Profit & Form 4797', { label: 'Schedule 1 Part I', refType: 'input' }, ['SUM(OtherIncome, ScheduleF, Form4797)', otherInc]),
     ],
     computedTotalCents: totalIncComputed,
     totalExcelFormula: 'SUM(E7:E13)',
@@ -202,11 +202,12 @@ function buildTaxWorksheets(params: {
     dependsOn: ['1040:L16'],
     rows: [
       makeWsRow(1, 'Regular & LTCG Tax (Line 16)', { label: 'Form 1040 Line 16', refType: 'worksheet', targetId: '1040:L16' }, ['1040!L16', wsLine16.finalReturnTotalCents]),
-      makeWsRow(2, 'Schedule 2 Other Taxes (SE, NIIT, Addl Medicare)', { label: 'Schedule 2 Line 21', refType: 'input' }, ['SUM(SE_Tax, NIIT, AddlMed)', base.schedule2OtherTaxesCents]),
-      makeWsRow(3, 'Less: Nonrefundable Credits (CTC, Saver, FTC)', { label: 'Form 1040 Line 21', refType: 'input' }, ['-SUM(CTC, Savers, FTC)', -base.schedule3NonrefundableCreditsCents]),
+      makeWsRow(2, 'Alternative minimum tax', { label: 'Schedule 2 Line 3', refType: 'input' }, ['AMT', base.amtCents]),
+      makeWsRow(3, 'Less: Nonrefundable Credits (CTC, Saver, FTC)', { label: 'Form 1040 Line 21', refType: 'input' }, ['-SUM(CTC, Savers, FTC)', -base.childTaxCreditNonrefundableCents - base.schedule3NonrefundableCreditsCents]),
+      makeWsRow(4, 'Self-employment, investment and Medicare taxes', { label: 'Schedule 2 Line 21', refType: 'input' }, ['SUM(SE_Tax, NIIT, AddlMed)', base.schedule2OtherTaxesCents]),
     ],
-    computedTotalCents: clampMinZero(wsLine16.finalReturnTotalCents + base.schedule2OtherTaxesCents - base.schedule3NonrefundableCreditsCents),
-    totalExcelFormula: 'MAX(0,SUM(E7:E9))',
+    computedTotalCents: clampMinZero(wsLine16.finalReturnTotalCents + base.amtCents - base.childTaxCreditNonrefundableCents - base.schedule3NonrefundableCreditsCents) + base.schedule2OtherTaxesCents,
+    totalExcelFormula: 'MAX(0,SUM(E7:E9))+E10',
   }, active);
   return { wsLine16, wsLine24 };
 }
@@ -289,8 +290,8 @@ export function buildForm1040Worksheets(
   const ws4562 = buildForm4562Worksheet(input, active);
   const wsSchedC = buildScheduleCWorksheet(input, ws4562, active);
   const wsSchedB = buildScheduleBWorksheet(input, active);
-  const wsSchedD = buildScheduleDWorksheet(input, active);
-  const wsSchedE = buildScheduleEWorksheet(input, active);
+  const wsSchedD = buildScheduleDWorksheet(input, active, pack);
+  const wsSchedE = buildScheduleEWorksheet(input, active, base.scheduleENetIncomeCents);
   const wsWages = buildWagesWorksheet(input, active);
 
   const { wsLine9, wsLine11 } = buildIncomeAndAgiWorksheets(input, base, { wsWages, wsSchedB, wsSchedC, wsSchedD, wsSchedE }, active);

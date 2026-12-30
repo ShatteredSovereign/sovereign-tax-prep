@@ -4,6 +4,7 @@
  */
 import { applyRateBps, clampMinZero, roundToDollarCents, sumCents, type Cents } from '../core/money.ts';
 import { form1040SeniorDeductionLine, form1040SeniorWorksheetId, schedule1ASeniorDeductionLine } from '../federal/schedules-credits.ts';
+import { computeScheduleB, computeScheduleD } from '../federal/schedules-income.ts';
 import type { Form1040Input } from '../federal/types.ts';
 import { detectWashSales } from '../federal/wash-sales.ts';
 import type { FederalTaxPack, TaxYear } from '../tax-packs/types.ts';
@@ -156,11 +157,10 @@ export function buildScheduleBWorksheet(
   input: Form1040Input,
   active: ReadonlyMap<string, GovernedOverride>,
 ): CalculationWorksheet {
-  const marketDiscountInterest = detectWashSales(input.forms1099B, input.openSecurityLots).marketDiscountInterestCents;
-  const interest = sumCents((input.forms1099Int ?? []).map((i) => i.taxableInterestCents))
-    + sumCents((input.scheduleK1s ?? []).map((k) => k.interestIncomeCents ?? 0))
-    + marketDiscountInterest;
-  const dividends = sumCents((input.forms1099Div ?? []).map((d) => d.ordinaryDividendsCents)) + sumCents((input.scheduleK1s ?? []).map((k) => k.qualifiedDividendsCents ?? 0));
+  const marketDiscountInterest = detectWashSales(input.forms1099B, input.openSecurityLots, input.retirementSales).marketDiscountInterestCents;
+  const scheduleB = computeScheduleB(input);
+  const interest = sumCents([scheduleB.taxableInterestCents, marketDiscountInterest]);
+  const dividends = scheduleB.ordinaryDividendsCents;
   const rows = [
     makeWsRow(1, 'Taxable Interest (1099-INT, K-1 & 1099-B Box 1f)', { label: '1099-INT Box 1 / K-1 / 1099-B Box 1f', refType: 'input' }, ['SUM(1099-INT.Box1, K1.Interest, 1099-B.Box1f)', interest]),
     makeWsRow(2, 'Ordinary Dividends (1099-DIV & K-1)', { label: '1099-DIV Box 1a / K-1', refType: 'input' }, ['SUM(1099-DIV.Box1a, K1.Dividends)', dividends]),
@@ -182,14 +182,13 @@ export function buildScheduleBWorksheet(
 export function buildScheduleDWorksheet(
   input: Form1040Input,
   active: ReadonlyMap<string, GovernedOverride>,
+  pack: FederalTaxPack,
 ): CalculationWorksheet {
-  const trades = input.forms1099B ?? [];
-  const netSt = sumCents(trades.filter((t) => t.term === 'short').map((t) => t.proceedsCents - t.costBasisCents)) - (input.priorYearSaly?.shortTermCapitalLossCarryforwardCents ?? 0);
-  const netLt = sumCents(trades.filter((t) => t.term === 'long').map((t) => t.proceedsCents - t.costBasisCents)) - (input.priorYearSaly?.longTermCapitalLossCarryforwardCents ?? 0);
+  const totals = computeScheduleD(input, pack, computeScheduleB(input).capitalGainDistributionsCents);
   const capLimit = input.filingStatus === 'mfs' ? CAP_LOSS_LIMIT_MFS_CENTS : CAP_LOSS_LIMIT_OTHER_CENTS;
   const rows = [
-    makeWsRow(1, 'Net Short-Term Gain/(Loss) incl. Carryover', { label: 'Form 8949 / Prior-Year Carryover', refType: 'carryover' }, ['SUM(ST_Proceeds - ST_Basis) - PY_ST_Loss', netSt]),
-    makeWsRow(2, 'Net Long-Term Gain/(Loss) incl. Carryover', { label: 'Form 8949 / Prior-Year Carryover', refType: 'carryover' }, ['SUM(LT_Proceeds - LT_Basis) - PY_LT_Loss', netLt]),
+    makeWsRow(1, 'Net Short-Term Gain/(Loss) incl. Carryover', { label: 'Schedule D line 7', refType: 'carryover' }, ['SUM(8949_ST, K1_ST, 6781_ST) - PY_ST_Loss', totals.netShortTermCents]),
+    makeWsRow(2, 'Net Long-Term Gain/(Loss) incl. Carryover', { label: 'Schedule D line 15', refType: 'carryover' }, ['SUM(8949_LT, K1_LT, 6781_LT, Distributions) - PY_LT_Loss', totals.netLongTermCents]),
   ];
   return finalizeWorksheet({
     worksheetId: 'SchedD:L16',
@@ -199,7 +198,7 @@ export function buildScheduleDWorksheet(
     ircCitation: 'IRC §1211(b), §1222 / Schedule D Lines 16 & 21',
     dependsOn: [],
     rows,
-    computedTotalCents: Math.max(netSt + netLt, capLimit),
+    computedTotalCents: totals.deductibleOn1040Cents,
     totalExcelFormula: `MAX(SUM(E7:E8),${(capLimit / CENTS_PER_DOLLAR).toFixed(2)})`,
   }, active);
 }
@@ -208,27 +207,30 @@ export function buildScheduleDWorksheet(
 export function buildScheduleEWorksheet(
   input: Form1040Input,
   active: ReadonlyMap<string, GovernedOverride>,
+  allowedNetCents: Cents,
 ): CalculationWorksheet {
   const props = input.scheduleEProperties ?? [];
   const rents = sumCents(props.map((p) => p.rentsReceivedCents));
   const expenses = sumCents(props.map((p) => p.expensesCents));
   const dep = sumCents((input.fixedAssets ?? []).filter((a) => a.activity === 'schedule-e').map((a) => a.section179Cents + a.bonusDepreciationCents + a.macrsDepreciationCents));
   const k1Ord = sumCents((input.scheduleK1s ?? []).map((k) => k.ordinaryBusinessIncomeCents + (k.netRentalIncomeCents ?? 0)));
+  const change = sumCents([allowedNetCents, -rents, expenses, dep, -k1Ord]);
   const rows = [
     makeWsRow(1, 'Rental Real Estate Rents Received', { label: 'Schedule E Part I', refType: 'input' }, ['SUM(Properties.rentsReceived)', rents]),
     makeWsRow(2, 'Less: Rental Expenses & Form 4562 Depr.', { label: 'Schedule E / Form 4562', refType: 'worksheet', targetId: 'Form4562:L22' }, ['-(SUM(Expenses) + SchedE_Depr)', -(expenses + dep)]),
-    makeWsRow(3, 'Partnership & S-Corp K-1 Ordinary/Rental Income', { label: 'Schedule K-1 Box 1 & 2', refType: 'input' }, ['SUM(K1.ordinary + K1.rental)', k1Ord]),
+    makeWsRow(3, 'K-1 Ordinary and Rental Income', { label: 'Schedule E Parts II and III', refType: 'input' }, ['SUM(K1.ordinary + K1.rental)', k1Ord]),
+    makeWsRow(4, 'Losses suspended less prior losses released', { label: 'Form 8582', refType: 'input' }, ['Passive loss adjustment', change]),
   ];
   return finalizeWorksheet({
     worksheetId: 'SchedE:L26',
     formName: 'Schedule E',
-    lineNumber: '26',
+    lineNumber: '41',
     lineLabel: 'Total Supplemental Income or (Loss)',
     ircCitation: 'IRC §61(a)(5), §702, §1366 / Schedule E Line 41',
     dependsOn: ['Form4562:L22'],
     rows,
-    computedTotalCents: rents - expenses - dep + k1Ord,
-    totalExcelFormula: 'SUM(E7:E9)',
+    computedTotalCents: allowedNetCents,
+    totalExcelFormula: 'SUM(E7:E10)',
   }, active);
 }
 

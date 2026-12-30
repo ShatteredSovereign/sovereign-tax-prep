@@ -2,6 +2,7 @@
  * Form 1040 return-face identity used by the authentic IRS paper workstation.
  * Synthetic sample identity only — never real taxpayer PII.
  */
+import { getFederalTaxPack } from '../tax-packs/registry.ts';
 import type { FilingStatus } from '../tax-packs/types.ts';
 import type { DependentInput, Form1040Input, TaxpayerIdentity } from '../federal/types.ts';
 
@@ -42,6 +43,8 @@ export interface ReturnFacePreparer {
 /** Identity, filing status, and checkbox state for the IRS Form 1040 facsimile. */
 export interface ReturnFace {
   readonly taxYear: number;
+  readonly seniorCutoff: number;
+  readonly standardDeductions: Readonly<Record<FilingStatus, number>>;
   readonly filingStatus: FilingStatus;
   readonly taxpayer: ReturnFacePerson;
   readonly spouse: ReturnFacePerson | null;
@@ -130,6 +133,8 @@ function digitalAssetsYes(input: Form1040Input): boolean {
 export function buildReturnFace(input: Form1040Input): ReturnFace {
   return {
     taxYear: input.taxYear,
+    seniorCutoff: seniorCutoffYear(input.taxYear),
+    standardDeductions: getFederalTaxPack(input.taxYear).standardDeduction,
     filingStatus: input.filingStatus,
     taxpayer: personFromIdentity(input.taxpayer, input.taxYear),
     spouse: input.spouse === undefined ? null : personFromIdentity(input.spouse, input.taxYear),

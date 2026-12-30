@@ -34,10 +34,10 @@ export function renderClientReturnPanelHtml(): string {
     '</div>',
     '<div class="card" id="cr-result-card">',
     '<div class="item-head"><h2 id="cr-result-title" style="margin:0;">Internal checks</h2><span id="cr-plug-badge" class="pill">Ready</span></div>',
-    '<p class="mono">Internal checks test the return against itself. They are not an external grader result. Open Government Form Workstation to continue.</p>',
+    '<p class="mono">These checks compare entries within the return. Totals are estimates based on supported entries. Review any unsupported lines in Government Form Workstation before relying on a total.</p>',
     '<div id="cr-tieout-table" style="margin-top:10px;"><div class="mono">Start a return or import a tax packet to view internal checks.</div></div>',
     '<div class="actions" style="margin-top:10px;"><button id="cr-open-forms" type="button" class="btn-accent">Open Government Form Workstation</button>',
-    '<button id="cr-roll-btn" type="button" class="btn-sm">Roll forward to next tax year</button></div>',
+    '<button id="cr-roll-btn" type="button" class="btn-sm" hidden>Roll forward to next tax year</button><span id="cr-roll-note" role="status"></span></div>',
     '</div>',
     '</section>',
   ].join('');
@@ -78,8 +78,23 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
     var checks = tieOut.checks || [];
     var questions = tieOut.wallet && tieOut.wallet.questions.length;
     var failed = checks.filter(function (c) { return c.applies && c.passed === false; });
+    var draft = failed.find(function (c) { return c.checkId === 'draft'; });
+    var roll = document.getElementById('cr-roll-btn');
+    if (roll) roll.disabled = !!draft;
+    if (draft) {
+      if (badgeEl) {
+        badgeEl.textContent = 'Draft · input needed';
+        badgeEl.className = 'pill pill-warn';
+      }
+      box.replaceChildren();
+      var warning = document.createElement('p');
+      warning.className = 'rw-error';
+      warning.textContent = draft.detail;
+      box.appendChild(warning);
+      return;
+    }
     if (badgeEl) {
-      badgeEl.textContent = failed.length ? (failed.length + ' internal check(s) out of balance') : 'Internal checks reviewed';
+      badgeEl.textContent = failed.length ? (failed.length + (failed.length === 1 ? ' check needs review' : ' checks need review')) : 'Internal checks reviewed';
       badgeEl.className = failed.length ? 'pill pill-warn' : 'pill pill-ok';
     }
     if (badgeEl && questions && !failed.length) {
@@ -157,6 +172,12 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
       [ws.individual.taxpayer.firstName, ws.individual.taxpayer.lastName].join(' ').trim() || 'Untitled return') + ' · ' + ws.form + ' · ' + ws.taxYear;
     document.getElementById('cr-form-select').value = ws.form;
     document.getElementById('cr-year-select').value = String(ws.taxYear);
+    var next = ws.taxYear + 1;
+    var saved = (ws.savedYears || []).some(function (copy) { return copy.taxYear === next; });
+    var available = Array.from(document.getElementById('cr-year-select').options).some(function (option) { return Number(option.value) === next; });
+    crRoll.hidden = saved || !available;
+    document.getElementById('cr-roll-note').textContent = saved ? 'Open the saved ' + next + ' return above.' :
+      available ? '' : 'The ' + next + ' return is not available yet.';
     (ws.savedYears || []).forEach(function (copy) {
       if (copy.taxYear === ws.taxYear) return;
       var button = document.createElement('button');
@@ -218,7 +239,10 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
   var crRoll = document.getElementById('cr-roll-btn');
   if (crRoll) crRoll.addEventListener('click', function () {
     crApiPost('/api/return-workspace/roll-forward', {}).then(function (data) {
-      crShow(data, document.getElementById('cr-status'), 'Rolled forward. Beginning balances were carried from the prior year.');
+      var message = 'Rolled forward. Beginning balances were carried from the prior year.';
+      crShow(data, document.getElementById('cr-status'), message);
+      document.getElementById('cr-result-card').scrollIntoView({ block:'start' });
+      if (data.error) rwError('cr-roll-note', data.error);
     });
   });
   function crReload() {

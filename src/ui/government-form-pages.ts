@@ -2,11 +2,12 @@
  * Pop-out HTML pages for multi-monitor Government Form / Workpaper / Source sync.
  */
 import { escapeHtml } from './brand.ts';
-import { renderIrsForm1040Html } from './irs-form-1040-html.ts';
+import { FORM_YEAR_CLIENT, renderIrsForm1040Html } from './irs-form-1040-html.ts';
 import { renderStylesheet } from './styles.ts';
 
 const POPOUT_SCRIPT = `
 (function () {
+  ${FORM_YEAR_CLIENT}
   var view = document.body.getAttribute('data-view') || 'form';
   var channel = null;
   try { channel = new BroadcastChannel('sovereign-govform'); } catch (_) {}
@@ -27,6 +28,10 @@ const POPOUT_SCRIPT = `
   }
   function fillForm(data) {
     var face = data.returnFace || {};
+    document.querySelectorAll('.irs-sheet').forEach(function (sheet) {
+      sheet.classList.toggle('gov-nopy', !data.showPyColumn || !(data.boxes || []).some(function (b) { return b.formId === '1040' && b.columns.pyCents != null; }));
+    });
+    gfApplyFormYear(face, data.boxes);
     var t = face.taxpayer || {};
     var set = function (id, v) { var el = document.getElementById(id); if (el) el.textContent = v || ''; };
     set('irs-first-name', t.firstName); set('irs-last-name', t.lastName); set('irs-ssn', t.ssn);
@@ -47,7 +52,13 @@ const POPOUT_SCRIPT = `
       fillForm(data);
     } else if (view === 'workpaper') {
       var wp = (data.workpapers || []).filter(function (w) { return !sel.workpaperId || w.workpaperId === sel.workpaperId; })[0];
-      root.innerHTML = wp ? ('<h3>' + esc(wp.title) + '</h3><div>PY | Auto-Flow | Override | Delta | Final</div><pre>' + esc(JSON.stringify(wp.totals, null, 2)) + '</pre>') : 'Open a workpaper from the Government Form.';
+      if (!wp) { root.textContent = 'Open a workpaper from the Government Form.'; return; }
+      var values = wp.totals;
+      var amounts = [['Prior year', values.pyCents], ['Calculated', values.autoFlowCents], ['Override', values.overrideCents],
+        ['Change', values.deltaCents], ['Final', values.finalCents]];
+      root.innerHTML = '<h3>' + esc(wp.title) + '</h3><table><tbody>' + amounts.map(function (row) {
+        return '<tr><th>' + row[0] + '</th><td class="num">' + esc(money(row[1])) + '</td></tr>';
+      }).join('') + '</tbody></table>';
     } else {
       var src = (data.sources || []).filter(function (s) { return !sel.sourceId || s.sourceId === sel.sourceId; })[0];
       root.innerHTML = src ? ('<h3>' + esc(src.title) + '</h3>' + (src.fields || []).map(function (f) { return '<div>' + esc(f.label) + ': ' + esc(f.value) + '</div>'; }).join('')) : 'Open a source document.';

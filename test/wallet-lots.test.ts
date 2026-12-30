@@ -117,7 +117,10 @@ describe('unresolved wallet receipts and rewards', () => {
     const input = workspaceToForm1040Input(ws);
     assert.equal(input.otherIncomeCents, 669);
     assert.equal(input.openSecurityLots?.length, 3);
-    assert.equal(input.openSecurityLots?.reduce((sum, item) => sum + item.costBasisCents, 0), 669);
+    assert.equal(input.openSecurityLots?.reduce((sum, item) => {
+      assert.ok(item.costBasisCents !== null);
+      return sum + item.costBasisCents;
+    }, 0), 669);
     assert.deepEqual(ws.individual.rsuVests, []);
     assert.equal(walletReview(rollForwardWorkspace(ws)).stakingCents, 200);
     const blank = addInvestmentIncome(ws, { stakingFmv: '', stakingSymbol: '', stakingDate: '' });

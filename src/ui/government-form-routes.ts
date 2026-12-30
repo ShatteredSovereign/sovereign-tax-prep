@@ -22,7 +22,7 @@ import {
   type PayerTemplate,
 } from '../workpapers/index.ts';
 import type { CoreRouteDeps } from './compute-routes.ts';
-import { individualSummary } from '../return-workspace/individual-summary.ts';
+import { workspaceReview } from '../return-workspace/workspace-review.ts';
 import { checkedReturn, loadReturnWorkspace } from '../return-workspace/store.ts';
 import { buildLiveGovernmentFormWorkstation } from '../return-workspace/live-workstation.ts';
 
@@ -50,7 +50,7 @@ function workstationPayload(dataDir: string): Record<string, unknown> {
     ? buildLiveGovernmentFormWorkstation(live)
     : buildSampleGovernmentFormWorkstation();
   const built = applyPersistedWorkstationState(source, state);
-  return { ...built, sampleStatement: live?.live ? '' : SAMPLE_TALENT_STATEMENT, liveReturn: live !== null && live.live, workspace: live ? { ...live, individualSummary: built.boxes.length ? individualSummary(live) : undefined } : null };
+  return { ...built, sampleStatement: live?.live ? '' : SAMPLE_TALENT_STATEMENT, liveReturn: live !== null && live.live, workspace: live ? workspaceReview(live, built.boxes.length > 0) : null };
 }
 
 function handleWorkstation(_req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {

@@ -118,6 +118,22 @@ describe('corrected investment openings', () => {
     assert.equal(previewOpeningRefresh(before, { ...saved, investmentOpening: undefined }).status, 'current');
   });
 
+  it('offers reviewed taxpayer corrections only when the saved identity was not independently edited', () => {
+    const named = { ...before, individual: { ...before.individual, taxpayer: { ...before.individual.taxpayer, firstName: 'Ari', city: 'Lincoln' } } };
+    const saved = addW2(persisted(rollForwardWorkspace(before)), wages);
+    const preview = previewOpeningRefresh(named, saved);
+    assert.equal(preview.status, 'review');
+    assert.match(preview.changes.join(' '), /first name, city/);
+    assert.doesNotMatch(preview.changes.join(' '), /Ari|Lincoln/);
+    const revised = refresh(named, saved);
+    assert.equal(revised.individual.taxpayer.firstName, 'Ari');
+    assert.deepEqual(revised.individual.w2s, saved.individual.w2s);
+    assert.equal(previewOpeningRefresh(named, revised).status, 'current');
+    const changed = { ...saved, individual: { ...saved.individual, taxpayer: { ...saved.individual.taxpayer, city: 'Boise' } } };
+    blocked(named, changed, /Other opening data/);
+    assert.throws(() => applyOpeningRefresh(named, changed, preview.token!));
+  });
+
   it('blocks conflicting current entries, invalid revisions and changes outside investment openings', () => {
     const saved = rollForwardWorkspace(before);
     assert.equal(previewOpeningRefresh(before, saved).status, 'current');

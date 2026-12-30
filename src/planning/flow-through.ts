@@ -9,7 +9,6 @@ import {
   applyRateBps, assertCents, clampMinZero, sumCents, type Cents, type RateBracket,
 } from '../core/money.ts';
 import { computeForm1040 } from '../federal/form1040.ts';
-import { computeNiit } from '../federal/schedules-tax.ts';
 import { getStatePlugin } from '../states/catalog.ts';
 import { getFederalTaxPack } from '../tax-packs/registry.ts';
 import { computeQuarterlyEstimates } from './estimates.ts';
@@ -44,15 +43,11 @@ function findMarginalBracketBps(ordinaryTaxableCents: Cents, brackets: readonly 
   return brackets[brackets.length - 1]?.rateBps ?? 0;
 }
 
-function computePassiveK1NiitDelta(owner: LinkedOwnerProfile, k1: ProFormaOwnerK1, federal: FlowThroughForm1040Result): Cents {
-  if (owner.isActiveMaterialParticipant || k1.netOrdinaryAfter179Cents <= 0) return 0;
-  const pack = getFederalTaxPack(federal.taxYear);
-  const baseRental = sumCents((owner.individualBaseline.scheduleEProperties ?? []).map((p) => p.rentsReceivedCents - p.expensesCents));
-  const baseK1Rental = sumCents((owner.individualBaseline.scheduleK1s ?? []).map((k) => k.netRentalIncomeCents ?? 0));
-  const baseNii = federal.taxableInterestCents + federal.ordinaryDividendsCents
-    + clampMinZero(federal.capitalGainOrLossCents) + clampMinZero(baseRental + baseK1Rental);
-  const withPassive = computeNiit(federal.agiCents, baseNii + k1.netOrdinaryAfter179Cents, federal.filingStatus, pack);
-  return clampMinZero(withPassive - federal.niitCents);
+/** Recompute both loss limits and MAGI without Box 1 for attribution only. The owner's tax already includes NIIT. */
+function computePassiveK1NiitDelta(entity: LinkedEntityProfile, owner: LinkedOwnerProfile, k1: ProFormaOwnerK1, federal: FlowThroughForm1040Result): Cents {
+  if (owner.isActiveMaterialParticipant || k1.netOrdinaryAfter179Cents <= 0 || federal.niitCents === 0) return 0;
+  const withoutOrdinary = mergeK1IntoOwner1040(entity, owner, { ...k1, netOrdinaryAfter179Cents: 0 });
+  return clampMinZero(federal.niitCents - computeForm1040(withoutOrdinary).niitCents);
 }
 
 function computeOwnerStateTax(federal: FlowThroughForm1040Result, stateCode: string | null): Cents {
@@ -149,11 +144,12 @@ function evaluateOwnerOutcome(
   k1: ProFormaOwnerK1,
   baselineOwner: OwnerScenarioOutcome | null,
 ): OwnerScenarioOutcome {
-  const federal = computeForm1040(mergeK1IntoOwner1040(entity, owner, k1));
+  const merged = mergeK1IntoOwner1040(entity, owner, k1);
+  const federal = computeForm1040(merged);
   const pack = getFederalTaxPack(federal.taxYear);
-  const passiveK1NiitDeltaCents = computePassiveK1NiitDelta(owner, k1, federal);
-  const effectiveNiitCents = assertCents(federal.niitCents + passiveK1NiitDeltaCents, 'effectiveNiit');
-  const effectiveFederalTaxCents = assertCents(federal.totalTaxCents + passiveK1NiitDeltaCents, 'effectiveFederalTax');
+  const passiveK1NiitDeltaCents = computePassiveK1NiitDelta(entity, owner, k1, federal);
+  const effectiveNiitCents = federal.niitCents;
+  const effectiveFederalTaxCents = federal.totalTaxCents;
   const stateCode = owner.stateCode ?? entity.stateCode ?? null;
   const grossStateTaxCents = computeOwnerStateTax(federal, stateCode);
   const ptetCreditAppliedCents = Math.min(grossStateTaxCents, k1.ptetCreditCents);

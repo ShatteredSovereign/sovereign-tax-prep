@@ -68,9 +68,9 @@ const PAGE1_HEAD: readonly IrsLineSpec[] = [
 ];
 
 const PAGE1_TAIL: readonly IrsLineSpec[] = [
-  { line: '7', label: 'Capital gain or (loss). Attach Schedule D if required. If not required, check here', boxId: '1040:7' },
+  { line: '7a', label: 'Capital gain or (loss). Attach Schedule D if required', boxId: '1040:7' },
   { line: '8', label: 'Additional income from Schedule 1, line 10', boxId: '1040:8' },
-  { line: '9', label: 'Add lines 1z, 2b, 3b, 4b, 5b, 6b, 7, and 8. This is your total income', boxId: '1040:9', emph: true },
+  { line: '9', label: 'Add lines 1z, 2b, 3b, 4b, 5b, 6b, 7a, and 8. This is your total income', boxId: '1040:9', emph: true },
   { line: '10', label: 'Adjustments to income from Schedule 1, line 26', boxId: '1040:10' },
   { line: '11a', label: 'Subtract line 10 from line 9. This is your adjusted gross income', boxId: '1040:11', emph: true },
 ];
@@ -106,6 +106,7 @@ function page1Html(): string {
   return [
     '<article class="irs-sheet" id="irs-1040-page1" data-form-sheet="1040">',
     masthead(),
+    '<div class="irs-q"><strong>Draft estimates</strong> Totals include supported entries only. Review all applicable lines marked Unsupported before relying on these amounts.</div>',
     identityGrid(),
     filingStatusBar(),
     '<div class="irs-q"><strong>Digital Assets.</strong> At any time during 2025, did you: (a) receive (as a reward, award, or payment for property or services); or (b) sell, exchange, or otherwise dispose of a digital asset (or a financial interest in a digital asset)? <span id="irs-digital-yes"></span> <span id="irs-digital-no"></span></div>',
@@ -122,6 +123,7 @@ const PAGE2_AGI: IrsLineSpec = { line: '11b', label: 'Amount from line 11a (adju
 
 const PAGE2_STD: readonly IrsLineSpec[] = [
   { line: '12e', label: 'Standard deduction or itemized deductions (from Schedule A)', boxId: '1040:12' },
+  { line: '12f', label: 'Charitable contributions for non-itemizers', boxId: '1040:12f' },
   { line: '13a', label: 'Qualified business income deduction from Form 8995 or Form 8995-A', boxId: '1040:13a' },
   { line: '13b', label: 'Additional deductions from Schedule 1-A, line 38', boxId: '1040:13b' },
   { line: '14', label: 'Add lines 12e, 13a, and 13b', boxId: '1040:14' },
@@ -138,6 +140,8 @@ const PAGE2_TAX: readonly IrsLineSpec[] = [
   { line: '22', label: 'Subtract line 21 from line 18. If zero or less, enter -0-', boxId: '1040:22' },
   { line: '23', label: 'Other taxes, including self-employment tax, from Schedule 2, line 21', boxId: '1040:23' },
   { line: '24', label: 'Add lines 22 and 23. This is your total tax', boxId: '1040:24', emph: true },
+  { line: '24b', label: 'First installment from Form 1062, line 15', boxId: '1040:24b' },
+  { line: '24c', label: 'Combine lines 24a and 24b', boxId: '1040:24c', emph: true },
 ];
 
 const PAGE2_PAY: readonly IrsLineSpec[] = [
@@ -152,6 +156,8 @@ const PAGE2_PAY: readonly IrsLineSpec[] = [
   { line: '30', label: 'Refundable adoption credit from Form 8839, line 13', boxId: '1040:30' },
   { line: '31', label: 'Amount from Schedule 3, line 15', boxId: '1040:31' },
   { line: '32', label: 'Add lines 27a, 28, 29, 30, and 31. These are your total other payments and refundable credits', boxId: '1040:32', emph: true },
+  { line: '32b', label: 'Amount from Schedule 3-A', boxId: '1040:32b' },
+  { line: '32c', label: 'Subtract line 32b from line 32a', boxId: '1040:32c', emph: true },
   { line: '33', label: 'Add lines 25d, 26, and 32. These are your total payments', boxId: '1040:33', emph: true },
 ];
 
@@ -170,11 +176,12 @@ function page2Html(): string {
     '<div class="irs-page2-head"><span>Form 1040 (2025)</span><span>Page 2</span></div>',
     '<div class="irs-sec">Tax and Credits</div>',
     irsLine(PAGE2_AGI),
-    '<div class="irs-q" id="irs-std-checks"><strong>Standard Deduction</strong> Someone can claim: You as a dependent / Your spouse as a dependent. Age/Blindness: You were born before January 2, 1961 / You are blind.</div>',
-    '<div class="irs-std-note">Standard deduction for— Single or Married filing separately, $15,750 · Married filing jointly or Qualifying surviving spouse, $31,500 · Head of household, $23,625</div>',
+    '<div class="irs-q" id="irs-std-checks"><strong>Standard Deduction</strong> See the instructions for dependents, age and blindness.</div>',
+    '<div class="irs-std-note" id="irs-standard-amounts"></div>',
     PAGE2_STD.map(irsLine).join(''),
     PAGE2_TAX.map(irsLine).join(''),
     '<div class="irs-sec">Payments</div>',
+    '<div class="rw-review" data-medicare-note hidden></div>',
     PAGE2_PAY.map(irsLine).join(''),
     '<div class="irs-sec">Refund / Amount You Owe</div>',
     PAGE2_REFUND.map(irsLine).join(''),
@@ -189,3 +196,60 @@ function page2Html(): string {
 export function renderIrsForm1040Html(): string {
   return `${page1Html()}${page2Html()}`;
 }
+
+/** Year-specific Form 1040 labels for both the workstation and its detached form. */
+export const FORM_YEAR_CLIENT = `
+  function gfApplyFormYear(face, boxes) {
+    if (!face || !face.taxYear) return;
+    var pending = (boxes || []).some(function (b) { return b.boxId === '1040:25c' && b.unsupported; });
+    document.querySelectorAll('[data-medicare-note]').forEach(function (el) {
+      el.hidden = !pending;
+      el.textContent = pending ? 'Enter Boxes 5 and 6 for every W-2. Blank Box 5 uses Box 1 provisionally. Payments exclude unconfirmed Additional Medicare withholding.' : '';
+    });
+    var year = face.taxYear;
+    var updated = year === 2026;
+    var legacy = year === 2024;
+    var note = document.getElementById('irs-standard-amounts');
+    var limits = face.standardDeductions;
+    function whole(cents) { return '$' + (cents / 100).toLocaleString('en-US'); }
+    if (note && limits) note.textContent = 'Standard deduction · Single or married filing separately ' +
+      whole(limits.single) + ' · Joint or qualifying surviving spouse ' + whole(limits.mfj) + ' · Head of household ' + whole(limits.hoh);
+    document.querySelectorAll('.irs-year,.irs-tax-year,.irs-year-span,.irs-page2-head span:first-child,.irs-page-break,.irs-foot span:last-child,.irs-q').forEach(function (el) {
+      Array.from(el.childNodes).forEach(function (node) {
+        if (node.nodeType !== 3) return;
+        if (!node.originalYearText) node.originalYearText = node.textContent;
+        node.textContent = node.originalYearText.replace(/2025|2024/g, function (value) { return String(value === '2025' ? year : year - 1); });
+      });
+    });
+    var grid = document.querySelectorAll('[data-box-row^="1040:"]');
+    grid.forEach(function (row) {
+      var id = row.getAttribute('data-box-row');
+      var line = id.slice(5);
+      var box = (boxes || []).find(function (b) { return b.boxId === id; });
+      var number = row.querySelector('.ln');
+      var label = row.querySelector('.lbl');
+      if (!number || !label) return;
+      if (!row.baseLine) { row.baseLine = number.textContent; row.baseLabel = label.textContent; }
+      number.textContent = row.baseLine;
+      label.textContent = row.baseLabel;
+      var newLine = ['12f','24b','24c','32b','32c'].includes(line);
+      var omit = legacy && (row.baseLine === '11b' || line === '13b' || line === '30');
+      row.style.display = (newLine && !updated) || omit ? 'none' : '';
+      if (box && ['13a','13b','26','36'].includes(line)) label.textContent = box.label;
+      if (legacy) {
+        if (['7','11','12','27'].includes(line)) number.textContent = line;
+        if (line === '13a') number.textContent = '13';
+        if (line === '9') label.textContent = row.baseLabel.replace('7a', '7');
+        if (line === '14') label.textContent = 'Add lines 12 and 13';
+        if (line === '15') label.textContent = row.baseLabel.replace('11b', '11');
+        if (line === '32') label.textContent = 'Add lines 27, 28, 29 and 31';
+      }
+      if (!updated) return;
+      if (line === '14') label.textContent = 'Add lines 12e, 12f, 13a and 13b';
+      if (line === '24' || line === '32') number.textContent = line + 'a';
+      if (line === '32') label.textContent = 'Add lines 27a, 28, 29, 30 and 31';
+      if (line === '33') label.textContent = row.baseLabel.replace('32.', '32c.');
+      if (line === '34' || line === '37') label.textContent = row.baseLabel.replace(/line 24/g, 'line 24c');
+    });
+  }
+`;

@@ -58,8 +58,8 @@ describe('Partner basis worksheet lines 12–16', () => {
   it('accepts a prior nondeductible carry for one partner and preserves ownership allocations', () => {
     assert.match(ownerFields(), /data-dollar="priorNondeductibleCents" name="priorNondeductible"/);
     const business = saveBusinessAmounts(emptyReturnWorkspace('1065', 2025), { nd: '20', gross: '100' });
-    const partial = addOwner(business, { name: 'A', ownershipPercent: '60', priorNondeductible: '5' });
-    const both = addOwner(partial, { name: 'B', ownershipPercent: '40', distributions: '10' });
+    const partial = addOwner(business, { name: 'A', ownershipPercent: '60', outsideBasis: '0', priorNondeductible: '5' });
+    const both = addOwner(partial, { name: 'B', ownershipPercent: '40', outsideBasis: '0', distributions: '10' });
     assert.deepEqual(amounts(both, ...partnerRows), [800, 0, 2200, 0, 0]);
     assert.deepEqual(amounts(selectOwner(both, { index: 0 }), ...partnerRows), [1700, 0, 4300, 0, 0]);
     assert.throws(() => addOwner(business, { name: 'A', ownershipPercent: '100', priorNondeductible: '-2' }), /negative/);

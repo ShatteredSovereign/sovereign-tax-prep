@@ -3,7 +3,7 @@
  * Other Adjustments Account (OAA), and Previously Taxed Income (PTI).
  * Distribution ordering follows IRC §1368.
  */
-import { positiveItems, negativeItems } from './separate-items.ts';
+import { positiveItems, negativeItems, nonnegative } from './separate-items.ts';
 import { clampMinZero, type Cents } from '../core/money.ts';
 import type { BusinessIncomeInput, ScheduleM2Result } from './business-types.ts';
 
@@ -49,7 +49,7 @@ function computeAaaOps(input: BusinessIncomeInput, ordinaryBusinessIncomeCents: 
   const separatelyStatedIncomeCents = separatelyStatedIncome(input);
   const separatelyStatedLossCents = separatelyStatedLoss(input);
   const otherAdditionsCents = m2.otherAdditionsCents ?? 0;
-  const nondeductibleExpensesCents = input.nondeductibleExpensesCents ?? 0;
+  const nondeductibleExpensesCents = nonnegative(input.nondeductibleExpensesCents, 'Nondeductible expenses');
   const otherReductionsCents = m2.otherReductionsCents ?? 0;
   const aaaBeforeDistributionsCents =
     beginningAaaCents +
@@ -112,15 +112,16 @@ function orderDistributions(input: BusinessIncomeInput, aaaBeforeDistributionsCe
   readonly endingOaaCents: Cents;
   readonly accumulatedEarningsAndProfitsCents: Cents;
 } {
-  const totalDist = input.distributionsCents ?? 0;
+  const totalDist = nonnegative(input.distributionsCents, 'Distributions');
   const distributionsFromAaaCents = distributionsFromPositiveAccount(aaaBeforeDistributionsCents, totalDist);
   let remaining = totalDist - distributionsFromAaaCents;
-  const aep = m2Cents(input, 'accumulatedEarningsAndProfitsCents');
-  const dividendDistributionsCents = distributionsFromPositiveAccount(aep, remaining);
-  remaining -= dividendDistributionsCents;
+  // Default order, absent a special election. See Schedule M-2 in https://www.irs.gov/instructions/i1120s.
   const beginningPtiCents = m2Cents(input, 'beginningPtiCents');
   const distributionsFromPtiCents = distributionsFromPositiveAccount(beginningPtiCents, remaining);
   remaining -= distributionsFromPtiCents;
+  const aep = m2Cents(input, 'accumulatedEarningsAndProfitsCents');
+  const dividendDistributionsCents = distributionsFromPositiveAccount(aep, remaining);
+  remaining -= dividendDistributionsCents;
   const beginningOaaCents = m2Cents(input, 'beginningOaaCents');
   const taxExemptIncomeCents = taxExemptIncome(input);
   const taxExemptExpensesCents = m2Cents(input, 'taxExemptExpensesCents');

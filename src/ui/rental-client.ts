@@ -1,4 +1,6 @@
 /** Schedule C, Schedule E and the individual asset register share one saved workpaper view. */
+import { PASSIVE_CLIENT } from './passive-client.ts';
+
 type Field = (id: string, label: string) => string;
 
 /** Entry forms and their matching saved summaries share the same field identifiers. */
@@ -31,7 +33,7 @@ export function incomeSchedules(dollarField: Field, textField: Field): string {
 }
 
 /** Reopen the actual dollar workpapers. Summary rows always reflect the last saved inputs. */
-export const RENTAL_CLIENT = `
+export const RENTAL_CLIENT = PASSIVE_CLIENT + `
   function rwFillDollars(prefix, fields) {
     Object.entries(fields).forEach(function (pair) {
       var el = document.getElementById('rw-' + prefix + pair[0]);
@@ -53,6 +55,7 @@ export const RENTAL_CLIENT = `
     rwFillDollars('', { magi: data.form8582 && data.form8582.magiCents, pal: data.passiveActivityLossCarryforwardCents });
     var pal = document.getElementById('rw-pal');
     if (pal) pal.dataset.saved = String(data.passiveActivityLossCarryforwardCents);
+    rwPassiveRows(ws, true);
     var picker = document.getElementById('rw-e-edit');
     if (picker) {
       picker.value = '';
@@ -152,6 +155,7 @@ export const RENTAL_CLIENT = `
   }
   function rwPaintIndividualSummary(ws) {
     rwPropertyOptions(ws);
+    rwPassiveRows(ws, false);
     var pal = document.getElementById('rw-pal');
     var prior = ws.individual.passiveActivityLossCarryforwardCents;
     if (pal && pal.dataset.saved !== String(prior)) {

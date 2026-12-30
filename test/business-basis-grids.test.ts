@@ -54,7 +54,7 @@ describe('Business workpaper amounts', () => {
 
   it('keeps disposition and other income out of gross receipts, and 179 separate from ordinary income', () => {
     let ws = saveBusinessAmounts(sCorp, { gross: '1000', income: '-50', energy: '5', depletion: '20', '179': '40' });
-    ws = addDisposition(ws, { description: 'Machine', dateSold: '2025-01-09', proceeds: '410', cost: '400', accumulated: '60' });
+    ws = addDisposition(ws, { description: 'Machine', acquisitionDate: '2023-01-02', dateSold: '2025-01-09', proceeds: '410', cost: '400', accumulated: '60' });
     const page = values(ws, 'f1120s');
     assert.deepEqual([page['1a'], page['3'], page['4'], page['5'], page['6']], [100000, 100000, 6000, -5000, 101000]);
     assert.equal(page['21'], 2500);
@@ -64,7 +64,7 @@ describe('Business workpaper amounts', () => {
     assert.equal(k['9'], 1000);
     assert.equal(k['11'], 4000);
     assert.equal(k['18'], 95500);
-    const loss = addDisposition(sCorp, { description: 'Van', dateSold: '2025-06-15', proceeds: '100', cost: '400', accumulated: '100' });
+    const loss = addDisposition(sCorp, { description: 'Van', acquisitionDate: '2024-07-01', dateSold: '2025-06-15', proceeds: '100', cost: '400', accumulated: '100' });
     assert.equal(values(loss, 'f1120s')['4'], -20000);
     assert.equal(values(loss, 'f1120s')['21'], 0);
   });
@@ -146,7 +146,7 @@ describe('Form 7203 stock and debt waterfall', () => {
 
   it('restores only a net increase and prorates repayment gain before subtracting debt losses', () => {
     const ws = addOwner(saveBusinessAmounts(sCorp, { gross: '40', real: '-10', nd: '5' }), {
-      ...owner, contributions: '200', loanPrincipal: '150', debtBasis: '50', loanAdvances: '50', loanRepayments: '25', carry35: '5',
+      ...owner, stockBasis: '0', contributions: '200', loanPrincipal: '150', debtBasis: '50', loanAdvances: '50', loanRepayments: '25', carry35: '5',
     });
     const g = values(ws, 'f7203');
     assert.equal(g['5'], 24000);

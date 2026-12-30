@@ -11,9 +11,10 @@
 import { isCalendarDate } from '../core/identity.ts';
 import { fail } from '../core/errors.ts';
 import { assertCents, type Cents } from '../core/money.ts';
-import { allocate, units } from '../activity/lot-units.ts';
+import { allocate, holdingBasis, knownBasis } from '../activity/lot-units.ts';
+import { replacementUnits, retirementSlices } from './replacement-shares.ts';
 import { normalizeSecurityDescription, type SecurityIdentity } from './security-identity.ts';
-import type { Form1099B, OpenSecurityLotInput } from './types.ts';
+import type { Form1099B, OpenSecurityLotInput, RetirementSale } from './types.ts';
 
 export {
   normalizeSecurityDescription,
@@ -58,7 +59,7 @@ interface MutableLot extends SecurityIdentity {
   dateAcquired: string;
   dateSold: string | null;
   proceedsCents: Cents;
-  costBasisCents: Cents;
+  costBasisCents: Cents | null;
   adjustmentCents: Cents;
   quantity: number;
   replacementUnits: bigint;
@@ -107,18 +108,7 @@ function initialAdjustmentCents(row: Form1099B, reported: boolean, brokerWash: C
 
 function rawGain(lot: MutableLot): Cents {
   if (lot.dateSold === null) return 0;
-  return lot.proceedsCents - lot.costBasisCents + lot.adjustmentCents;
-}
-
-function replacementUnits(row: { quantity?: number; digitalAsset?: boolean }): bigint {
-  if (row.digitalAsset) return 0n;
-  const quantity = row.quantity ?? 1;
-  if (!Number.isFinite(quantity) || quantity <= 0 || quantity > Number.MAX_SAFE_INTEGER) {
-    fail('INVALID_INPUT', 'Check the security lot quantity.');
-  }
-  const exact = quantity.toFixed(8);
-  if (Number(exact) !== quantity) fail('INVALID_INPUT', 'Lot quantities support up to eight decimal places.');
-  return units(exact);
+  return lot.proceedsCents - knownBasis(lot.costBasisCents) + lot.adjustmentCents;
 }
 
 function toMutableOpen(row: OpenSecurityLotInput): MutableLot {
@@ -128,7 +118,7 @@ function toMutableOpen(row: OpenSecurityLotInput): MutableLot {
     cusip: row.cusip,
     isin: row.isin,
     dateAcquired: row.dateAcquired,
-    costBasisCents: row.costBasisCents,
+    costBasisCents: holdingBasis(row.costBasisCents, row.ira),
     dateSold: null,
     proceedsCents: 0,
     adjustmentCents: 0,
@@ -254,7 +244,7 @@ function matchReplacement(sold: MutableLot, candidate: MutableLot, remaining: bi
   sold.adjustmentCents = assertCents(sold.adjustmentCents + disallowed);
   sold.washSaleDisallowedCents += disallowed;
   // Rev. Rul. 2008-5 disallows the loss without increasing an IRA's basis.
-  if (!candidate.ira) candidate.costBasisCents = assertCents(candidate.costBasisCents + disallowed);
+  if (!candidate.ira) candidate.costBasisCents = assertCents(knownBasis(candidate.costBasisCents) + disallowed);
   candidate.replacementUnits -= size;
   return size;
 }
@@ -298,13 +288,13 @@ function form8949Code(lot: MutableLot): Form8949AdjustmentCode {
 }
 
 function to8949Row(lot: MutableLot): Form8949AdjustedRow {
-  const gainOrLossCents = lot.proceedsCents - lot.costBasisCents + lot.adjustmentCents;
+  const gainOrLossCents = rawGain(lot);
   return {
     description: lot.description,
     dateAcquired: lot.dateAcquired,
     dateSold: lot.dateSold ?? '',
     proceedsCents: lot.proceedsCents,
-    costBasisCents: lot.costBasisCents,
+    costBasisCents: knownBasis(lot.costBasisCents),
     adjustmentCents: lot.adjustmentCents,
     gainOrLossCents,
     washSaleDisallowedCents: lot.washSaleDisallowedCents,
@@ -326,10 +316,16 @@ function sumLotField(lots: readonly MutableLot[], getter: (lot: MutableLot) => C
 export function detectWashSales(
   soldLots: readonly Form1099B[] | undefined,
   openLots: readonly OpenSecurityLotInput[] | undefined,
+  retirementSales: readonly RetirementSale[] = [],
 ): WashSaleResult {
   const sold = (soldLots ?? []).map(toMutableSold);
   const open = (openLots ?? []).map(toMutableOpen);
-  const groups = groupAcquisitions([...sold, ...open]);
+  // Retirement slices have an exit date for eligibility only. They never become
+  // taxable proceeds, fresh purchases at exit, or assets carried into next year.
+  const closed = retirementSlices(retirementSales).map(row => ({
+    ...toMutableOpen(row), soldDay: utcDay(row.dateSold, 'retirement sale date'),
+  }));
+  const groups = groupAcquisitions([...sold, ...closed, ...open]);
   // 26 CFR 1.1091-1(b)-(d): unknown same-day disposal order follows acquisition order.
   const lossOrder = [...sold].sort((a, b) => a.soldDay - b.soldDay || a.acquiredDay - b.acquiredDay);
   let inferredWashSaleDisallowedCents = 0;

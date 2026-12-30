@@ -3,7 +3,8 @@
  * Actual per-owner distributions win over ownership-percentage pro-rata.
  * Tax-exempt interest is never mixed into taxable interest.
  */
-import { SEPARATE_KEYS } from './separate-items.ts';
+import { nonnegative, SEPARATE_KEYS } from './separate-items.ts';
+import { partnerK1 } from './partner-capital.ts';
 import { fail } from '../core/errors.ts';
 import { assertCents, sumCents, type Cents } from '../core/money.ts';
 import { FULL_OWNERSHIP_BPS, type BusinessIncomeInput, type GeneratedK1, type OwnerShareInput } from './business-types.ts';
@@ -50,14 +51,25 @@ function ownerDistributions(
   aggregateCents: Cents,
 ): Cents[] {
   if (anyActualDistributions(owners)) {
-    return owners.map((o) => o.distributionsCents ?? 0);
+    return owners.map((o) => nonnegative(o.distributionsCents, 'Distributions'));
   }
   return allocateByOwnershipBps(aggregateCents, owners);
 }
 
 function computePartnerSe(isPartnership: boolean, o: OwnerShareInput, shareOrdinary: Cents, gp: Cents): Cents {
-  if (!isPartnership || o.generalPartner === false) return 0;
+  if (!isPartnership) return 0;
+  if (o.generalPartner === false) return o.guaranteedPaymentsCents ?? 0;
   return shareOrdinary + gp;
+}
+
+/** Service payments include partner health insurance. Capital payments are separate. */
+export function guaranteedTotal(owner: OwnerShareInput): Cents {
+  const services = nonnegative(owner.guaranteedPaymentsCents, 'Guaranteed service payments');
+  const capital = nonnegative(owner.guaranteedCapitalCents, 'Guaranteed capital payments');
+  if (nonnegative(owner.partnerMedicalCents, 'Medical insurance') > services) {
+    fail('INVALID_INPUT', 'Include the medical insurance amount in guaranteed service payments.');
+  }
+  return sumCents([services, capital]);
 }
 
 function shareAt(shares: readonly Cents[], index: number): Cents {
@@ -69,6 +81,7 @@ function investmentShares(input: BusinessIncomeInput, owners: readonly OwnerShar
     interest: allocateByOwnershipBps(input.separatelyStatedInterestCents ?? 0, owners),
     dividends: allocateByOwnershipBps(input.separatelyStatedDividendsCents ?? 0, owners),
     taxExempt: allocateByOwnershipBps(input.separatelyStatedTaxExemptInterestCents ?? 0, owners),
+    nondeductible: allocateByOwnershipBps(nonnegative(input.nondeductibleExpensesCents, 'Nondeductible expenses'), owners),
   };
 }
 
@@ -81,13 +94,13 @@ export function allocateK1s(
   const owners = input.owners ?? [];
   validateOwnershipBps(owners);
   const ordinary = allocateByOwnershipBps(ordinaryIncomeCents, owners);
-  const { interest, dividends, taxExempt } = investmentShares(input, owners);
+  const { interest, dividends, taxExempt, nondeductible } = investmentShares(input, owners);
   const separate = SEPARATE_KEYS.map(key => [key, allocateByOwnershipBps(input[key] ?? 0, owners)] as const);
-  const distributions = ownerDistributions(owners, input.distributionsCents ?? 0);
+  const distributions = ownerDistributions(owners, nonnegative(input.distributionsCents, 'Distributions'));
   return owners.map((o, i) => {
     const shareOrdinary = shareAt(ordinary, i);
-    const gp = isPartnership ? (o.guaranteedPaymentsCents ?? 0) : 0;
-    return {
+    const gp = isPartnership ? guaranteedTotal(o) : 0;
+    const k1: GeneratedK1 = {
       ...Object.fromEntries(separate.map(([key, values]) => [key, shareAt(values, i)])),
       ownerName: o.name,
       ownerTin: o.tin,
@@ -97,8 +110,13 @@ export function allocateK1s(
       dividendsCents: shareAt(dividends, i),
       taxExemptInterestCents: shareAt(taxExempt, i),
       guaranteedPaymentsCents: gp,
+      guaranteedCapitalCents: o.guaranteedCapitalCents,
+      partnerMedicalCents: o.partnerMedicalCents,
+      nondeductibleExpensesCents: shareAt(nondeductible, i),
+      shareholderLoanRepaymentsCents: o.shareholderLoanRepaymentsCents,
       selfEmploymentEarningsCents: computePartnerSe(isPartnership, o, shareOrdinary, gp),
       distributionsCents: shareAt(distributions, i),
     };
+    return isPartnership ? partnerK1(o, k1) : k1;
   });
 }

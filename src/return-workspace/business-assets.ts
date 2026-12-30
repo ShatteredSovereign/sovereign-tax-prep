@@ -16,6 +16,30 @@ function vintage(asset: WorkspaceAsset): number {
   return Number(asset.placedInService.slice(0, 4));
 }
 
+/** Check dates, cost and activity for register-only property as well as depreciated property. */
+export function validateAsset(workspace: ReturnWorkspace, asset: WorkspaceAsset): void {
+  if (!isCalendarDate(asset.placedInService) || asset.costCents <= 0) fail('INVALID_INPUT', 'Enter a valid service date and positive cost.');
+  if (asset.placedInService > `${workspace.taxYear}-12-31`) fail('INVALID_INPUT', 'Service cannot begin after the return year.');
+  const acquired = asset.acquisitionDate;
+  if (acquired && (!isCalendarDate(acquired) || acquired > asset.placedInService)) fail('INVALID_INPUT', 'Check the acquisition date.');
+  if (asset.activity === 'schedule-e') validatePropertyLink(workspace, asset);
+}
+
+function validatePropertyLink(workspace: ReturnWorkspace, asset: WorkspaceAsset): void {
+  const property = workspace.individual.scheduleEProperties.find((p) => p.propertyAddress === asset.propertyId);
+  if (!property || property.manualDepreciationCents) fail('INVALID_INPUT', 'Choose a rental property without manual depreciation.');
+}
+
+/** Manual business sales need the acquisition date to determine which part of Form 4797 applies. */
+export function validateSale(workspace: ReturnWorkspace, row: WorkspaceDisposition): void {
+  computeForm4797Disposition(row);
+  if (row.assetId || workspace.form === '1040') return;
+  const acquired = row.acquisitionDate;
+  if (!acquired || !isCalendarDate(acquired) || acquired > row.dateSold) {
+    fail('INVALID_INPUT', 'Enter a valid acquisition date on or before the sale.');
+  }
+}
+
 interface RegisterDeduction {
   readonly assetId: string;
   readonly section179Cents: number;
@@ -94,14 +118,18 @@ export function rollDepreciableAssets(workspace: ReturnWorkspace) {
   });
 }
 
+function netDepreciation(workspace: ReturnWorkspace, registered: number): number {
+  const { depreciationForm4562Cents: entered, depreciationOverride } = workspace.business;
+  return depreciationOverride || entered !== 0 ? entered : registered;
+}
+
 /** A saved zero is distinct from legacy drafts whose default zero meant use the register. */
 export function businessAssetTotals(workspace: ReturnWorkspace) {
   const rows = assetDepreciationSchedule(workspace);
   const bonus = sumCents(rows.map(row => row.computed.bonusCents));
   const macrs = sumCents(rows.map(row => row.computed.macrsCents));
   const section179 = sumCents(rows.map(row => row.computed.section179Cents));
-  const { depreciationForm4562Cents: entered, depreciationOverride } = workspace.business;
-  const depreciation = depreciationOverride || entered !== 0 ? entered : sumCents([macrs, bonus]);
+  const depreciation = netDepreciation(workspace, sumCents([macrs, bonus]));
   return { depreciation, section179, bonus, macrs };
 }
 
@@ -145,14 +173,65 @@ export function form4562Amounts(
     const line = recoveryLine(assets.get(row.assetId), workspace.taxYear, lines);
     map.set(line, sumCents([map.get(line) ?? 0, row.macrsDepreciationCents]));
   }
+  if (passThrough) reconcileManualAmounts(workspace, map, elected);
   return map;
 }
 
-/** Split recapture and remaining disposition proceeds across the appropriate schedules. */
+function reconcileManualAmounts(workspace: ReturnWorkspace, map: Map<string, number>, elected: number): void {
+  const outside179 = workspace.business.section179DeductionCents ?? 0;
+  if (outside179) {
+    map.set('12', sumCents([elected, outside179]));
+    // A deduction entered outside the register does not establish current-year elections.
+    map.delete('6');
+    map.delete('8');
+  }
+  reconcileDepreciation(workspace, map);
+}
+
+function reconcileDepreciation(workspace: ReturnWorkspace, map: Map<string, number>): void {
+  const registered = map.get('22') ?? 0;
+  const net = netDepreciation(workspace, registered);
+  const elsewhere = workspace.form === '1065' ? workspace.business.depreciationElsewhereCents ?? 0 : 0;
+  if (!elsewhere && net === registered) return;
+  // A manual net or additional depreciation is not broken down by MACRS class.
+  map.delete('14');
+  map.delete('17');
+  for (const key of recoveryLines(workspace.taxYear).values()) map.delete(key);
+  map.set('22', sumCents([net, elsewhere]));
+}
+
+function acquisitionDate(row: WorkspaceDisposition, asset?: WorkspaceAsset) {
+  return asset?.acquisitionDate ?? asset?.placedInService ?? row.acquisitionDate;
+}
+
+function saleParts(row: WorkspaceDisposition, asset?: WorkspaceAsset) {
+  const gain = computeForm4797Disposition(row);
+  const acquired = acquisitionDate(row, asset);
+  // Compare calendar anniversaries, not elapsed days. The day after February 28
+  // is longer than one year after February 29 of the previous year.
+  const anniversary = acquired ? String(Number(acquired.slice(0, 4)) + 1) + acquired.slice(4) : '';
+  if (anniversary && row.dateSold <= anniversary) {
+    return { shortTerm: gain.totalGainCents, recapture: 0, excess: 0, loss: 0 };
+  }
+  const negative = Math.min(gain.totalGainCents, 0);
+  return {
+    // Preserve the classification on old unlinked drafts, flagged for review in the tie-out.
+    shortTerm: acquired ? 0 : negative,
+    recapture: gain.ordinaryRecaptureCents,
+    excess: Math.max(gain.remainingGainCents, 0),
+    loss: acquired ? negative : 0,
+  };
+}
+
+/** Form 4797 Parts I–III for pass-through equipment sales. See https://www.irs.gov/instructions/i4797. */
 export function businessDispositions(workspace: ReturnWorkspace) {
-  const rows = currentYearSales(workspace).map(computeForm4797Disposition);
-  const ordinary = sumCents(rows.map(row => Math.min(row.totalGainCents, row.ordinaryRecaptureCents)));
-  const remaining = sumCents(rows.map(row => Math.max(row.remainingGainCents, 0)));
-  const recapture = sumCents(rows.map(row => row.ordinaryRecaptureCents));
-  return { ordinary, remaining, recapture };
+  const assets = new Map(workspace.assets.map(asset => [asset.assetId, asset]));
+  const rows = currentYearSales(workspace).map(row => saleParts(row, assets.get(row.assetId ?? '')));
+  const shortTerm = sumCents(rows.map(row => row.shortTerm));
+  const recapture = sumCents(rows.map(row => row.recapture));
+  const loss = sumCents(rows.map(row => row.loss));
+  const excess = sumCents(rows.map(row => row.excess));
+  const ordinary = sumCents([shortTerm, recapture]);
+  const remaining = sumCents([loss, excess]);
+  return { ordinary, remaining, recapture, shortTerm, excess, loss };
 }

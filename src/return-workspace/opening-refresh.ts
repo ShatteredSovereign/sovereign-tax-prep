@@ -2,6 +2,7 @@
 import { fail, TaxPrepError } from '../core/errors.ts';
 import { computeReturnWorkspace } from './compute.ts';
 import { openingBaseline, openingDigest } from './opening-baseline.ts';
+import { reviewBusinessOpening } from './business-opening.ts';
 import { reconcileOpening } from './opening-rows.ts';
 import { rollForwardWorkspace } from './rollover.ts';
 import type { InvestmentOpening, ReturnWorkspace } from './types.ts';
@@ -19,8 +20,8 @@ interface Plan {
 }
 
 function verifyPair(prior: ReturnWorkspace, saved: ReturnWorkspace): void {
-  if (prior.form !== '1040' || saved.form !== '1040' || prior.returnId !== saved.returnId || saved.taxYear !== prior.taxYear + 1) {
-    fail('INVALID_INPUT', 'Choose consecutive Form 1040 returns for the same client.');
+  if (prior.form !== saved.form || prior.returnId !== saved.returnId || saved.taxYear !== prior.taxYear + 1) {
+    fail('INVALID_INPUT', 'Choose consecutive returns of the same type for the same client.');
   }
 }
 
@@ -33,22 +34,50 @@ function openingToCompare(saved: ReturnWorkspace, next: InvestmentOpening): Inve
   if (old.sourceYear !== next.sourceYear || !Array.isArray(old.rows) || new Map(old.rows).size !== old.rows.length) {
     fail('INVALID_INPUT', 'The original rollover record is incomplete. Review the saved returns separately.');
   }
-  if (old.otherBalances !== next.otherBalances) {
+  return old;
+}
+
+function identityCorrection(saved: ReturnWorkspace, fresh: ReturnWorkspace, old: InvestmentOpening, next: InvestmentOpening) {
+  if (old.otherBalances === next.otherBalances) return;
+  // Recover the previous opening only if substituting the saved identity reproduces
+  // the exact old digest. Any competing edit or financial difference blocks the change.
+  const taxpayer = saved.individual.taxpayer;
+  const original = openingBaseline({ ...fresh, individual: { ...fresh.individual, taxpayer } });
+  if (original.otherBalances !== old.otherBalances) {
     fail('INVALID_INPUT', 'Other opening data changed. Compare identity, businesses, properties, asset balances and suspended losses before refreshing investments.');
   }
-  return old;
+  const revised = fresh.individual.taxpayer;
+  const labels = {
+    firstName: 'first name', lastName: 'last name', streetAddress: 'street', city: 'city', state: 'state',
+    zip: 'ZIP code', dob: 'birth date', ssn: 'taxpayer number', age65OrOlder: 'age status', blind: 'blindness status',
+  };
+  const fields = Object.keys(labels) as (keyof typeof labels)[];
+  const changes = fields.filter(field => taxpayer[field] !== revised[field]).map(field => labels[field]);
+  if (!changes.length) fail('INVALID_INPUT', 'Review unrecognized changes to the taxpayer record.');
+  return { taxpayer: revised, description: 'Update taxpayer ' + changes.join(', ') + ' from the prior year.' };
+}
+
+function investmentChanges(saved: ReturnWorkspace, fresh: ReturnWorkspace) {
+  const next = fresh.investmentOpening;
+  if (!next) fail('INVALID_INPUT', 'Choose a rolled individual return.');
+  const old = openingToCompare(saved, next);
+  if (openingDigest({ ...old, retainedRows: undefined }) === openingDigest(next)) {
+    return;
+  }
+  const identity = identityCorrection(saved, fresh, old, next);
+  const { candidate, changes } = reconcileOpening(saved, fresh, old, next);
+  if (!identity) return { candidate, changes, next };
+  changes.unshift(identity.description);
+  const individual = { ...candidate.individual, taxpayer: identity.taxpayer };
+  return { candidate: { ...candidate, individual }, changes, next };
 }
 
 function plan(prior: ReturnWorkspace, saved: ReturnWorkspace): Plan {
   verifyPair(prior, saved);
   const fresh = rollForwardWorkspace(prior);
-  const next = fresh.investmentOpening;
-  if (!next) fail('INVALID_INPUT', 'Choose a rolled individual return.');
-  const old = openingToCompare(saved, next);
-  if (openingDigest({ ...old, retainedRows: undefined }) === openingDigest(next)) {
-    return { review: { status: 'current', message: 'The prior year has no new opening changes.', changes: [] } };
-  }
-  const { candidate, changes } = reconcileOpening(saved, fresh, old, next);
+  const updates = prior.form === '1040' ? investmentChanges(saved, fresh) : reviewBusinessOpening(saved, fresh);
+  if (!updates) return { review: { status: 'current', message: 'The prior year has no new opening changes.', changes: [] } };
+  const { candidate, changes, next } = updates;
   const computed = computeReturnWorkspace(candidate);
   if (computed.result === null) {
     fail('INVALID_INPUT', 'Resolve the later return before refreshing. ' + (computed.tieOut.checks[0]?.detail ?? 'Check the investment entries.'));

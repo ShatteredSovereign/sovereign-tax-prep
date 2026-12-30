@@ -20,10 +20,13 @@ import {
   applyPriorYearTakeover,
   applyWorkspaceField,
   emptyReturnWorkspace,
-  individualSummary,
+  workspaceReview,
   parseActivityCsv,
   readText,
   rollForwardWorkspace,
+  saveCustodialCash,
+  saveIndividualK1,
+  saveInvestmentAdjustments,
   saveScheduleL,
   saveSupportAmounts,
   summarizeActivityImport,
@@ -62,7 +65,7 @@ function requireWorkspace(dataDir: string, body: Record<string, unknown>): Retur
 
 function snapshot(workspace: ReturnWorkspace): Record<string, unknown> {
   const computed = computeReturnWorkspace(workspace);
-  return { loaded: true, workspace: { ...workspace, individualSummary: computed.result !== null ? individualSummary(workspace) : undefined }, tieOut: computed.tieOut, result: computed.result };
+  return { loaded: true, workspace: workspaceReview(workspace, computed.result !== null), tieOut: computed.tieOut, result: computed.result };
 }
 
 function persist(dataDir: string, workspace: ReturnWorkspace, deps: CoreRouteDeps, res: ServerResponse): void {
@@ -83,6 +86,8 @@ function saveIdentity(ws: ReturnWorkspace, body: Record<string, unknown>): Retur
 
 const ACTIONS: ReadonlyMap<string, ActionFn> = new Map<string, ActionFn>([
   ['identity', saveIdentity],
+  ['individual-k1', saveIndividualK1],
+  ['investment-adjustments', saveInvestmentAdjustments],
   ['schedule-c', (ws, body) => upsertScheduleC(ws, {
     businessName: readText(body['businessName']),
     grossReceipts: body['grossReceipts'],
@@ -111,6 +116,7 @@ const ACTIONS: ReadonlyMap<string, ActionFn> = new Map<string, ActionFn>([
     employerName: readText(body['employerName']), editIndex: readText(body['editIndex']),
     wages: body['wages'],
     federalWithheld: body['federalWithheld'],
+    medicareWages: body['medicareWages'], medicareWithheld: body['medicareWithheld'],
   })],
   ['asset', addAsset],
   ['disposition', addDisposition],
@@ -120,6 +126,7 @@ const ACTIONS: ReadonlyMap<string, ActionFn> = new Map<string, ActionFn>([
   ['schedule-l', (ws, body) => saveScheduleL(ws, body['column'] === 'beginning' ? 'beginning' : 'ending', body)],
   ['support', saveSupportAmounts],
   ['lot', addOpeningLot],
+  ['custodial-cash', saveCustodialCash],
   ['invest', addInvestmentIncome],
 ]);
 
@@ -197,7 +204,7 @@ async function handleOpenYear(req: IncomingMessage, res: ServerResponse, dataDir
   const body = await deps.readBodyJson(req);
   const prior = requireWorkspace(dataDir, body);
   const year = asYear(body['taxYear']);
-  if (prior.form !== '1040' || year <= prior.taxYear) {
+  if (year <= prior.taxYear) {
     persist(dataDir, openSavedYear(dataDir, prior, year), deps, res);
     return;
   }

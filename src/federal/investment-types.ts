@@ -1,5 +1,29 @@
-/** Securities and digital asset statement detail shared by FIFO and wash-sale accounting. */
+/** Investment statement detail for individual returns, including pass-through income. */
 import type { Cents } from '../core/money.ts';
+
+/** Schedule K-1 activity distinct from separately reported portfolio income. */
+export interface ScheduleK1Input {
+  readonly entityName: string;
+  readonly entityEin: string;
+  readonly entityType: '1120-S' | '1065' | '1041';
+  readonly ordinaryBusinessIncomeCents: Cents;
+  readonly netRentalIncomeCents?: Cents;
+  readonly shortTermGainCents?: Cents;
+  readonly longTermGainCents?: Cents;
+  readonly interestIncomeCents?: Cents;
+  readonly taxExemptInterestCents?: Cents;
+  /** Total ordinary dividends including the qualified portion. */
+  readonly ordinaryDividendsCents?: Cents;
+  readonly qualifiedDividendsCents?: Cents;
+  readonly qbiEligibleCents?: Cents;
+  readonly selfEmploymentEarningsCents?: Cents;
+  /** Farm partnership earnings use Schedule SE line 1a instead of line 2. */
+  readonly farmSelfEmployment?: boolean;
+  /** When true, the K-1 is a passive activity subject to Form 8582. */
+  readonly passiveActivity?: boolean;
+  /** May differ from the business activity. Legacy entries use passiveActivity for both. */
+  readonly rentalPassiveActivity?: boolean;
+}
 
 /** Type `Form1099B`. */
 export interface Form1099B {
@@ -33,9 +57,27 @@ export interface OpenSecurityLotInput {
   readonly digitalAsset?: boolean;
   readonly description: string;
   readonly dateAcquired: string;
-  readonly costBasisCents: Cents;
+  /** A retirement holding can identify replacement shares without reporting their cost. */
+  readonly costBasisCents: Cents | null;
   readonly quantity?: number;
   readonly ticker?: string;
   readonly cusip?: string;
   readonly isin?: string;
+}
+
+/** A retirement disposition can document an earlier replacement purchase.
+ * It never supplies taxable proceeds or an open position. */
+export interface RetirementSale extends OpenSecurityLotInput {
+  readonly ira: true;
+  readonly lotId: string;
+  readonly saleTxnId: string;
+  readonly dateSold: string;
+  readonly quantity: number;
+}
+
+/** Distinct evidence for taxable proceeds, remaining shares and closed retirement shares. */
+export interface SecurityPositions {
+  readonly forms1099B?: readonly Form1099B[];
+  readonly openSecurityLots?: readonly OpenSecurityLotInput[];
+  readonly retirementSales?: readonly RetirementSale[];
 }

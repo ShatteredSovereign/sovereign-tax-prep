@@ -55,7 +55,9 @@ export const BUSINESS_CLIENT = `
     document.querySelectorAll('[data-form-sheet="' + sheet + '"] input[data-dollar]').forEach(function (field) {
       var key = field.dataset.dollar;
       var value = Object.prototype.hasOwnProperty.call(values, key) ? values[key] : null;
-      var showZero = key === 'depreciationForm4562Cents' && values.depreciationOverride;
+      var showZero = (key === 'depreciationForm4562Cents' && values.depreciationOverride) ||
+        (key === 'bookIncomeCents' && values.bookIncomeEntered) ||
+        ['beginningStockBasisCents','beginningDebtBasisCents','beginningOutsideBasisCents','beginningLoanBalanceCents','beginningTaxCapitalCents'].includes(key);
       field.value = value == null || (value === 0 && !showZero) ? '' : gfMoney(value).replace('$', '');
     });
   }
@@ -73,6 +75,10 @@ export const BUSINESS_CLIENT = `
     document.getElementById('rw-o-tin').value = owner.tin || '';
     document.getElementById('rw-o-pct').value = owner.ownershipBps ? String(owner.ownershipBps / 100) : '';
     document.getElementById('rw-o-open').checked = !!owner.openAccountDebt;
+    var service = document.getElementById('rw-o-service');
+    service.checked = ws.taxYear >= 2025 && !!owner.serviceDistributions;
+    service.parentNode.hidden = ws.taxYear < 2025;
+    document.getElementById('rw-o-capital-note').value = owner.capitalExplanation || '';
     document.getElementById('rw-add-owner').textContent = index === '' ? 'Add owner' : 'Save owner';
     var values = Object.assign({}, owner);
     if (values.beginningLoanBalanceCents == null && values.debtBasisReductionCarryforwardCents) {
@@ -85,7 +91,8 @@ export const BUSINESS_CLIENT = `
   }
   function rwPaintOwnerPickers(ws) {
     var options = ws.business.owners.map(function (owner, index) {
-      return '<option value="' + index + '">' + esc(owner.name) + ' · ' + (owner.ownershipBps / 100) + '%</option>';
+      return '<option value="' + index + '">' + esc(owner.name) + ' · ' + (owner.ownershipBps / 100) + '%' +
+        (owner.basisPending ? ' · Opening basis needed' : '') + '</option>';
     }).join('');
     document.querySelectorAll('[data-basis-select]').forEach(function (select) {
       select.innerHTML = options || '<option>Add an owner on the basis workpaper</option>';
@@ -125,17 +132,26 @@ export const BUSINESS_CLIENT = `
       });
     });
   }
-  function rwPaintEarnings(ws) {
-    var body = document.querySelector('[data-aep-balances]');
-    if (!body) return;
-    var dividends = gfFindBox('f1120sK:17c');
-    if (!dividends || dividends.unsupported) { body.textContent = 'Awaiting a computed return.'; return; }
-    var opening = (ws.business.scheduleM2 || {}).accumulatedEarningsAndProfitsCents || 0;
-    var paid = dividends.columns.finalCents;
-    var rows = [['Beginning balance', opening], ['Dividend distributions', paid], ['Ending balance', opening - paid]];
-    body.innerHTML = rows.map(function (row) {
-      return '<div class="sum-row"><span>' + row[0] + '</span><strong style="white-space:nowrap;font-variant-numeric:tabular-nums">' + gfMoney(row[1]) + '</strong></div>';
-    }).join('');
+  function rwPaintAccounts(ws) {
+    var business = ws.business;
+    document.getElementById('rw-book-reviewed').checked = !!business.bookAdjustmentsReviewed;
+    document.getElementById('rw-tax-basis').checked = !!business.taxBasisBalanceSheet;
+    document.getElementById('rw-book-detail').value = business.bookAdjustmentDetails || '';
+    var owner = business.owners[business.selectedOwner || 0] || {};
+    document.querySelectorAll('#gf-boxes [data-book-explanation]').forEach(function (el) { el.textContent = business.bookAdjustmentDetails || ''; });
+    var capital = document.querySelector('#gf-boxes [data-capital-explanation]');
+    if (capital) capital.textContent = owner.capitalExplanation || '';
+    ['19D', '19F', '19G'].forEach(function (line) {
+      var row = document.querySelector('#gf-boxes [data-box-row="f1065K1:' + line + '"]');
+      if (row) row.style.display = ws.taxYear < 2025 ? 'none' : '';
+    });
+    var tie = gfState.data && gfState.data.tieOut;
+    var checks = (tie && tie.checks) || [];
+    document.querySelectorAll('[data-account-check]').forEach(function (el) {
+      if (el.closest('#gf-compare')) return;
+      var item = checks.find(function (c) { return c.checkId === el.dataset.accountCheck; });
+      el.textContent = item ? item.label + ' · ' + (item.passed ? 'Agrees. ' : 'Review. ') + item.detail : '';
+    });
   }
   function rwPaintBusiness(ws) {
     if (!ws.business || ws.form === '1040') return;
@@ -153,11 +169,14 @@ export const BUSINESS_CLIENT = `
       column.onchange();
     }
     rwPaintOwnerPickers(ws);
-    if (typeof gfFindBox === 'function') { rwPaintBasis(); rwPaintEarnings(ws); }
+    if (typeof gfFindBox === 'function') { rwPaintBasis(); rwPaintAccounts(ws); }
   }
   function rwBindBusiness() {
     rwBind('rw-save-biz', function () {
-      rwBusinessAction(rwReadFields('wp-biz', { action: 'business' }), 'rw-biz-error');
+      rwBusinessAction(rwReadFields('wp-biz', {
+        action: 'business', bookReviewed: rwChecked('rw-book-reviewed'),
+        taxBasis: rwChecked('rw-tax-basis'), bookDetails: rwVal('rw-book-detail')
+      }), 'rw-biz-error');
     });
     rwBind('rw-save-l', function () {
       rwBusinessAction(rwReadFields('wp-schl', { action: 'schedule-l', column: rwVal('rw-l-col') }), 'rw-l-error');
@@ -165,7 +184,8 @@ export const BUSINESS_CLIENT = `
     rwBind('rw-add-owner', function () {
       var body = rwReadFields('wp-owner', {
         action: 'owner', name: rwVal('rw-o-name'), tin: rwVal('rw-o-tin'), ownershipPercent: rwVal('rw-o-pct'),
-        openAccount: rwChecked('rw-o-open')
+        openAccount: rwChecked('rw-o-open'), serviceDistributions: rwChecked('rw-o-service'),
+        capitalExplanation: rwVal('rw-o-capital-note')
       });
       if (rwVal('rw-edit-owner') !== '') body.index = rwVal('rw-edit-owner');
       rwBusinessAction(body, 'rw-owner-error');

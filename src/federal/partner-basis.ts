@@ -7,6 +7,7 @@ import { clampMinZero, sumCents, type Cents } from '../core/money.ts';
 import type { GeneratedK1, OwnerShareInput, PartnerBasisResult } from './business-types.ts';
 
 function hasPartnerBasisInputs(owner: OwnerShareInput): boolean {
+  if (owner.basisPending) return false;
   return (
     owner.beginningOutsideBasisCents !== undefined ||
     owner.priorNondeductibleCents !== undefined ||
@@ -39,6 +40,11 @@ function beginningLiabilityShare(owner: OwnerShareInput): Cents {
     owner.beginningNonrecourseLiabilitiesShareCents ?? 0,
     owner.beginningQualifiedNonrecourseLiabilitiesShareCents ?? 0,
   );
+}
+
+/** A decrease in the partner's liability share is deemed money under §752(b). */
+export function partnerLiabilityChange(owner: OwnerShareInput): number {
+  return currentLiabilityShare(owner).total - beginningLiabilityShare(owner);
 }
 
 function incomeIncreases(k1: GeneratedK1): Cents {
@@ -92,22 +98,26 @@ export function computePartnerBasisForOwner(
 ): PartnerBasisResult | null {
   if (!hasPartnerBasisInputs(owner)) return null;
   const beginningOutsideBasisCents = owner.beginningOutsideBasisCents ?? 0;
-  const capitalContributionsCents = owner.capitalContributionsCents ?? 0;
+  const capitalContributionsCents = sumCents([owner.capitalContributionsCents ?? 0, owner.propertyContributionCents ?? 0]);
   const current = currentLiabilityShare(owner);
-  const beginLiab = beginningLiabilityShare(owner);
-  const liabilityDelta = current.total - beginLiab;
+  const liabilityDelta = partnerLiabilityChange(owner);
   const liabilityShareIncreaseCents = clampMinZero(liabilityDelta);
   const liabilityShareDecreaseCents = clampMinZero(-liabilityDelta);
   const incomeIncreasesCents = incomeIncreases(k1);
-  const distributionsCents = owner.distributionsCents ?? k1.distributionsCents;
+  const cash = owner.distributionsCents ?? k1.distributionsCents;
   const basisBeforeDist =
     beginningOutsideBasisCents +
     capitalContributionsCents +
     liabilityShareIncreaseCents +
     incomeIncreasesCents;
-  const deemedDist = distributionsCents + liabilityShareDecreaseCents;
+  const deemedDist = cash + liabilityShareDecreaseCents;
   const excessDistributionGainCents = clampMinZero(deemedDist - basisBeforeDist);
-  const basisAfterDist = clampMinZero(basisBeforeDist - deemedDist);
+  // For ordinary nonliquidating distributions, property basis is limited to
+  // available outside basis after money. Only excess money triggers §731 gain.
+  const afterMoney = clampMinZero(basisBeforeDist - deemedDist);
+  const property = Math.min(afterMoney, nonnegative(owner.propertyDistributionCents, 'Property distributions'));
+  const distributionsCents = cash + property;
+  const basisAfterDist = afterMoney - property;
   return {
     ownerName: owner.name,
     ownerTin: owner.tin,

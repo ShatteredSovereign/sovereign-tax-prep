@@ -1,6 +1,7 @@
 /**
  * Source-document views and per-box Glass-Box workpaper assembly for the Government Form workstation.
  */
+import { formatCentsAsDollars } from '../core/dollars-parse.ts';
 import type { Form1040Input } from '../federal/types.ts';
 import { buildRolloverWorkpaper, type RolloverSeedRow } from './rollover.ts';
 import type {
@@ -10,6 +11,20 @@ import type {
   OilGasLosInput,
   SourceDocumentView,
 } from './types.ts';
+
+function measuredRows(formBox: GovernmentFormBox): RolloverSeedRow[] {
+  const rows: RolloverSeedRow[] = formBox.drillDown.sources.map((source, index) => ({
+    rowId: source.sourceId, label: source.label, source,
+    pyCents: index === 0 ? formBox.columns.pyCents : null,
+    autoFlowCents: source.contributionCents ?? 0, origin: 'auto_flow',
+  }));
+  const remainder = formBox.columns.autoFlowCents - rows.reduce((sum, row) => sum + row.autoFlowCents, 0);
+  if (remainder) rows.push({
+    rowId: formBox.boxId + '-adjustment', label: 'Other income or return adjustments',
+    source: null, pyCents: null, autoFlowCents: remainder, origin: 'auto_flow',
+  });
+  return rows;
+}
 
 function autoFlowRowsForBox(formBox: GovernmentFormBox): RolloverSeedRow[] {
   if (formBox.drillDown.sources.length === 0) {
@@ -22,6 +37,7 @@ function autoFlowRowsForBox(formBox: GovernmentFormBox): RolloverSeedRow[] {
       origin: 'auto_flow',
     }];
   }
+  if (formBox.drillDown.sources.every(s => s.contributionCents !== undefined)) return measuredRows(formBox);
   return formBox.drillDown.sources.map((source, idx) => ({
     rowId: source.sourceId || `row-${String(idx + 1)}`,
     label: source.label,
@@ -79,7 +95,9 @@ function interestViews(input: Form1040Input): SourceDocumentView[] {
     sourceId: `1099int-${String(idx)}`,
     kind: '1099-int' as const,
     title: `Form 1099-INT — ${f.payerName}`,
-    fields: [{ label: 'Box 1 Interest', value: String(f.taxableInterestCents) }],
+    fields: [
+      incomeField('Box 1 Interest', f.taxableInterestCents), incomeField('Box 8 Tax-exempt interest', f.taxExemptInterestCents),
+    ],
   }));
 }
 
@@ -89,8 +107,33 @@ function dividendViews(input: Form1040Input): SourceDocumentView[] {
     kind: '1099-div' as const,
     title: `Form 1099-DIV — ${f.payerName}`,
     fields: [
-      { label: 'Box 1a Ordinary dividends', value: String(f.ordinaryDividendsCents) },
-      { label: 'Box 7 Foreign tax paid', value: String(f.foreignTaxPaidCents ?? 0) },
+      incomeField('Box 1a Ordinary dividends', f.ordinaryDividendsCents),
+      incomeField('Box 1b Qualified dividends', f.qualifiedDividendsCents),
+      incomeField('Box 7 Foreign tax paid', f.foreignTaxPaidCents),
+    ],
+  }));
+}
+
+function incomeField(label: string, cents?: number) {
+  return { label, value: formatCentsAsDollars(cents ?? 0) };
+}
+
+function k1Views(input: Form1040Input): SourceDocumentView[] {
+  return (input.scheduleK1s ?? []).map((k, index) => ({
+    sourceId: 'schedule-k1-' + String(index),
+    kind: 'k1' as const,
+    title: 'Schedule K-1 · Form ' + k.entityType + ' · ' + k.entityName,
+    fields: [
+      incomeField('Ordinary business income or loss', k.ordinaryBusinessIncomeCents),
+      incomeField('Net rental income or loss', k.netRentalIncomeCents),
+      incomeField('Taxable interest', k.interestIncomeCents),
+      incomeField('Tax-exempt interest and exempt-interest dividends', k.taxExemptInterestCents),
+      incomeField('Ordinary dividends', k.ordinaryDividendsCents ?? k.qualifiedDividendsCents),
+      incomeField('Qualified dividends', k.qualifiedDividendsCents),
+      incomeField('Net short-term gain or loss', k.shortTermGainCents),
+      incomeField('Net long-term gain or loss', k.longTermGainCents),
+      incomeField('Net self-employment earnings', k.selfEmploymentEarningsCents),
+      incomeField('Qualified business income', k.qbiEligibleCents ?? k.ordinaryBusinessIncomeCents),
     ],
   }));
 }
@@ -129,6 +172,7 @@ export function sourceViews(
     ...w2Views(input),
     ...interestViews(input),
     ...dividendViews(input),
+    ...k1Views(input),
     ...form1116Views(lines),
     ...oilGasViews(oilGas),
   ];

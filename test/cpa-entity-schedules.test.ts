@@ -80,7 +80,7 @@ describe('Form 1120-S / 1065 Schedule L, M-2, basis, and K-1 Phase 2 fixes', () 
     assert.equal(res.scheduleM2?.endingPtiCents, dollars(4_000));
   });
 
-  it('applies §1368 when distributions exceed AAA and reach AE&P then PTI', () => {
+  it('applies the default Schedule M-2 distribution order of AAA, PTI, then AE&P', () => {
     const res = computeForm1120S({
       taxYear: 2025,
       entityName: 'AEP S-Corp',
@@ -93,12 +93,12 @@ describe('Form 1120-S / 1065 Schedule L, M-2, basis, and K-1 Phase 2 fixes', () 
         accumulatedEarningsAndProfitsCents: dollars(8_000),
       },
     });
-    // AAA before dist = 6,000 + 10,000 = 16,000; dist 25,000 -> AAA 16,000, AE&P 8,000, PTI 1,000
+    // The $9,000 remaining after AAA exhausts the $5,000 PTI account before drawing $4,000 of AE&P.
     assert.equal(res.scheduleM2?.distributionsFromAaaCents, dollars(16_000));
-    assert.equal(res.scheduleM2?.dividendDistributionsCents, dollars(8_000));
-    assert.equal(res.scheduleM2?.distributionsFromPtiCents, dollars(1_000));
+    assert.equal(res.scheduleM2?.dividendDistributionsCents, dollars(4_000));
+    assert.equal(res.scheduleM2?.distributionsFromPtiCents, dollars(5_000));
     assert.equal(res.scheduleM2?.endingAaaCents, 0);
-    assert.equal(res.scheduleM2?.endingPtiCents, dollars(4_000));
+    assert.equal(res.scheduleM2?.endingPtiCents, 0);
   });
 
   it('computes Form 7203 stock/debt basis, excess distribution gain, loss limits, and restoration', () => {

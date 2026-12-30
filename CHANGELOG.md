@@ -8,6 +8,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Reconcile custodial USD, open holdings, retirement purchases and carried losses. Review business and individual opening changes before applying them.
+- Enter received K-1s, suspended rental losses, investment income adjustments and W-2 Medicare evidence. Review year-specific tax forms and owner schedules.
+- Keep an empty workspace free of example clients and honor verified terms acceptance after restart.
+
 - Reopen saved engagements and tax years. Review a prior-year investment correction before applying changes to the next opening.
 - Edit W-2s, manual lots, staking credits and stock vestings, and review duplicate activity and Section 1256 account amounts. Separate Schedule 1 digital asset income and reflect receipt of rewards on Form 1040.
 - Retain property expenses, depreciation, asset sales, owner basis and takeover balances by year. Show workpaper proposals separately from calculated return amounts in the workbook.
@@ -105,6 +109,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 ## [0.1.0] - 2026-12-25
 
 ### Features
+
+- Reconcile custodial USD, open holdings, retirement purchases and carried losses. Review business and individual opening changes before applying them.
+- Enter received K-1s, suspended rental losses, investment income adjustments and W-2 Medicare evidence. Review year-specific tax forms and owner schedules.
+- Keep an empty workspace free of example clients and honor verified terms acceptance after restart.
 
 - Initial standalone and `sovereign.module.v1` (`sovereign.tax-prep.v1`) release.
 - Dual-mode DIY (IRS Self-Select PIN) and CPA (PTIN + EFIN + Practitioner PIN + Form 8879) filing engine.

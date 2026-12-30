@@ -1,5 +1,6 @@
 /** Form 8949 columns, Schedule D answers and client questions on the live workstation. */
 import type { DispositionRow, ReportingBox } from '../federal/dispositions.ts';
+import { CUSTODY_CLIENT } from './custodial-cash-client.ts';
 
 const COLUMNS = [
   ['description', '(a) Description', 'text'],
@@ -39,11 +40,11 @@ export function investmentPickers(): string {
 const INVESTMENT_CHOICES = `
   function rwRewardFields(r) {
     return {'rw-stake-sym': r.symbol, 'rw-stake-date': r.date, 'rw-stake-qty': r.quantity,
-      'rw-stake-fmv': r.rewardId ? (r.fmvCents / 100).toFixed(2) : ''};
+      'rw-stake-fmv': r.rewardId ? rwContractDollars(r.fmvCents) : ''};
   }
   function rwVestFields(r) {
     return {'rw-rsu-sym': r.symbol, 'rw-rsu-date': r.vestDate, 'rw-rsu-net': r.shares, 'rw-rsu-sh': r.grossShares,
-      'rw-rsu-fmv': r.vestId ? (r.fmvPerShareCents / 100).toFixed(2) : ''};
+      'rw-rsu-fmv': r.vestId ? rwContractDollars(r.fmvPerShareCents) : ''};
   }
   function rwFillInvestment(fields) {
     Object.keys(fields).forEach(function (id) { document.getElementById(id).value = fields[id] || ''; });
@@ -95,7 +96,7 @@ const CONTRACT_CLIENT = `
   function rwContractDollars(cents) {
     if (cents == null) return '';
     var abs = Math.abs(cents);
-    return (cents < 0 ? '-' : '') + Math.floor(abs / 100) + '.' + String(abs % 100).padStart(2, '0');
+    return (cents < 0 ? '-' : '') + Math.floor(abs / 100).toLocaleString('en-US') + '.' + String(abs % 100).padStart(2, '0');
   }
   function rwContractRow(account) {
     var row = document.createElement('div');
@@ -180,7 +181,7 @@ const CONTRACT_CLIENT = `
 `;
 
 /** Investment review is populated from the adjusted rows used to compute the return. */
-export const INVESTMENT_CLIENT = INVESTMENT_CHOICES + CONTRACT_CLIENT + `
+export const INVESTMENT_CLIENT = INVESTMENT_CHOICES + CONTRACT_CLIENT + CUSTODY_CLIENT + `
   function gfDispositionRow(lot) {
     var cells = ${JSON.stringify(COLUMNS)}.map(function (col) {
       return col[2] === 'money' ? gfMoney(lot[col[0]]) : esc(lot[col[0]]);
@@ -215,6 +216,7 @@ export const INVESTMENT_CLIENT = INVESTMENT_CHOICES + CONTRACT_CLIENT + `
   }
   function gfScheduleAnswers() {
     gfContractStatus(document, false);
+    gfPassiveSkips();
     function amount(id) {
       var b = gfFindBox(id);
       return b && !b.unsupported ? b.columns.finalCents : null;
@@ -228,11 +230,18 @@ export const INVESTMENT_CLIENT = INVESTMENT_CHOICES + CONTRACT_CLIENT + `
       el.classList.remove('unsupported');
       el.textContent = line16 == null ? 'Review' : !applies ? 'Skip' : yes ? 'Yes' : 'No';
     }
+    function skip(line) {
+      var el = document.querySelector('[data-box="schD:' + line + '"]');
+      if (el) el.textContent = 'Skip';
+    }
+    if (line16 != null && !both) { skip('18'); skip('19'); }
+    if (line16 != null && line16 >= 0) skip('21');
     answer('17', line16 > 0, both);
     answer('20', both, !amount('schD:18') && !amount('schD:19') && !filing);
     answer('22', !both, amount('1040:3a') > 0);
   }
   function rwInvestmentStatus(ws) {
+    rwCustodyReview(ws);
     var group = document.getElementById('rw-invest-review');
     if (!group || !ws.individual) return;
     var tie = gfState.data && gfState.data.tieOut;

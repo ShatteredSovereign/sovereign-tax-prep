@@ -4,9 +4,8 @@
  */
 import { fail } from '../core/errors.ts';
 import { isCalendarDate } from '../core/identity.ts';
-import { assertCents } from '../core/money.ts';
 import { sanitizeText } from '../core/sanitizer.ts';
-import { units } from '../activity/lot-units.ts';
+import { holdingBasis, units } from '../activity/lot-units.ts';
 import type { ReturnWorkspace, WorkspaceLot } from './types.ts';
 
 function validate(lot: WorkspaceLot, year: number): void {
@@ -14,7 +13,7 @@ function validate(lot: WorkspaceLot, year: number): void {
   if (!isCalendarDate(lot.dateAcquired) || Number(lot.dateAcquired.slice(0, 4)) > year) {
     fail('INVALID_INPUT', 'Enter a valid date acquired on or before the end of the return year.');
   }
-  if (assertCents(lot.costCents, 'lot basis') < 0) fail('INVALID_INPUT', 'Basis cannot be negative.');
+  holdingBasis(lot.costCents, lot.ira);
   if (lot.quantity.startsWith('-')) fail('INVALID_INPUT', 'Enter a positive opening quantity.');
   units(lot.quantity);
 }

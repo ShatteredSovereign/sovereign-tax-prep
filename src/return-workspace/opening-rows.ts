@@ -25,15 +25,29 @@ function entryAmount(row: object | undefined) {
   return undefined;
 }
 
-function amount(row: object | undefined): string {
+function cashAmount(row: object, includeLabel: boolean): string {
+  const opening = 'openingCashCents' in row ? row.openingCashCents : undefined;
+  return (includeLabel ? 'opening USD ' : '') + (typeof opening === 'number' ? formatUsd(opening) : 'not entered');
+}
+
+function displayAmount(row: object | undefined, includeLabel: boolean): string {
+  if (!row) return '';
+  if ('kind' in row && 'accountId' in row) return cashAmount(row, includeLabel);
+  if ('costCents' in row && row.costCents === null) return 'Unknown (retirement)';
   const value = entryAmount(row);
-  return value ? ' · ' + value.name + ' ' + formatUsd(value.cents) : '';
+  if (!value) return '';
+  return (includeLabel ? value.name + ' ' : '') + formatUsd(value.cents);
+}
+
+function amount(row: object | undefined): string {
+  const text = displayAmount(row, true);
+  return text ? ' · ' + text : '';
 }
 
 function amendment(description: string, previous: object | undefined, replacement: object | undefined) {
   if (!replacement) return 'Remove ' + description + amount(previous);
-  const revised = entryAmount(replacement);
-  return 'Update ' + description + (revised ? amount(previous) + ' → ' + formatUsd(revised.cents) : '');
+  const revised = displayAmount(replacement, false);
+  return 'Update ' + description + (revised ? amount(previous) + ' → ' + revised : '');
 }
 
 function retainMatch(key: string, plan: Reconciliation) {

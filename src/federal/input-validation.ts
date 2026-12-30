@@ -65,6 +65,7 @@ function assertW2(w2: W2Input, idx: number): void {
   assertNonNegativeCents(w2.federalWithheldCents, `${p}.federalWithheldCents`);
   assertNonNegativeCents(w2.socialSecurityWagesCents, `${p}.socialSecurityWagesCents`);
   assertNonNegativeCents(w2.medicareWagesCents, `${p}.medicareWagesCents`);
+  assertOptionalNonNegativeCents(w2.medicareWithheldCents, `${p}.medicareWithheldCents`);
   assertOptionalNonNegativeCents(w2.stateWagesCents, `${p}.stateWagesCents`);
   assertOptionalNonNegativeCents(w2.stateWithheldCents, `${p}.stateWithheldCents`);
   if (w2.stateCode !== undefined) assertUsStateCode(w2.stateCode, `${p}.stateCode`);

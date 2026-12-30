@@ -2,7 +2,7 @@
 import { fail } from '../core/errors.ts';
 import { detectWashSales, type Form8949AdjustedRow } from './wash-sales.ts';
 import type { Form1040Input, Form1099B } from './types.ts';
-import { computeScheduleB } from './schedules-income.ts';
+import { computeScheduleB, k1CapitalTotals } from './schedules-income.ts';
 
 /** Form 8949 categories for securities and digital assets. */
 export type ReportingBox = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L';
@@ -35,7 +35,7 @@ export function reportingBox(lot: Form1099B): ReportingBox {
 /** Preserve statement order so each sale retains its own adjusted Form 8949 columns. */
 export function dispositionRows(input: Form1040Input): DispositionRow[] {
   const lots = input.forms1099B ?? [];
-  const adjusted = detectWashSales(lots, input.openSecurityLots);
+  const adjusted = detectWashSales(lots, input.openSecurityLots, input.retirementSales);
   return lots.map((lot, index) => {
     const row = adjusted.rows[index];
     if (!row) fail('INVALID_INPUT', 'Missing adjusted disposition.');
@@ -50,6 +50,7 @@ export function scheduleDTotals(input: Form1040Input) {
   return {
     shortCovered: sum('AG'), shortNoncovered: sum('BH'), shortOther: sum('CI'),
     longCovered: sum('DJ'), longNoncovered: sum('EK'), longOther: sum('FL'),
+    ...k1CapitalTotals(input),
     distributions: computeScheduleB(input).capitalGainDistributionsCents,
   };
 }

@@ -57,6 +57,9 @@ export function saveScheduleL(workspace: ReturnWorkspace, column: 'beginning' | 
 export interface SupportDollarInput {
   readonly section1256?: unknown;
   readonly suspendedPal?: unknown;
+  readonly priorActiveRentals?: unknown;
+  readonly priorK1Pal?: unknown;
+  readonly livedApart?: unknown;
   readonly magi?: unknown;
   readonly otherIncome?: unknown;
   readonly beginningAaa?: unknown;
@@ -65,13 +68,48 @@ export interface SupportDollarInput {
   readonly nondeductible?: unknown;
 }
 
+function priorAllocation(entry: unknown, address: string): number | undefined {
+  if (!entry || typeof entry !== 'object' || !('propertyAddress' in entry) || entry.propertyAddress !== address) {
+    fail('INVALID_INPUT', 'The rentals changed. Review the property list before saving Form 8582.');
+  }
+  if (!('amount' in entry) || typeof entry.amount !== 'string') fail('INVALID_INPUT', 'Enter the prior loss in dollars.');
+  return readSuspendedLoss(entry.amount, 0) || undefined;
+}
+
+function assignedRentals(ws: ReturnWorkspace, raw: unknown, total: number) {
+  const properties = ws.individual.scheduleEProperties;
+  if (raw !== undefined && (!Array.isArray(raw) || raw.length !== properties.length)) {
+    fail('INVALID_INPUT', 'Review the prior losses for each saved rental property.');
+  }
+  const selected = raw === undefined ? properties : properties.map((p, index) => ({
+    ...p, priorActiveRentalLossCents: priorAllocation(raw[index], p.propertyAddress),
+  }));
+  const assigned = selected.reduce((sum, p) => sum + (p.priorActiveRentalLossCents ?? 0), 0);
+  if (assigned > total) fail('INVALID_INPUT', 'Prior rental and K-1 losses exceed total suspended losses. Review the amounts.');
+  return selected;
+}
+
+function enteredMagi(raw: unknown, prior: number | undefined) {
+  if (raw === undefined) return prior;
+  if (typeof raw === 'string' && !raw.trim()) return undefined;
+  if (typeof raw === 'string' && !/\d/.test(raw)) fail('INVALID_INPUT', 'Enter a signed MAGI or leave it blank to calculate.');
+  return parseDollarAmountToCents(raw, 'MAGI');
+}
+
 function passiveAmounts(workspace: ReturnWorkspace, input: SupportDollarInput) {
-  if (input.suspendedPal === undefined && input.magi === undefined) return {};
+  const fields = [input.suspendedPal, input.magi, input.priorActiveRentals, input.priorK1Pal, input.livedApart];
+  if (fields.every(value => value === undefined)) return {};
   const { form8582, passiveActivityLossCarryforwardCents } = workspace.individual;
   const priorYearSuspendedLossCents = readSuspendedLoss(input.suspendedPal, passiveActivityLossCarryforwardCents);
-  const magiCents = input.magi === undefined ? form8582?.magiCents
-    : input.magi === '' ? undefined : parseDollarAmountToCents(input.magi, 'MAGI');
-  return { passiveActivityLossCarryforwardCents: priorYearSuspendedLossCents, form8582: { ...form8582, priorYearSuspendedLossCents, magiCents } };
+  const priorK1LossCents = readSuspendedLoss(input.priorK1Pal, form8582?.priorK1LossCents ?? 0);
+  const magiCents = enteredMagi(input.magi, form8582?.magiCents);
+  const marriedFilingSeparatelyLivedApart = input.livedApart === undefined
+    ? form8582?.marriedFilingSeparatelyLivedApart : readFlag(input.livedApart);
+  return {
+    passiveActivityLossCarryforwardCents: priorYearSuspendedLossCents,
+    scheduleEProperties: assignedRentals(workspace, input.priorActiveRentals, priorYearSuspendedLossCents - priorK1LossCents),
+    form8582: { ...form8582, priorYearSuspendedLossCents, priorK1LossCents, magiCents, marriedFilingSeparatelyLivedApart },
+  };
 }
 
 /** Save Form 6781, Form 8582, and Schedule M-2 beginning balances. */
@@ -106,7 +144,8 @@ export interface OpeningLotInput {
   readonly ira?: unknown;
 }
 
-function openingBasis(raw: unknown): number {
+function openingBasis(raw: unknown, ira: boolean): number | null {
+  if (ira && (raw === undefined || (typeof raw === 'string' && raw.trim() === ''))) return null;
   const value = typeof raw === 'number' ? String(raw) : readText(raw);
   if (!/\d/.test(value)) fail('INVALID_INPUT', 'Enter the opening lot cost basis. Enter 0 for zero basis.');
   return parseDollarAmountToCents(value, 'lot cost');
@@ -121,7 +160,7 @@ export function addOpeningLot(workspace: ReturnWorkspace, input: OpeningLotInput
     symbol: readText(input.symbol),
     quantity: readText(input.quantity),
     dateAcquired: readText(input.dateAcquired),
-    costCents: openingBasis(input.cost),
+    costCents: openingBasis(input.cost, input.ira === true),
     ira: readFlag(input.ira),
   };
   const allowDuplicate = readFlag(input.allowDuplicate);

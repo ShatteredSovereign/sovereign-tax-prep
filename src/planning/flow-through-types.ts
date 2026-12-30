@@ -71,7 +71,7 @@ export interface LinkedOwnerProfile {
   readonly officerSalaryFedWithholdingCents?: Cents;
   /** Optional state W-2 withholding on officer salary (1120-S). */
   readonly officerSalaryStateWithholdingCents?: Cents;
-  /** Partnership guaranteed payments (Box 4, used when entityType is 1065). */
+  /** Guaranteed payments for services (partnership Box 4a). */
   readonly guaranteedPaymentCents?: Cents;
   /** Owner's state of residence (falls back to entity stateCode when omitted). */
   readonly stateCode?: string;
@@ -172,6 +172,7 @@ export interface OwnerScenarioOutcome {
   readonly stateCode: string | null;
   readonly k1: ProFormaOwnerK1;
   readonly federal: Form1040Result;
+  /** Additional NIIT attributable to passive ordinary profit, already reflected in the federal return. */
   readonly passiveK1NiitDeltaCents: Cents;
   readonly effectiveNiitCents: Cents;
   readonly effectiveFederalTaxCents: Cents;

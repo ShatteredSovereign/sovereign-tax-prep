@@ -12,8 +12,9 @@ import type {
   GeneratedK1,
 } from './business-types.ts';
 import { computeForm7203Batch } from './form-7203.ts';
-import { allocateByOwnershipBps, allocateK1s } from './k1-allocation.ts';
+import { allocateK1s, guaranteedTotal } from './k1-allocation.ts';
 import { computePartnerBasisBatch } from './partner-basis.ts';
+import { returnIncome } from './partner-capital.ts';
 import { computeScheduleL } from './schedule-l.ts';
 import { computeScheduleM2 } from './schedule-m2.ts';
 import type { TaxDiagnostic } from './types.ts';
@@ -56,9 +57,8 @@ function computeCommonBusinessTotals(input: BusinessIncomeInput): {
   };
 }
 
-function nondeductibleShares(input: BusinessIncomeInput): Cents[] {
-  const owners = input.owners ?? [];
-  return allocateByOwnershipBps(input.nondeductibleExpensesCents ?? 0, owners);
+function nondeductibleShares(k1s: readonly GeneratedK1[]): Cents[] {
+  return k1s.map(k1 => k1.nondeductibleExpensesCents ?? 0);
 }
 
 function emptyPassThrough(p: {
@@ -68,6 +68,8 @@ function emptyPassThrough(p: {
   readonly k1s: readonly GeneratedK1[];
   readonly extras: Pick<BusinessReturnResult, 'scheduleL' | 'scheduleM2' | 'form7203' | 'partnerBasis' | 'diagnostics'>;
 }): BusinessReturnResult {
+  const analysisIncomeCents = returnIncome(p.input, p.totals.ordinaryBusinessIncomeCents, p.k1s);
+  const book = p.input.bookIncomeCents;
   return {
     form: p.form,
     taxYear: p.input.taxYear,
@@ -77,7 +79,8 @@ function emptyPassThrough(p: {
     corporateTaxCents: 0,
     balanceDueCents: 0,
     refundCents: 0,
-    scheduleM1BookToTaxDiffCents: p.input.nondeductibleExpensesCents ?? 0,
+    scheduleM1BookToTaxDiffCents: book === undefined ? p.input.nondeductibleExpensesCents ?? 0 : analysisIncomeCents - book,
+    analysisIncomeCents,
     k1s: p.k1s,
     ...p.extras,
   };
@@ -94,10 +97,11 @@ function scheduleLBundle(input: BusinessIncomeInput): {
 export function computeForm1120S(input: BusinessIncomeInput): BusinessReturnResult {
   getFederalTaxPack(input.taxYear);
   const totals = computeCommonBusinessTotals(input);
-  const k1s = allocateK1s(input, totals.ordinaryBusinessIncomeCents, false);
+  const nondeductible = sumCents([input.nondeductibleExpensesCents ?? 0, input.scheduleM2?.taxExemptExpensesCents ?? 0]);
+  const k1s = allocateK1s({ ...input, nondeductibleExpensesCents: nondeductible }, totals.ordinaryBusinessIncomeCents, false);
   const lBundle = scheduleLBundle(input);
   const scheduleM2 = computeScheduleM2(input, totals.ordinaryBusinessIncomeCents);
-  const form7203 = computeForm7203Batch(input.owners ?? [], k1s, nondeductibleShares(input), scheduleM2);
+  const form7203 = computeForm7203Batch(input.owners ?? [], k1s, nondeductibleShares(k1s), scheduleM2);
   return emptyPassThrough({
     form: '1120-S',
     input,
@@ -116,14 +120,14 @@ export function computeForm1120S(input: BusinessIncomeInput): BusinessReturnResu
 /** Operation `computeForm1065`. */
 export function computeForm1065(input: BusinessIncomeInput): BusinessReturnResult {
   getFederalTaxPack(input.taxYear);
-  const gpTotal = sumCents((input.owners ?? []).map((o) => o.guaranteedPaymentsCents ?? 0));
+  const gpTotal = sumCents((input.owners ?? []).map(guaranteedTotal));
   const totals = computeCommonBusinessTotals({
     ...input,
     otherDeductionsCents: (input.otherDeductionsCents ?? 0) + gpTotal,
   });
   const k1s = allocateK1s(input, totals.ordinaryBusinessIncomeCents, true);
   const lBundle = scheduleLBundle(input);
-  const partnerBasis = computePartnerBasisBatch(input.owners ?? [], k1s, nondeductibleShares(input));
+  const partnerBasis = computePartnerBasisBatch(input.owners ?? [], k1s, nondeductibleShares(k1s));
   return emptyPassThrough({
     form: '1065',
     input,

@@ -4,6 +4,7 @@
 import { renderIrsForm1040Html } from './irs-form-1040-html.ts';
 import { renderIrsScheduleSheetsHtml, renderIrsSupportViewsHtml } from './irs-form-html.ts';
 import { renderIrsBusinessAndInvestmentHtml } from './irs-form-business-html.ts';
+import { individualK1Workpaper } from './individual-k1.ts';
 
 function navItem(id: string, label: string, returns: string): string {
   return `<button type="button" class="gov-nav-item" data-form="${id}" data-returns="${returns}"><span class="gov-nav-dot empty" data-dot="${id}"></span>${label}</button>`;
@@ -22,16 +23,7 @@ function navReturns(): string {
 function navSchedules(): string {
   return [
     '<div class="gov-nav-group"><button type="button" class="gov-nav-label" data-group="schedules">Schedules</button>',
-    navItem('sch1', 'Schedule 1', '1040'),
-    navItem('sch2', 'Schedule 2', '1040'),
-    navItem('sch3', 'Schedule 3', '1040'),
-    navItem('schA', 'Schedule A', '1040'),
-    navItem('schB', 'Schedule B', '1040'),
-    navItem('schC', 'Schedule C', '1040'),
-    navItem('schD', 'Schedule D', '1040'),
-    navItem('schE', 'Schedule E', '1040'),
-    navItem('schF', 'Schedule F', '1040'),
-    navItem('schSE', 'Schedule SE', '1040'),
+    ...['1', '2', '3', 'A', 'B', 'C', 'D', 'E', 'F', 'SE'].map(code => navItem('sch' + code, 'Schedule ' + code, '1040')),
     navItem('f1120sK', 'Schedule K', '1120-S'),
     navItem('f1120sL', 'Schedule L', '1120-S'),
     navItem('f1120sM1', 'Schedule M-1', '1120-S'),
@@ -72,6 +64,7 @@ function navSupport(): string {
     navItem('wp-w2', 'W-2 / wages', '1040'),
     navItem('wp-schc', 'Schedule C workpaper', '1040'),
     navItem('wp-sche', 'Schedule E workpaper', '1040'),
+    navItem('wp-k1', 'Schedule K-1 received', '1040'),
     navItem('wp-4562', 'Form 4562 assets', '1040 1120-S 1065'),
     navItem('wp-4797', 'Form 4797 sales', '1040 1120-S 1065'),
     navItem('wp-invest', 'Brokerage / crypto', '1040'),
@@ -135,6 +128,7 @@ export function renderGovernmentFormPanelHtml(): string {
     renderIrsForm1040Html(),
     renderIrsScheduleSheetsHtml(),
     renderIrsSupportViewsHtml(),
+    individualK1Workpaper(),
     renderIrsBusinessAndInvestmentHtml(),
     '</div></div>',
     '<aside id="gf-detail-pane" class="gov-drawer hidden"><h2 id="gf-detail-title">Glass-Box Workpaper</h2>',

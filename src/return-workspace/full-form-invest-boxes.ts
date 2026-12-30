@@ -2,7 +2,6 @@
  * Fill Forms 4562, 4797, 8582, 6781, and 8949 from the live Form 1040 return.
  */
 import { dispositionRows, type DispositionRow } from '../federal/dispositions.ts';
-import { computeForm8582 } from '../federal/form-8582.ts';
 import { section1256Totals } from '../federal/form-6781.ts';
 import type { Form1040Result, Form6781Input } from '../federal/types.ts';
 import {
@@ -49,6 +48,35 @@ function contractBoxes(form: Form6781Input | undefined, amounts: AmountMap) {
   });
 }
 
+/** Parts I–III use the same pre-limitation MAGI and loss allocations already used on Form 1040. */
+function passiveAmounts(pal: Form1040Result['form8582']): AmountMap {
+  const lines = new Map<string, number>();
+  if (!pal) return lines;
+  function partOne(prefix: string, group: NonNullable<typeof pal>['activeRentals']) {
+    lines.set(prefix + 'a', group.incomeCents);
+    lines.set(prefix + 'b', -group.lossCents || 0);
+    lines.set(prefix + 'c', -group.priorLossCents || 0);
+    lines.set(prefix + 'd', group.netCents);
+  }
+  partOne('1', pal.activeRentals);
+  partOne('2', pal.otherActivities);
+  lines.set('3', pal.netPassiveCents);
+  if (pal.netPassiveCents >= 0) return lines;
+  if (pal.eligibleLossCents > 0) {
+    lines.set('4', pal.eligibleLossCents);
+    lines.set('5', pal.phaseoutEndCents);
+    lines.set('6', pal.magiCents);
+    if (pal.magiCents < pal.phaseoutEndCents) {
+      lines.set('7', pal.phaseoutEndCents - pal.magiCents);
+      lines.set('8', pal.maximumAllowanceCents);
+    }
+    lines.set('9', pal.specialAllowanceCents);
+  }
+  lines.set('10', pal.passiveIncomeCents);
+  lines.set('11', pal.allowedPassiveLossCents);
+  return lines;
+}
+
 function investmentAmounts(workspace: ReturnWorkspace, result: Form1040Result): {
   readonly f4562: AmountMap;
   readonly f4797: AmountMap;
@@ -58,14 +86,10 @@ function investmentAmounts(workspace: ReturnWorkspace, result: Form1040Result): 
 } {
   const input = workspaceToForm1040Input(workspace);
   const gain = input.form4797OrdinaryGainLossCents ?? 0;
-  const passive = computeForm8582(input, input.form8582?.magiCents ?? result.agiCents);
   return {
     f4562: form4562Amounts(workspace, individualAssets(workspace)),
     f4797: new Map([['17', gain], ['18b', gain]]),
-    f8582: new Map(passive ? [
-      ['3', passive.netPassiveCents], ['6', passive.magiCents], ['9', passive.specialAllowanceCents],
-      ['10', passive.passiveIncomeCents], ['11', passive.allowedPassiveLossCents],
-    ] : []),
+    f8582: passiveAmounts(result.form8582),
     f6781: contractAmounts(input.form6781, result),
     f8949: form8949Totals(dispositionRows(input)),
   };

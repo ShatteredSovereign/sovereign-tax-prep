@@ -13,10 +13,12 @@ import {
   FORM_1120S_LINES,
   FORM_1120S_M1_LINES,
   FORM_1120S_M2_LINES,
+  M2_ACCOUNTS,
   type IrsCatalogLine,
 } from './irs-form-lines.ts';
 import {
   FORM_1065_K1_LINES,
+  FORM_1065_ITEM_L_LINES,
   FORM_1065_K_LINES,
   FORM_1065_L_LINES,
   FORM_1065_LINES,
@@ -34,7 +36,7 @@ import {
 
 function specs(formId: string, lines: readonly IrsCatalogLine[]): IrsLineSpec[] {
   return lines.map(([line, label]) => ({
-    line,
+    line: formId.endsWith('K1') ? line.split('-')[0] ?? line : line,
     label,
     boxId: `${formId}:${line}`,
     emph: line === '22' || line === '23' || line === '15' || line === '27' || line === '11' || line === '8',
@@ -99,24 +101,50 @@ function form8949Html(): string {
   ].join('');
 }
 
+function shareholderAccountsHtml(): string {
+  const headers = M2_ACCOUNTS.map(([, title]) => '<th scope="col">' + escapeHtml(title) + '</th>').join('');
+  const rows = FORM_1120S_M2_LINES.map(([line, label]) => {
+    const cells = M2_ACCOUNTS.map(([suffix, , applicable]) => {
+      if (!applicable.includes(line)) return '<td aria-label="Not applicable" style="background:#eee"></td>';
+      const id = 'f1120sM2:' + line + suffix;
+      return '<td class="num" style="padding:2px;white-space:nowrap"><span class="irs-amt" data-box="' + id + '"></span></td>';
+    }).join('');
+    return '<tr><th scope="row" style="text-align:left">' + line + ' · ' + escapeHtml(label) + '</th>' + cells + '</tr>';
+  });
+  return [
+    '<div class="irs-sec">Analysis of shareholder accounts</div>',
+    '<div style="overflow-x:auto"><table class="wp-grid" style="font-size:11px"><thead><tr><th scope="col">Line</th>',
+    headers, '</tr></thead><tbody>', ...rows, '</tbody></table></div>',
+    '<p>AAA is accumulated adjustments. PTI is pre-1983 income previously taxed. AE&amp;P is accumulated earnings and profits. OAA is other adjustments. Subtract reductions and distributions shown as positive amounts.</p>',
+    '<p data-account-check="pti-owners"></p>',
+  ].join('');
+}
+
+function reconciliationNote(): string {
+  return '<p data-account-check="m1-books"></p><p data-book-explanation style="white-space:pre-wrap"></p>';
+}
+
 /** Render full business-return IRS sheets. */
 export function renderFullBusinessFormsHtml(): string {
   return [
     sheet('f1120s', mast('1120-S', 'U.S. Income Tax Return for an S Corporation'), linesHtml('f1120s', 'Income, deductions, tax and payments', FORM_1120S_LINES)),
     sheet('f1120sK', mast('1120-S', 'Schedule K — Shareholders’ Pro Rata Share Items', true), linesHtml('f1120sK', 'Shareholders’ pro rata share items', FORM_1120S_K_LINES)),
     sheet('f1120sL', mast('1120-S', 'Schedule L — Balance Sheets per Books', true), scheduleLHtml('f1120sL', FORM_1120S_L_LINES), ' irs-boy-eoy'),
-    sheet('f1120sM1', mast('1120-S', 'Schedule M-1 — Reconciliation of Income (Loss) per Books', true), linesHtml('f1120sM1', 'Book-to-tax reconciliation', FORM_1120S_M1_LINES)),
+    sheet('f1120sM1', mast('1120-S', 'Schedule M-1 — Reconciliation of Income (Loss) per Books', true), linesHtml('f1120sM1', 'Book-to-tax reconciliation', FORM_1120S_M1_LINES) + reconciliationNote()),
     sheet('f1120sM2', mast('1120-S', 'Schedule M-2 — Analysis of AAA, PTI, AE&P, and OAA', true),
-      linesHtml('f1120sM2', 'Accumulated adjustments account', FORM_1120S_M2_LINES) +
-      '<div class="irs-sec">Accumulated earnings and profits</div><div data-aep-balances></div>'),
+      shareholderAccountsHtml()),
     sheet('f1120sK1', mast('1120-S', 'Schedule K-1 — Shareholder’s Share of Income', true), ownerPicker() + linesHtml('f1120sK1', 'Shareholder K-1', FORM_1120S_K1_LINES)),
     sheet('f7203', mast('7203', 'S Corporation Shareholder Stock and Debt Basis Limitations'), basisPages(linesHtml)),
     sheet('f1065', mast('1065', 'U.S. Return of Partnership Income'), linesHtml('f1065', 'Income, deductions, tax and payments', FORM_1065_LINES)),
     sheet('f1065K', mast('1065', 'Schedule K — Partners’ Distributive Share Items', true), linesHtml('f1065K', 'Partners’ distributive share items', FORM_1065_K_LINES)),
     sheet('f1065L', mast('1065', 'Schedule L — Balance Sheets per Books', true), scheduleLHtml('f1065L', FORM_1065_L_LINES), ' irs-boy-eoy'),
-    sheet('f1065M1', mast('1065', 'Schedule M-1 — Reconciliation of Income (Loss) per Books', true), linesHtml('f1065M1', 'Book-to-tax reconciliation', FORM_1065_M1_LINES)),
-    sheet('f1065M2', mast('1065', 'Schedule M-2 — Analysis of Partners’ Capital Accounts', true), linesHtml('f1065M2', 'Partners’ capital', FORM_1065_M2_LINES)),
-    sheet('f1065K1', mast('1065', 'Schedule K-1 — Partner’s Share of Income', true), ownerPicker() + linesHtml('f1065K1', 'Partner K-1', FORM_1065_K1_LINES)),
+    sheet('f1065M1', mast('1065', 'Schedule M-1 — Reconciliation of Income (Loss) per Books', true), linesHtml('f1065M1', 'Book-to-tax reconciliation', FORM_1065_M1_LINES) + reconciliationNote()),
+    sheet('f1065M2', mast('1065', 'Schedule M-2 — Analysis of Partners’ Capital Accounts', true),
+      linesHtml('f1065M2', 'Partners’ tax-basis capital', FORM_1065_M2_LINES) +
+      '<p data-account-check="m2-capital"></p><p data-account-check="capital-start"></p><p data-account-check="capital-end"></p>'),
+    sheet('f1065K1', mast('1065', 'Schedule K-1 — Partner’s Share of Income', true), ownerPicker() +
+      linesHtml('f1065K1', 'Part II · Item L · Tax-basis capital account', FORM_1065_ITEM_L_LINES) +
+      '<p data-capital-explanation style="white-space:pre-wrap"></p>' + linesHtml('f1065K1', 'Part III · Partner’s share', FORM_1065_K1_LINES)),
     sheet('partnerBasis', mast('1065', 'Partner Outside Basis and §752 Liabilities'), ownerPicker() + linesHtml('partnerBasis', 'Outside basis rollforward', PARTNER_BASIS_LINES)),
   ].join('');
 }

@@ -29,6 +29,10 @@ function otherIncome(papers: ReturnWorkspace['business'], partnership: boolean):
   return partnership ? sumCents([other, papers.otherPartnershipIncomeCents ?? 0, papers.farmProfitCents ?? 0]) : other;
 }
 
+function incomePerBooks(papers: ReturnWorkspace['business']) {
+  return papers.bookIncomeEntered || papers.bookIncomeCents !== 0 ? papers.bookIncomeCents : undefined;
+}
+
 /** Build 1120-S / 1065 / 1120 engine input from the working return. */
 export function workspaceToBusinessInput(workspace: ReturnWorkspace): BusinessIncomeInput {
   const papers = workspace.business;
@@ -58,7 +62,7 @@ export function workspaceToBusinessInput(workspace: ReturnWorkspace): BusinessIn
     separatelyStatedInterestCents: papers.separatelyStatedInterestCents,
     separatelyStatedDividendsCents: papers.separatelyStatedDividendsCents,
     distributionsCents: distributions || papers.distributionsCents,
-    bookIncomeCents: papers.bookIncomeCents,
+    bookIncomeCents: incomePerBooks(papers),
     nondeductibleExpensesCents: papers.nondeductibleExpensesCents,
     owners,
     ...(papers.scheduleLBeginning !== undefined ? { scheduleLBeginning: papers.scheduleLBeginning } : {}),

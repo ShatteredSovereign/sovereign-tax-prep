@@ -4,7 +4,7 @@ import { isCalendarDate } from '../core/identity.ts';
 import { sumCents, type Cents } from '../core/money.ts';
 import type { WalletQuestion, ReturnWorkspace, WorkspaceActivity, WorkspaceLot, WorkspaceStakingReward } from '../return-workspace/types.ts';
 import { csvCell, type CsvTable } from './csv.ts';
-import { marketValue, units } from './lot-units.ts';
+import { knownBasis, marketValue, units } from './lot-units.ts';
 
 type Activity = WorkspaceActivity;
 type Kind = WalletQuestion['kind'];
@@ -139,10 +139,10 @@ export function checkReward(workspace: ReturnWorkspace, reward: WorkspaceStaking
 function manualRewards(lots: readonly WorkspaceLot[]): Map<string, Cents[]> {
   const manual = new Map<string, Cents[]>();
   for (const lot of lots) {
-    if (!lot.lotId.startsWith('stake-lot-')) continue;
+    if (lot.ira || !lot.lotId.startsWith('stake-lot-')) continue;
     const key = rewardKey(lot);
     const values = manual.get(key) ?? [];
-    values.push(lot.costCents);
+    values.push(knownBasis(lot.costCents));
     manual.set(key, values);
   }
   return manual;

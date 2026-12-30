@@ -16,6 +16,7 @@ import type {
   OpenSecurityLotInput,
   ScheduleCInput,
   ScheduleEPropertyInput,
+  ScheduleK1Input,
   TaxpayerIdentity,
   W2Input,
 } from '../federal/types.ts';
@@ -46,6 +47,7 @@ export interface WorkspaceAsset {
 /** Form 4797 disposition of business property. */
 export interface WorkspaceDisposition {
   readonly assetId?: string;
+  readonly acquisitionDate?: string;
   readonly dispositionId: string;
   readonly description: string;
   readonly dateSold: string;
@@ -59,6 +61,8 @@ export interface WorkspaceAccount {
   readonly accountId: string;
   readonly label: string;
   readonly kind: 'taxable' | 'ira' | 'crypto' | 'wallet';
+  /** A missing balance is unknown even when a statement reports the close. */
+  readonly openingCashCents?: Cents;
 }
 
 /** Opening or remaining tax lot. Quantity is a decimal string to preserve crypto units. */
@@ -71,13 +75,16 @@ export interface WorkspaceLot {
   readonly symbol: string;
   readonly quantity: string;
   readonly dateAcquired: string;
-  readonly costCents: Cents;
+  /** Null only when the retirement account statement omits the security's cost. */
+  readonly costCents: Cents | null;
   readonly ira: boolean;
 }
 
 /** Normalized activity row imported from a source CSV or typed by the preparer. */
 export interface WorkspaceActivity {
   readonly txnId: string;
+  /** Distinguish ambiguous transfer rows and blank source fields from a reported net USD amount. */
+  readonly cashSource?: 'onchain' | 'usd' | 'unreported';
   readonly digitalAsset?: boolean;
   readonly transferReference?: string;
   readonly marketValueCents?: Cents;
@@ -116,6 +123,12 @@ export interface WorkspaceStakingReward {
   readonly accountId: string;
 }
 
+/** A saved pass-through entry keeps the two sources of exempt interest separate for editing. */
+export interface IndividualK1 extends ScheduleK1Input {
+  readonly entryId: string;
+  readonly exemptInterestDividendsCents: Cents;
+}
+
 /** Individual Form 1040 working papers. */
 export interface IndividualReturnPapers {
   readonly filing4952?: boolean;
@@ -131,8 +144,11 @@ export interface IndividualReturnPapers {
   readonly openSecurityLots: readonly OpenSecurityLotInput[];
   readonly scheduleC: readonly ScheduleCInput[];
   readonly scheduleEProperties: readonly ScheduleEPropertyInput[];
+  readonly scheduleK1s?: readonly IndividualK1[];
+  readonly qbiLossCarryforwardCents?: Cents;
   readonly form8582?: Form8582Input;
   readonly form6781?: Form6781Input;
+  readonly investmentAdjustments?: import('../federal/investment-adjustments.ts').InvestmentAdjustments;
   readonly otherIncomeCents: Cents;
   readonly estimatedTaxPaymentsCents: Cents;
   readonly shortTermCapitalLossCarryforwardCents: Cents;
@@ -176,6 +192,18 @@ export interface BusinessReturnPapers extends SeparateItems {
   readonly separatelyStatedDividendsCents: Cents;
   readonly distributionsCents: Cents;
   readonly bookIncomeCents: Cents;
+  readonly bookIncomeEntered?: boolean;
+  readonly bookAdjustmentsReviewed?: boolean;
+  readonly bookAdjustmentDetails?: string;
+  readonly taxBasisBalanceSheet?: boolean;
+  readonly taxOnlyIncomeCents?: Cents;
+  readonly bookOnlyDepreciationCents?: Cents;
+  readonly bookOnlyTravelCents?: Cents;
+  readonly bookOnlyExpensesCents?: Cents;
+  readonly bookExemptInterestCents?: Cents;
+  readonly bookOnlyIncomeCents?: Cents;
+  readonly taxOnlyDepreciationCents?: Cents;
+  readonly taxOnlyDeductionsCents?: Cents;
   readonly nondeductibleExpensesCents: Cents;
   readonly owners: readonly OwnerShareInput[];
   readonly scheduleLBeginning?: ScheduleLColumnInput;
@@ -215,9 +243,19 @@ export interface InvestmentOpening {
   readonly retainedRows?: readonly string[];
 }
 
+/** Prior business openings retained for review before later-year correction. */
+export interface BusinessOpening {
+  readonly sourceYear: number;
+  readonly owners: readonly { readonly key: string; readonly values: object }[];
+  readonly scheduleL: ScheduleLColumnInput | undefined;
+  readonly m2: object;
+  readonly assets: readonly WorkspaceAsset[];
+}
+
 /** Complete persisted working return. */
 export interface ReturnWorkspace {
   readonly investmentOpening?: InvestmentOpening;
+  readonly businessOpening?: BusinessOpening;
   /** A later year opened for corrections must not report stale totals. */
   readonly openingReviewWarning?: string;
   readonly returnId?: string;
@@ -240,6 +278,8 @@ export interface ReturnWorkspace {
   readonly assets: readonly WorkspaceAsset[];
   readonly dispositions: readonly WorkspaceDisposition[];
   readonly accounts: readonly WorkspaceAccount[];
+  /** Statement evidence belongs to the current year, separate from carried account openings. */
+  readonly cashStatements?: readonly { readonly accountId: string; readonly closingCents: Cents }[];
   readonly lots: readonly WorkspaceLot[];
   readonly activity: readonly WorkspaceActivity[];
   readonly takeover: PriorYearTakeover | null;

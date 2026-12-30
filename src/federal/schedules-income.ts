@@ -2,13 +2,15 @@
  * Federal Income Schedules: Schedule B, Schedule C (+ Form 4562), Schedule D / Form 8949,
  * Schedule E (Rentals & K-1s), and Form 8606 (Nondeductible IRA Basis).
  */
-import { clampMinZero, sumCents, type Cents } from '../core/money.ts';
+import { fail } from '../core/errors.ts';
+import { assertCents, clampMinZero, sumCents, type Cents } from '../core/money.ts';
 import type { FederalTaxPack } from '../tax-packs/types.ts';
 import { computeForm6781, type Form6781Result } from './form-6781.ts';
 import type {
   FixedAssetDepreciationInput,
   Form1040Input,
   Form8606Input,
+  ScheduleK1Input,
 } from './types.ts';
 import { detectWashSales, type Form8949AdjustedRow } from './wash-sales.ts';
 import { computeScheduleF } from './schedule-f.ts';
@@ -85,6 +87,16 @@ function sumOptional<T>(items: readonly T[] | undefined, getter: (item: T) => Ce
   return sumCents(items.map((x) => getter(x) ?? 0));
 }
 
+/** Older K-1 records only stored the qualified portion, which must also reach line 3b. */
+function k1OrdinaryDividends(k1: ScheduleK1Input): Cents {
+  const qualified = assertCents(k1.qualifiedDividendsCents ?? 0, 'Qualified K-1 dividends');
+  const total = assertCents(k1.ordinaryDividendsCents ?? qualified, 'Ordinary K-1 dividends');
+  if (qualified < 0 || total < qualified) {
+    fail('INVALID_INPUT', 'Enter nonnegative K-1 dividends. Include qualified dividends in the ordinary total.');
+  }
+  return total;
+}
+
 /** Operation `computeScheduleB`. */
 export function computeScheduleB(input: Form1040Input): ScheduleBResult {
   return {
@@ -94,7 +106,10 @@ export function computeScheduleB(input: Form1040Input): ScheduleBResult {
     taxExemptInterestCents:
       sumOptional(input.forms1099Int, (i) => i.taxExemptInterestCents) +
       sumOptional(input.scheduleK1s, (k) => k.taxExemptInterestCents),
-    ordinaryDividendsCents: sumOptional(input.forms1099Div, (d) => d.ordinaryDividendsCents),
+    ordinaryDividendsCents: sumCents([
+      sumOptional(input.forms1099Div, (d) => d.ordinaryDividendsCents),
+      sumOptional(input.scheduleK1s, k1OrdinaryDividends),
+    ]),
     qualifiedDividendsCents:
       sumOptional(input.forms1099Div, (d) => d.qualifiedDividendsCents) +
       sumOptional(input.scheduleK1s, (k) => k.qualifiedDividendsCents),
@@ -133,17 +148,26 @@ function section1256Long(form6781: Form6781Result | null): Cents {
   return form6781 === null ? 0 : form6781.longTermCents;
 }
 
+/** K-1 net gains go directly to Schedule D lines 5 and 12 without creating sales on Form 8949. */
+export function k1CapitalTotals(input: Form1040Input) {
+  return {
+    shortK1: sumOptional(input.scheduleK1s, k => k.shortTermGainCents),
+    longK1: sumOptional(input.scheduleK1s, k => k.longTermGainCents),
+  };
+}
+
 /** Operation `computeScheduleD`. */
 export function computeScheduleD(input: Form1040Input, pack: FederalTaxPack, capGainDistCents: Cents): ScheduleDResult {
-  const washed = detectWashSales(input.forms1099B, input.openSecurityLots);
+  const washed = detectWashSales(input.forms1099B, input.openSecurityLots, input.retirementSales);
   const rows = washed.rows;
   const form6781 = computeForm6781(input.form6781);
   const priorSt = input.priorYearSaly?.shortTermCapitalLossCarryforwardCents ?? 0;
   const priorLt = input.priorYearSaly?.longTermCapitalLossCarryforwardCents ?? 0;
   const stCurrent = sumCents(rows.filter((r) => r.term === 'short').map((r) => r.gainOrLossCents)) + section1256Short(form6781);
   const ltCurrent = sumCents(rows.filter((r) => r.term === 'long').map((r) => r.gainOrLossCents)) + capGainDistCents + section1256Long(form6781);
-  const netShortTermCents = stCurrent - priorSt;
-  const netLongTermCents = ltCurrent - priorLt;
+  const { shortK1, longK1 } = k1CapitalTotals(input);
+  const netShortTermCents = sumCents([stCurrent, shortK1, -priorSt]);
+  const netLongTermCents = sumCents([ltCurrent, longK1, -priorLt]);
   const combinedGainOrLossCents = netShortTermCents + netLongTermCents;
   const lossLimit = input.filingStatus === 'mfs' ? pack.capitalLossLimitMfsCents : pack.capitalLossLimitDefaultCents;
   const extras = {

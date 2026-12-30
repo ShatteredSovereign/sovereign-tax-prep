@@ -1,8 +1,10 @@
 /**
  * Federal Individual (Form 1040) & Business (1120-S, 1065, 1120) Input/Output Models.
  */
-import type { Form1099B, OpenSecurityLotInput } from './investment-types.ts';
-export type { Form1099B, OpenSecurityLotInput } from './investment-types.ts';
+import type { ScheduleK1Input, SecurityPositions } from './investment-types.ts';
+import type { Form8582Result } from './passive-types.ts';
+import type { Form8959Result, MedicareWages } from './form-8959.ts';
+export type { Form1099B, OpenSecurityLotInput, RetirementSale, ScheduleK1Input } from './investment-types.ts';
 import type { Cents } from '../core/money.ts';
 import type { FilingStatus, FormPackMeta, TaxYear } from '../tax-packs/types.ts';
 import type { ScheduleFInput } from './schedule-f.ts';
@@ -63,13 +65,12 @@ export interface DependentInput {
 }
 
 /** Type `W2Input`. */
-export interface W2Input {
+export interface W2Input extends MedicareWages {
   readonly employerName: string;
   readonly employerEin: string;
   readonly wagesCents: Cents;
   readonly federalWithheldCents: Cents;
   readonly socialSecurityWagesCents: Cents;
-  readonly medicareWagesCents: Cents;
   readonly stateCode?: string;
   readonly stateWagesCents?: Cents;
   readonly stateWithheldCents?: Cents;
@@ -109,22 +110,6 @@ export interface Form1099R {
   readonly taxableAmountCents: Cents;
   readonly isIraDistribution?: boolean;
   readonly federalWithheldCents?: Cents;
-}
-
-/** Type `ScheduleK1Input`. */
-export interface ScheduleK1Input {
-  readonly entityName: string;
-  readonly entityEin: string;
-  readonly entityType: '1120-S' | '1065' | '1041';
-  readonly ordinaryBusinessIncomeCents: Cents;
-  readonly netRentalIncomeCents?: Cents;
-  readonly interestIncomeCents?: Cents;
-  readonly taxExemptInterestCents?: Cents;
-  readonly qualifiedDividendsCents?: Cents;
-  readonly qbiEligibleCents?: Cents;
-  readonly selfEmploymentEarningsCents?: Cents;
-  /** When true, the K-1 is a passive activity subject to Form 8582. */
-  readonly passiveActivity?: boolean;
 }
 
 /** Type `Form5498Input`. */
@@ -186,11 +171,15 @@ export interface ScheduleEPropertyInput {
   readonly passiveActivity?: boolean;
   /** Active participation in rental real estate; defaults to true when the rental is passive. */
   readonly activeParticipation?: boolean;
+  /** Included in total prior suspended losses. Participation in the loss year must be supported. */
+  readonly priorActiveRentalLossCents?: Cents;
 }
 
 /** Form 8582 optional overrides. */
 export interface Form8582Input {
   readonly priorYearSuspendedLossCents?: Cents;
+  /** Part II K-1 portion of the prior total. The rest belongs to directly held rentals. */
+  readonly priorK1LossCents?: Cents;
   readonly magiCents?: Cents;
   readonly marriedFilingSeparatelyLivedApart?: boolean;
 }
@@ -230,7 +219,8 @@ export interface PriorYearSalyInfo {
 }
 
 /** Type `Form1040Input`. */
-export interface Form1040Input {
+export interface Form1040Input extends SecurityPositions {
+  readonly investmentAdjustments?: import('./investment-adjustments.ts').InvestmentAdjustments;
   readonly taxYear: TaxYear;
   readonly filingStatus: FilingStatus;
   readonly filingMode: FilingMode;
@@ -242,8 +232,6 @@ export interface Form1040Input {
   readonly w2s?: readonly W2Input[];
   readonly forms1099Int?: readonly Form1099Int[];
   readonly forms1099Div?: readonly Form1099Div[];
-  readonly forms1099B?: readonly Form1099B[];
-  readonly openSecurityLots?: readonly OpenSecurityLotInput[];
   readonly forms1099Nec?: readonly Form1099Nec[];
   readonly forms1099R?: readonly Form1099R[];
   readonly scheduleK1s?: readonly ScheduleK1Input[];
@@ -337,6 +325,7 @@ export interface Form1040Result {
   readonly selfEmploymentTaxCents: Cents;
   readonly niitCents: Cents;
   readonly additionalMedicareTaxCents: Cents; readonly amtCents: Cents;
+  readonly form8959?: Form8959Result;
   readonly schedule2OtherTaxesCents: Cents;
   readonly totalTaxBeforeCreditsCents: Cents;
   readonly childTaxCreditNonrefundableCents: Cents;
@@ -353,6 +342,7 @@ export interface Form1040Result {
   readonly amountOwedCents: Cents;
   readonly form4562TotalDepreciationCents: Cents;
   readonly form8582DisallowedLossCents: Cents;
+  readonly form8582?: Form8582Result | null;
   readonly form6781ShortTermCents: Cents;
   readonly form6781LongTermCents: Cents;
   readonly washSaleDisallowedCents: Cents;

@@ -2,7 +2,9 @@
  * Form 4797 disposition: amount realized minus adjusted basis.
  * Section 1245 recapture is ordinary to the extent of depreciation allowed.
  */
-import { assertCents, clampMinZero, type Cents } from '../core/money.ts';
+import { assertCents, type Cents } from '../core/money.ts';
+import { fail } from '../core/errors.ts';
+import { nonnegative } from './separate-items.ts';
 
 /** One business-property sale. */
 export interface Form4797DispositionInput {
@@ -23,9 +25,10 @@ export interface Form4797DispositionResult {
 
 /** Compute §1245 recapture and remaining gain for one disposition. */
 export function computeForm4797Disposition(input: Form4797DispositionInput): Form4797DispositionResult {
-  const proceeds = assertCents(input.proceedsCents, 'proceedsCents');
-  const cost = assertCents(input.costCents, 'costCents');
-  const accum = clampMinZero(assertCents(input.accumulatedDepreciationCents, 'accumulatedDepreciationCents'));
+  const proceeds = nonnegative(input.proceedsCents, 'Sale proceeds');
+  const cost = nonnegative(input.costCents, 'Cost');
+  const accum = nonnegative(input.accumulatedDepreciationCents, 'Accumulated depreciation');
+  if (accum > cost) fail('INVALID_INPUT', 'Accumulated depreciation exceeds the asset cost.');
   const adjustedBasisCents = cost - accum;
   const totalGainCents = proceeds - adjustedBasisCents;
   const ordinaryRecaptureCents = totalGainCents > 0 ? Math.min(totalGainCents, accum) : 0;

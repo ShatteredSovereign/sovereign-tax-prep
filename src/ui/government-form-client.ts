@@ -2,6 +2,8 @@
  * Browser script for the Government Form workstation, split-pane drill-down,
  * pop-out BroadcastChannel sync, PY compare, Form 1116, mapping, and LOS.
  */
+import { FORM_YEAR_CLIENT } from './irs-form-1040-html.ts';
+
 const GF_CORE_JS = `
   var gfState = { data: null, formId: '1040', boxId: null, workpaperId: null, sourceId: null, split: false, tokens: [], mappings: [] };
   var gfChannel = null;
@@ -44,7 +46,7 @@ const GF_IRS_JS = `
     f1065: 'Form 1065', f1065K: 'Schedule K', f1065L: 'Schedule L', f1065M1: 'Schedule M-1', f1065M2: 'Schedule M-2', f1065K1: 'Schedule K-1', partnerBasis: 'Partner Outside Basis',
     'wp-identity': 'Identity', 'wp-w2': 'W-2 / wages', 'wp-schc': 'Schedule C workpaper', 'wp-sche': 'Schedule E workpaper',
     'wp-4562': 'Form 4562 assets', 'wp-4797': 'Form 4797 sales', 'wp-invest': 'Brokerage / crypto',
-    'wp-8582': 'Form 8582 inputs', 'wp-biz': 'Business amounts', 'wp-schl': 'Schedule L workpaper',
+    'wp-k1': 'Schedule K-1 received', 'wp-8582': 'Form 8582 inputs', 'wp-biz': 'Business amounts', 'wp-schl': 'Schedule L workpaper',
     'wp-owner': 'Owners and basis', 'wp-takeover': 'Prior-year takeover', 'wp-tieout': 'Internal checks',
     los: 'Oil & Gas LOS', statements: 'Non-Standard Statements', 'cpa-queue': 'CPA Review Queue'
   };
@@ -98,8 +100,10 @@ const GF_IRS_JS = `
     if (std) std.innerHTML = '<strong>Standard Deduction</strong> Someone can claim: '
       + gfCheckHtml(!!face.claimedAsDependent, 'You as a dependent') + ' '
       + gfCheckHtml(!!face.spouseClaimedAsDependent, 'Your spouse as a dependent')
-      + '. Age/Blindness: ' + gfCheckHtml(!!t.bornBeforeJan2Cutoff, 'You: Were born before January 2, 1961')
-      + ' ' + gfCheckHtml(!!t.blind, 'Are blind');
+      + '. Age/Blindness: ' + gfCheckHtml(!!t.bornBeforeJan2Cutoff, 'You were born before January 2, ' + face.seniorCutoff)
+      + ' ' + gfCheckHtml(!!t.blind, 'Are blind')
+      + (!face.spouse ? '' : ' ' + gfCheckHtml(face.spouse.bornBeforeJan2Cutoff, 'Spouse was born before January 2, ' + face.seniorCutoff)
+        + ' ' + gfCheckHtml(face.spouse.blind, 'Spouse is blind'));
     var body = document.getElementById('irs-deps-body');
     if (!body) return;
     var rows = (face.dependents || []).slice(0, 4);
@@ -140,10 +144,23 @@ const GF_IRS_JS = `
       if (box) row.querySelector('.lbl').textContent = box.label;
     });
   }
+  function gfTaxLayout(year) {
+    var edition = year >= 2026 ? 'split' : 'combined';
+    document.querySelectorAll('#gf-boxes [data-tax-edition]').forEach(function (root) {
+      if (root.dataset.taxEdition === edition) return;
+      var alternate = root.nextElementSibling.content;
+      var current = Array.from(root.childNodes);
+      root.replaceChildren(...Array.from(alternate.childNodes));
+      alternate.replaceChildren(...current);
+      root.dataset.taxEdition = edition;
+      gfBindAmountBoxes(root);
+    });
+  }
   function gfFillAmounts() {
     var showPy = gfShowPy();
     var year = gfState.data.workspace ? gfState.data.workspace.taxYear : gfState.data.returnFace && gfState.data.returnFace.taxYear;
     gfDepreciationLines(year);
+    gfTaxLayout(year);
     document.querySelectorAll('.irs-sheet').forEach(function (sheet) {
       var beginning = sheet.classList.contains('irs-boy-eoy');
       var hasPrior = Array.from(sheet.querySelectorAll('[data-py]')).some(function (cell) {
@@ -162,13 +179,7 @@ const GF_IRS_JS = `
       el.classList.toggle('unsupported', !box || !!box.unsupported);
     });
     if (typeof gfScheduleAnswers === 'function') gfScheduleAnswers();
-    if (year) document.querySelectorAll('.irs-year,.irs-tax-year,.irs-year-span,.irs-page2-head span:first-child,.irs-page-break,.irs-foot span:last-child,[data-box-row="1040:26"] .lbl,.irs-q').forEach(function (el) {
-      Array.from(el.childNodes).forEach(function (node) {
-        if (node.nodeType !== 3) return;
-        if (!node.originalYearText) node.originalYearText = node.textContent;
-        node.textContent = node.originalYearText.replace(/2025|2024/g, function (value) { return String(value === '2025' ? year : year - 1); });
-      });
-    });
+    gfApplyFormYear(gfState.data.returnFace, gfState.data.boxes);
     document.querySelectorAll('.irs-py[data-py]').forEach(function (el) {
       var box = gfFindBox(el.getAttribute('data-py'));
       var sheet = el.closest('.irs-sheet');
@@ -217,8 +228,10 @@ const GF_IRS_JS = `
     gfPaintNav();
     gfBroadcast({ type: 'form', formId: formId });
   }
-  function gfBindAmountBoxes() {
-    document.querySelectorAll('.irs-amt[data-box]').forEach(function (el) {
+  function gfBindAmountBoxes(scope) {
+    (scope || document).querySelectorAll('.irs-amt[data-box]').forEach(function (el) {
+      if (el.gfBound) return;
+      el.gfBound = true;
       el.addEventListener('dblclick', function (ev) {
         ev.preventDefault();
         gfOpenBox(el.getAttribute('data-box'));
@@ -230,6 +243,14 @@ const GF_IRS_JS = `
     });
   }
   function gfFillSheetYear(root, py) {
+    if (py) {
+      root.querySelectorAll('[data-medicare-note]').forEach(function (note) { note.hidden = true; });
+      root.querySelectorAll('[data-basis-ratio],[data-basis-gain],[data-basis-column]').forEach(function (el) {
+        el.textContent = '—';
+      });
+      var supporting = root.querySelectorAll('[data-basis-note],[data-account-check],[data-book-explanation],[data-capital-explanation]');
+      supporting.forEach(function (el, index) { el.textContent = index ? '' : 'Prior-year supporting details are unavailable.'; });
+    }
     root.querySelectorAll('.irs-amt[data-box]').forEach(function (el) {
       var box = gfFindBox(el.getAttribute('data-box'));
       if (!box) { el.textContent = el.closest('[data-full-form]') ? 'Unsupported' : ''; return; }
@@ -307,6 +328,13 @@ const GF_DRILL_JS = `
     gfOpenDrawer();
     var detail = document.getElementById('gf-detail');
     var title = document.getElementById('gf-detail-title');
+    if (b.unsupported) {
+      if (title) title.textContent = (GF_TITLES[b.formId] || 'Form') + ' · ' + b.line;
+      if (detail) detail.textContent = b.boxId === '1040:25c'
+        ? 'Enter Boxes 5 and 6 on each W-2 to reconcile Additional Medicare withholding on Form 8959.'
+        : b.label + ' is unsupported. Check this line separately. The estimate excludes this item.';
+      return;
+    }
     if (b.drillDown.kind === 'source') {
       gfState.sourceId = (b.drillDown.sources[0] || {}).sourceId || null;
       gfState.workpaperId = null;
@@ -315,7 +343,7 @@ const GF_DRILL_JS = `
     } else {
       gfState.workpaperId = b.drillDown.workpaperId;
       var wp = ((gfState.data && gfState.data.workpapers) || []).filter(function (w) { return w.workpaperId === gfState.workpaperId; })[0];
-      if (title) title.textContent = 'Glass-Box Workpaper · ' + b.formId + ' ' + b.line;
+      if (title) title.textContent = 'Workpaper · ' + (GF_TITLES[b.formId] || 'Form') + ' ' + b.line;
       if (detail) detail.innerHTML = gfRenderWorkpaper(wp);
       gfBindWorkpaperActions(wp);
     }
@@ -425,6 +453,7 @@ const GF_SIDE_JS = `
 /** Inline client script for the Government Form workstation. */
 export const GOVERNMENT_FORM_CLIENT_SCRIPT = [
   GF_CORE_JS,
+  FORM_YEAR_CLIENT,
   GF_IRS_JS,
   GF_DRILL_JS,
   GF_ACTIONS_JS,
