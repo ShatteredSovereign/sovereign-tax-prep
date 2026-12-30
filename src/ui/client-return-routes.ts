@@ -124,6 +124,9 @@ function appendBasisRows(rows: ClientReturnDisplayRow[], res: BusinessReturnResu
       row('Form 7203', '31', `Ending Debt Basis (${f.ownerName})`, f.endingDebtBasisCents),
       row('Form 7203', 'CF', `Suspended Loss Carryforward (${f.ownerName})`, f.suspendedLossCarryforwardCents),
     );
+    if (f.excessDistributionGainCents > 0) {
+      rows.push(row('Form 7203', '16d', `Excess Distribution Capital Gain (${f.ownerName})`, f.excessDistributionGainCents));
+    }
   }
   for (const p of res.partnerBasis) {
     rows.push(

@@ -137,10 +137,14 @@ export function computeForm7203ForOwner(
     aepShareForOwner(m2, owner.ownershipBps),
   );
   const afterDist = clampMinZero(stockBasisBeforeDistributionsCents - split.nontaxableDistributionsCents);
-  const nondedApplied = Math.min(afterDist, nondeductibleExpensesCents);
-  const afterNonded = afterDist - nondedApplied;
+  const nondedStock = Math.min(afterDist, nondeductibleExpensesCents);
+  const afterNonded = afterDist - nondedStock;
+  // IRC §1367(b)(2)(A): nondeductible expenses exceeding remaining stock basis reduce debt basis (not below zero).
+  const nondedDebt = Math.min(restored.restoredDebtCents, nondeductibleExpensesCents - nondedStock);
+  const nondedApplied = nondedStock + nondedDebt;
+  const debtAfterNonded = restored.restoredDebtCents - nondedDebt;
   const priorSuspended = owner.priorYearSuspendedLossCents ?? 0;
-  const losses = applyLosses(afterNonded, restored.restoredDebtCents, deductibleLossItems(k1, priorSuspended));
+  const losses = applyLosses(afterNonded, debtAfterNonded, deductibleLossItems(k1, priorSuspended));
   const repayments = owner.shareholderLoanRepaymentsCents ?? 0;
   return {
     ownerName: owner.name,
