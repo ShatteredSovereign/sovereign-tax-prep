@@ -11,6 +11,7 @@ import { worksheetRoutes } from './worksheet-routes.ts';
 import { workspaceRoutes } from './workspace-routes.ts';
 import { planningRoutes } from './planning-routes.ts';
 import { governmentFormRoutes } from './government-form-routes.ts';
+import { clientReturnRoutes } from './client-return-routes.ts';
 
 type RouteHandler = (req: IncomingMessage, res: ServerResponse, dataDir: string) => Promise<void>;
 
@@ -30,6 +31,7 @@ export function buildUiRoutes(deps: ComplianceRouteDeps, runtime: UiRuntime): Re
     ...workspaceRoutes(deps),
     ...worksheetRoutes(deps),
     ...governmentFormRoutes(deps),
+    ...clientReturnRoutes(deps),
     ...whatsNewRoutes(deps),
     ...licenseRoutes(licenseDeps, runtime),
   ]);

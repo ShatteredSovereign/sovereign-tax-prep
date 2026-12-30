@@ -11,7 +11,7 @@ import {
 } from './brand.ts';
 import { renderClientScript } from './client-script.ts';
 import { renderStylesheet } from './styles.ts';
-import { renderGovernmentFormPanelHtml, renderPlanningPanelsHtml, renderWorksheetsPanelHtml } from './worksheet-panel.ts';
+import { renderClientReturnPanelHtml, renderGovernmentFormPanelHtml, renderPlanningPanelsHtml, renderWorksheetsPanelHtml } from './worksheet-panel.ts';
 import type { EvaluatedEsignPacket, PacketStatusBadge, WorkspaceSnapshot } from './workspace-store.ts';
 import { renderWhatsNewBanner, type WhatsNewView } from './whats-new-panel.ts';
 import { renderEntityProfilePanelHtml } from './entity-profile-panel.ts';
@@ -270,6 +270,7 @@ export function renderWebUiHtml(
     '<button type="button" class="tab" data-tab="esign">Form 8879 &amp; E-Sign Packets</button>',
     '<button type="button" class="tab" data-tab="entity">Entity Profile</button>',
     '<button type="button" class="tab" data-tab="govform">Government Form Workstation</button>',
+    '<button type="button" class="tab" data-tab="clientreturn">Client Return &amp; Tax Packet</button>',
     '<button type="button" class="tab" data-tab="compute">Quick Compute (1040 + State)</button>',
     '<button type="button" class="tab" data-tab="package">Delivery Package</button>',
     '<button type="button" class="tab" data-tab="whatif">What-If Tax Planning</button>',
@@ -282,6 +283,7 @@ export function renderWebUiHtml(
     renderEsignPanel(snapshot),
     renderEntityProfilePanelHtml(),
     renderGovernmentFormPanelHtml(),
+    renderClientReturnPanelHtml(),
     COMPUTE_PANEL_HTML,
     renderPlanningPanelsHtml(),
     renderWorksheetsPanelHtml(),

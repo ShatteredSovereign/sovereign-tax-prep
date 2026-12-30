@@ -10,6 +10,7 @@
  */
 export { renderPlanningPanelsHtml } from './planning-panels.ts';
 export { renderGovernmentFormPanelHtml } from './government-form-panel.ts';
+export { renderClientReturnPanelHtml } from './client-return-panel.ts';
 
 /** Render the Glass-Box Calculation Worksheets & Override Audit HTML panel. */
 export function renderWorksheetsPanelHtml(): string {
