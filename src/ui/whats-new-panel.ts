@@ -40,9 +40,10 @@ export function buildWhatsNewView(dataDir: string): WhatsNewView {
   const from = readLastSeenVersion(statePath) ?? '0.0.0';
   const markdown = loadChangelog(facts.root);
   const delta = computeChangelogDelta(markdown, from, version);
-  const text = changelogDeltaHasNotes(delta)
-    ? formatChangelogDelta(delta, 'text').trimEnd()
-    : `What's New (v${version})\n\nNo documented changes in this range.`;
+  if (!changelogDeltaHasNotes(delta)) {
+    return { show: false, version, text: '' };
+  }
+  const text = formatChangelogDelta(delta, 'text').trimEnd();
   return { show: true, version, text };
 }
 
