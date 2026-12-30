@@ -148,6 +148,39 @@ describe('Form 1120-S / 1065 Schedule L, M-2, basis, and K-1 Phase 2 fixes', () 
     assert.equal(restored.form7203[0]?.endingDebtBasisCents, dollars(5_000));
   });
 
+  it('reduces Form 7203 debt basis for nondeductible expenses after distributions exhaust stock basis (§1367(b)(2)(A))', () => {
+    const res = computeForm1120S({
+      taxYear: 2026,
+      entityName: 'Cascade AI Labs Inc.',
+      ein: '87-2201491',
+      grossReceiptsCents: 50518599,
+      returnsAndAllowancesCents: 373584,
+      officerCompensationCents: 10468040,
+      salariesAndWagesCents: 12739060,
+      rentExpenseCents: 2560000,
+      otherDeductionsCents: 17033486,
+      nondeductibleExpensesCents: 107060,
+      distributionsCents: 12974250,
+      owners: [
+        {
+          name: 'Founder Shareholder',
+          tin: '123-45-6789',
+          ownershipBps: 10_000,
+          beginningStockBasisCents: 2306590,
+          beginningDebtBasisCents: 0,
+          shareholderLoanAdvancesCents: 1200000,
+        },
+      ],
+      scheduleM2: { beginningAaaCents: 456590 },
+    });
+    const row = res.form7203[0];
+    assert.ok(row);
+    assert.equal(row.endingStockBasisCents, 0);
+    assert.equal(row.excessDistributionGainCents, 3323231);
+    assert.equal(row.nondeductibleExpensesCents, 107060);
+    assert.equal(row.endingDebtBasisCents, 1092940);
+  });
+
   it('tracks §705/§752 partner basis, §731 gain, and §704(d) suspended losses', () => {
     const res = computeForm1065({
       taxYear: 2025,
