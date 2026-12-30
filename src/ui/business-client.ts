@@ -2,6 +2,7 @@
 import { FIRST_LOSS_LINE } from '../federal/business-types.ts';
 import { escapeHtml } from './brand.ts';
 import { FORM_7203_LINES } from './irs-form-lines-invest.ts';
+import { OFFICER_CLIENT } from './officer-client.ts';
 
 /** Every owner-specific form gets the same selection control. */
 export function ownerPicker(): string {
@@ -44,18 +45,28 @@ export function basisPages(linesHtml: (form: string, title: string, rows: typeof
 }
 
 /** Bind ordinary business dollar fields and display the current owner's schedules. */
-export const BUSINESS_CLIENT = `
+export const BUSINESS_CLIENT = OFFICER_CLIENT + `
+  function rwOpeningMessage(ws) {
+    var alerts = [ws.openingReviewWarning];
+    var warnings = ws.businessOpening && ws.businessOpening.warnings;
+    if (ws.form === '1120-S' && warnings && warnings.length) {
+      alerts.push('Review the prior close before relying on these opening balances. ' + warnings.join(' '));
+    }
+    return alerts.filter(Boolean).join(' ');
+  }
   function rwReadFields(sheet, body) {
     document.querySelectorAll('[data-form-sheet="' + sheet + '"] input[data-dollar]').forEach(function (field) {
       if (!field.disabled) body[field.name] = field.value;
     });
     return body;
   }
-  function rwWriteFields(sheet, values) {
+  function rwWriteFields(sheet, values, shareholder) {
     document.querySelectorAll('[data-form-sheet="' + sheet + '"] input[data-dollar]').forEach(function (field) {
       var key = field.dataset.dollar;
       var value = Object.prototype.hasOwnProperty.call(values, key) ? values[key] : null;
       var showZero = (key === 'depreciationForm4562Cents' && values.depreciationOverride) ||
+        (key === 'distributionsCents' && shareholder) ||
+        (key === 'officerCompensationCents' && values.officerCompensationEntered) ||
         (key === 'bookIncomeCents' && values.bookIncomeEntered) ||
         ['beginningStockBasisCents','beginningDebtBasisCents','beginningOutsideBasisCents','beginningLoanBalanceCents','beginningTaxCapitalCents'].includes(key);
       field.value = value == null || (value === 0 && !showZero) ? '' : gfMoney(value).replace('$', '');
@@ -87,7 +98,7 @@ export const BUSINESS_CLIENT = `
     (owner.suspendedLossesByLine || [owner.priorYearSuspendedLossCents]).forEach(function (value, i) {
       values['carry' + (${FIRST_LOSS_LINE} + i)] = value;
     });
-    rwWriteFields('wp-owner', values);
+    rwWriteFields('wp-owner', values, ws.form === '1120-S');
   }
   function rwPaintOwnerPickers(ws) {
     var options = ws.business.owners.map(function (owner, index) {
@@ -122,11 +133,14 @@ export const BUSINESS_CLIENT = `
     var note = document.querySelector('[data-basis-note]');
     var complete = principal && basis && !principal.unsupported && !basis.unsupported;
     if (note) note.textContent = complete ? '' : 'Enter basis for the selected owner and verify total ownership is 100%.';
+    var skipped = gfFindBox('f7203:11');
+    if (note && skipped && skipped.notApplicable) note.textContent = skipped.irsCitation;
     if (ratio) ratio.textContent = complete && principal.columns.finalCents
       ? (basis.columns.finalCents / principal.columns.finalCents).toFixed(6) : '—';
     document.querySelectorAll('[data-loss-row]').forEach(function (row) {
       var box = gfFindBox('f7203:' + row.dataset.lossRow);
       row.querySelectorAll('[data-basis-column]').forEach(function (cell) {
+        if (skipped && skipped.notApplicable && cell.dataset.basisColumn === 'stock') { cell.textContent = ''; return; }
         var value = box && box.lossColumns && box.lossColumns[cell.dataset.basisColumn];
         cell.textContent = gfMoney(value);
       });
@@ -137,6 +151,10 @@ export const BUSINESS_CLIENT = `
     document.getElementById('rw-book-reviewed').checked = !!business.bookAdjustmentsReviewed;
     document.getElementById('rw-tax-basis').checked = !!business.taxBasisBalanceSheet;
     document.getElementById('rw-book-detail').value = business.bookAdjustmentDetails || '';
+    document.getElementById('rw-equity-reason').value = business.retainedEarningsExplanation || '';
+    document.querySelectorAll('#gf-boxes [data-equity-reason]').forEach(function (el) {
+      el.textContent = business.retainedEarningsAdjustmentCents ? business.retainedEarningsExplanation || '' : '';
+    });
     var owner = business.owners[business.selectedOwner || 0] || {};
     document.querySelectorAll('#gf-boxes [data-book-explanation]').forEach(function (el) { el.textContent = business.bookAdjustmentDetails || ''; });
     var capital = document.querySelector('#gf-boxes [data-capital-explanation]');
@@ -150,10 +168,18 @@ export const BUSINESS_CLIENT = `
     document.querySelectorAll('[data-account-check]').forEach(function (el) {
       if (el.closest('#gf-compare')) return;
       var item = checks.find(function (c) { return c.checkId === el.dataset.accountCheck; });
-      el.textContent = item ? item.label + ' · ' + (item.passed ? 'Agrees. ' : 'Review. ') + item.detail : '';
+      if (!item && ws.form === '1120-S' && el.dataset.accountCheck === 'officer-compensation') {
+        item = checks.find(function (c) { return c.checkId === 'draft'; });
+      }
+      if (!item && el.dataset.accountCheck === 'depreciation-register') {
+        item = checks.find(function (c) { return c.checkId === 'draft' && /depreciation override/i.test(c.detail); });
+      }
+      var status = item && item.applies ? (item.passed ? 'Agrees. ' : 'Review. ') : '';
+      el.textContent = item ? item.label + ' · ' + status + item.detail : '';
     });
   }
   function rwPaintBusiness(ws) {
+    rwPaintOfficers(ws);
     if (!ws.business || ws.form === '1040') return;
     document.querySelectorAll('[data-for-return]').forEach(function (el) {
       var hide = el.dataset.forReturn !== ws.form;
@@ -172,10 +198,11 @@ export const BUSINESS_CLIENT = `
     if (typeof gfFindBox === 'function') { rwPaintBasis(); rwPaintAccounts(ws); }
   }
   function rwBindBusiness() {
+    rwBindOfficers();
     rwBind('rw-save-biz', function () {
       rwBusinessAction(rwReadFields('wp-biz', {
         action: 'business', bookReviewed: rwChecked('rw-book-reviewed'),
-        taxBasis: rwChecked('rw-tax-basis'), bookDetails: rwVal('rw-book-detail')
+        taxBasis: rwChecked('rw-tax-basis'), bookDetails: rwVal('rw-book-detail'), equityReason: rwVal('rw-equity-reason')
       }), 'rw-biz-error');
     });
     rwBind('rw-save-l', function () {

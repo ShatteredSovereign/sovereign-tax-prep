@@ -50,7 +50,10 @@ describe('Form 1040 year changes and tax sequencing', () => {
       assert.equal(lines.get('6b')?.unsupported, true);
       assert.equal(lines.has('12f'), year === 2026);
       if (year === 2026) {
-        for (const id of ['12f', '24b', '24c']) assert.equal(lines.get(id)?.unsupported, true);
+        for (const id of ['12f', '24b', '32b']) assert.equal(lines.get(id)?.unsupported, true);
+        assert.equal(lines.get('24c')?.estimate, true);
+        assert.equal(lines.get('24c')?.columns.finalCents, lines.get('24')?.columns.finalCents);
+        assert.equal(lines.get('32c')?.estimate, true);
         assert.equal(lines.get('32c')?.columns.finalCents, 0);
       }
     }

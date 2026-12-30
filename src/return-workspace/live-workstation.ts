@@ -23,7 +23,10 @@ const REPLACED_FORMS: ReadonlySet<GovernmentFormId> = new Set([
   'f4562', 'f4797', 'f8582', 'f8949', 'f6781',
 ]);
 
-type Sheets = GovernmentFormWorkstation & { readonly dispositions: readonly DispositionRow[] };
+type Sheets = GovernmentFormWorkstation & {
+  readonly dispositions: readonly DispositionRow[];
+  readonly itemizedReview?: Pick<Form1040Result, 'itemizedDetails' | 'standardDeductionCents' | 'deductionUsed'>;
+};
 
 function papersForSupportedLines(boxes: readonly GovernmentFormBox[]) {
   return boxes.filter((box) => !box.unsupported).map(workpaperForBox).filter((wp) => wp !== null);
@@ -58,7 +61,7 @@ function sheetsWithout1040(workspace: ReturnWorkspace, result: unknown): Sheets 
     payerTemplates: [],
     showPyColumn: false,
     returnFace: buildReturnFace({
-      ...workspace.individual, taxYear,
+      ...workspace.individual, taxYear, w2s: [],
       reportableDigitalAssetActivity: workspace.form === '1040' && hasDigitalAssetActivity(workspace),
     }),
   };
@@ -84,6 +87,10 @@ function individualSheets(workspace: ReturnWorkspace, result: Form1040Result): S
     boxes: [...built.boxes.filter((row) => !REPLACED_FORMS.has(row.formId)), ...extra],
     workpapers: [...built.workpapers.filter((wp) => !REPLACED_FORMS.has(wp.formId)), ...papersForSupportedLines(extra)],
     dispositions: dispositionRows(input),
+    itemizedReview: {
+      ...(result.itemizedDetails ? { itemizedDetails: result.itemizedDetails } : {}),
+      standardDeductionCents: result.standardDeductionCents, deductionUsed: result.deductionUsed,
+    },
   };
 }
 

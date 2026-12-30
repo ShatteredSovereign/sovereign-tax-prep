@@ -84,7 +84,10 @@ describe('Form 8582 on the return and the workpaper', () => {
     assert.equal(review.specialAllowanceCents, 400000);
     assert.equal(review.allowedPassiveLossCents, 500000);
     assert.equal(review.disallowedPassiveLossCents, 700000);
-    assert.deepEqual(review.rentalCarryovers, [{ propertyAddress: 'First', activeLossCents: 87500 }]);
+    assert.deepEqual(review.rentalCarryovers, [
+      { rentalId: 'rental-2025-1', propertyAddress: 'First', activeLossCents: 87500, otherLossCents: 0 },
+      { rentalId: 'rental-2025-2', propertyAddress: 'Other', activeLossCents: 0, otherLossCents: 612500 },
+    ]);
     assert.equal(rollForwardWorkspace(c).individual.scheduleEProperties[0]?.priorActiveRentalLossCents, 87500);
   });
 

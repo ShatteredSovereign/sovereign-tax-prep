@@ -101,8 +101,8 @@ function form8949Totals(lots: readonly DispositionRow[]): AmountMap {
   for (const part of ['I', 'II']) {
     const rows = lots.filter((lot) => lot.term === (part === 'I' ? 'short' : 'long'));
     map.set(part + '-2d', sum(rows, (lot) => lot.proceedsCents));
-    map.set(part + '-2e', sum(rows, (lot) => lot.costBasisCents));
-    map.set(part + '-2g', sum(rows, (lot) => lot.adjustmentCents));
+    map.set(part + '-2e', sum(rows, (lot) => lot.costBasisCents ?? 0));
+    map.set(part + '-2g', sum(rows, (lot) => lot.adjustmentCents ?? 0));
     map.set(part + '-2h', sum(rows, (lot) => lot.gainOrLossCents));
   }
   map.set('gain', sum(lots, (lot) => lot.gainOrLossCents));

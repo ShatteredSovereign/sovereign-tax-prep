@@ -2,6 +2,8 @@
 import { parseDollarAmountToCents } from '../core/dollars-parse.ts';
 import { fail } from '../core/errors.ts';
 import { sanitizeText } from '../core/sanitizer.ts';
+import { reviewShareholder, shareholderReviews } from '../federal/shareholder-distributions.ts';
+import type { ShareholderDistribution } from '../federal/investment-types.ts';
 import type { IndividualK1, ReturnWorkspace } from './types.ts';
 
 type Entry = Record<string, unknown>;
@@ -63,6 +65,42 @@ function portfolio(body: Entry) {
   };
 }
 
+function optionalAmount(body: Entry, key: string, label: string) {
+  return read(body, key) ? amount(body, key, label) : undefined;
+}
+
+function distribution(body: Entry, prior?: IndividualK1): ShareholderDistribution | undefined {
+  if (body['removeOwner'] === true && body['entityType'] !== '1120-S') return;
+  if (body['box16D'] === undefined) {
+    if (prior?.shareholderDistribution) fail('INVALID_INPUT', 'Review the saved shareholder distribution before changing this K-1.');
+    return;
+  }
+  return {
+    stockBasisCents: optionalAmount(body, 'stockBefore', 'Form 7203 line 5'),
+    distributionCents: optionalAmount(body, 'box16D', 'Box 16D'),
+    nondeductibleCents: optionalAmount(body, 'box16C', 'Box 16C'),
+    notePrincipalCents: optionalAmount(body, 'ownerNote', 'Direct shareholder note principal'),
+    holdingPeriod: ownerTerm(body), evidence: distributionEvidence(body), reviewed: body['ownerReviewed'] === true,
+  };
+}
+
+function ownerTerm(body: Entry) {
+  const holdingPeriod = read(body, 'holdingPeriod') || undefined;
+  if (holdingPeriod !== undefined && holdingPeriod !== 'short' && holdingPeriod !== 'long' && holdingPeriod !== 'mixed') {
+    fail('INVALID_INPUT', 'Choose the stock holding period or leave it pending.');
+  }
+  return holdingPeriod;
+}
+
+function distributionEvidence(body: Entry) {
+  const evidence = read(body, 'ownerEvidence');
+  const maxLength = 300;
+  if (evidence.length > maxLength || /(?:\d[ -]?){8}\d/.test(evidence)) {
+    fail('INVALID_INPUT', 'Enter a brief reference to the source records without tax identifiers.');
+  }
+  return evidence || undefined;
+}
+
 function k1Record(body: Entry, entryId: string, prior?: IndividualK1): IndividualK1 {
   const entityType = body['entityType'];
   if (entityType !== '1065' && entityType !== '1120-S' && entityType !== '1041') fail('INVALID_INPUT', 'Select the K-1 form type.');
@@ -72,6 +110,7 @@ function k1Record(body: Entry, entryId: string, prior?: IndividualK1): Individua
   }
   return {
     entryId, entityType, entityName: entityName(body), entityEin: savedEin(body, prior),
+    shareholderDistribution: distribution(body, prior),
     passiveActivity: classification(body['businessActivity']),
     rentalPassiveActivity: classification(body['rentalActivity']),
     ordinaryBusinessIncomeCents: amount(body, 'ordinary', 'Ordinary business income', true),
@@ -96,6 +135,12 @@ function validateIssuer(rows: IndividualK1[], index: number, row: IndividualK1):
   }
 }
 
+function validateOwner(rows: IndividualK1[], row: IndividualK1) {
+  const issue = reviewShareholder(row)?.issue;
+  if (issue && row.shareholderDistribution?.reviewed) fail('INVALID_INPUT', issue);
+  shareholderReviews(rows);
+}
+
 /** Select an existing entry by its stable key. A duplicate issuer requires a deliberate second entry. */
 export function saveIndividualK1(workspace: ReturnWorkspace, body: Entry): ReturnWorkspace {
   if (workspace.form !== '1040') fail('INVALID_INPUT', 'Open an individual return to enter Schedule K-1.');
@@ -106,6 +151,7 @@ export function saveIndividualK1(workspace: ReturnWorkspace, body: Entry): Retur
   const row = k1Record(body, id || 'k1-' + String(index + 1), rows[index]);
   if (body['separateEntry'] !== true) validateIssuer(rows, index, row);
   rows[index] = row;
+  validateOwner(rows, row);
   return {
     ...workspace, individual: { ...workspace.individual, scheduleK1s: rows },
     audit: [...workspace.audit, { at: new Date().toISOString(), actor: 'preparer', action: 'edit', detail: 'Schedule K-1 ' + row.entryId }],

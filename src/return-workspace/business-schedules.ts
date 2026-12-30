@@ -4,10 +4,11 @@
  */
 import { formatUsd, sumCents } from '../core/money.ts';
 import type { BusinessReturnResult, ScheduleM2Result } from '../federal/business-types.ts';
-import { partnerCapitalTotals } from '../federal/partner-capital.ts';
+import { netGuaranteedPayments, partnerCapitalTotals } from '../federal/partner-capital.ts';
 import { FORM_1120S_L_LINES, FORM_1120S_M1_LINES, M2_ACCOUNT_LINES } from '../ui/irs-form-lines.ts';
 import { FORM_1065_L_LINES, FORM_1065_M1_LINES, FORM_1065_M2_LINES } from '../ui/irs-form-lines-more.ts';
 import type { GovernmentFormBox } from '../workpapers/types.ts';
+import { bookTravelAndGifts } from './business-fields.ts';
 import { catalogBoxes } from './full-form-box-core.ts';
 import { scheduleLBoxes } from './full-form-l-boxes.ts';
 import type { BusinessReturnPapers, InternalCheck } from './types.ts';
@@ -17,23 +18,24 @@ function amount(value: number | undefined) {
 }
 
 function bookAdjustmentTotals(p: BusinessReturnPapers) {
+  const travel = bookTravelAndGifts(p);
   const expenses = sumCents([
-    amount(p.bookOnlyDepreciationCents), amount(p.bookOnlyTravelCents), amount(p.bookOnlyExpensesCents),
+    amount(p.bookOnlyDepreciationCents), travel, amount(p.bookOnlyExpensesCents),
   ]);
   const income = sumCents([amount(p.bookExemptInterestCents), amount(p.bookOnlyIncomeCents)]);
   const deductions = sumCents([amount(p.taxOnlyDepreciationCents), amount(p.taxOnlyDeductionsCents)]);
-  return { expenses, income, deductions };
+  return { travel, expenses, income, deductions };
 }
 
-/** 1065 M-1 line 3 excludes partner medical insurance, unlike analysis of net income. */
+/** M-1 starts from the books so omitted differences remain visible. */
 function bookAmounts(p: BusinessReturnPapers, result: BusinessReturnResult): Map<string, number> {
   const map = new Map<string, number>();
   const partnership = result.form === '1065';
-  const guaranteed = sumCents(result.k1s.map(k1 => k1.guaranteedPaymentsCents - amount(k1.partnerMedicalCents)));
+  const guaranteed = netGuaranteedPayments(result.k1s);
   if (p.bookIncomeEntered || p.bookIncomeCents !== 0) map.set('1', p.bookIncomeCents);
   if (partnership) map.set('3', guaranteed);
   if (!p.bookAdjustmentsReviewed) return map;
-  const { expenses, income, deductions } = bookAdjustmentTotals(p);
+  const { travel, expenses, income, deductions } = bookAdjustmentTotals(p);
   const taxIncome = amount(p.taxOnlyIncomeCents);
   const [expenseLine, subtotal, incomeLine, deductionLine, reductions, net] = partnership
     ? ['4', '5', '6', '7', '8', '9'] as const
@@ -41,7 +43,7 @@ function bookAmounts(p: BusinessReturnPapers, result: BusinessReturnResult): Map
   map.set('2', taxIncome);
   map.set(expenseLine, expenses);
   map.set(expenseLine + 'a', amount(p.bookOnlyDepreciationCents));
-  map.set(expenseLine + 'b', amount(p.bookOnlyTravelCents));
+  map.set(expenseLine + 'b', travel);
   map.set(incomeLine, income);
   map.set(incomeLine + 'a', amount(p.bookExemptInterestCents));
   map.set(deductionLine, deductions);
@@ -123,10 +125,31 @@ function capitalChecks(p: BusinessReturnPapers, result: BusinessReturnResult): I
   return checks;
 }
 
+/** Compare the distributed K-1 earnings to the worksheet before any ownership
+ * rounding. Rental adjustments and limited partner allocations need separate review. */
+function earningsCheck(p: BusinessReturnPapers, result: BusinessReturnResult, sale?: number): InternalCheck {
+  const label = 'Internal check · Schedule K line 14a and K-1 self-employment earnings';
+  const pending = review('partner-earnings', label, 'Complete the partner allocations and Form 4797 amounts.');
+  if (!p.owners.length || p.owners.length !== result.k1s.length || sale === undefined) return pending;
+  if (p.owners.some(owner => owner.generalPartner === false)) {
+    return { ...pending, detail: 'Review each limited partner’s service payments separately.' };
+  }
+  if (p.rentalRealEstateCents || p.otherRentalIncomeCents || p.otherRentalExpensesCents) {
+    return { ...pending, detail: 'Review rental activities on the self-employment worksheet.' };
+  }
+  const payments = sumCents(p.owners.flatMap(owner => [amount(owner.guaranteedPaymentsCents), amount(owner.guaranteedCapitalCents)]));
+  const reported = sumCents(result.k1s.map(k1 => k1.selfEmploymentEarningsCents));
+  const ordinary = result.ordinaryBusinessIncomeCents;
+  const check = compare(pending, reported, sumCents([ordinary, -sale, payments]));
+  const math = 'General partners assumed. Ordinary income ' + formatUsd(ordinary) + ' less Form 4797 line 17 (' +
+    formatUsd(sale) + ') plus guaranteed payments ' + formatUsd(payments) + '.';
+  return { ...check, detail: math + ' ' + check.detail };
+}
+
 /** A missing book amount or partner opening remains a review item, never a balancing entry. */
-export function reconciliationChecks(p: BusinessReturnPapers, result: BusinessReturnResult): InternalCheck[] {
+export function reconciliationChecks(p: BusinessReturnPapers, result: BusinessReturnResult, ordinaryDispositionCents?: number): InternalCheck[] {
   const checks = [bookCheck(p, result)];
-  if (result.form === '1065') checks.push(...capitalChecks(p, result));
+  if (result.form === '1065') checks.push(earningsCheck(p, result, ordinaryDispositionCents), ...capitalChecks(p, result));
   if (result.scheduleM2?.beginningPtiCents && result.k1s.length > 1) {
     checks.push(review('pti-owners', 'Previously taxed income', 'Confirm each shareholder’s individual pre-1983 rights before relying on the default distribution allocation.'));
   }

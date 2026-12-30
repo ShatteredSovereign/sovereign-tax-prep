@@ -18,16 +18,19 @@ export function incomeSchedules(dollarField: Field, textField: Field): string {
     '</div><button id="rw-save-c" type="button" class="btn-accent">Save Schedule C</button><div id="rw-c-error" class="rw-error" role="alert"></div><div id="rw-c-summary"></div></article>',
     '<article class="support-sheet" data-form-sheet="wp-sche" style="display:none"><h2>Schedule E property workpaper</h2>',
     '<div class="field"><label for="rw-e-edit">Edit a property</label><select id="rw-e-edit"><option value="">New property</option></select></div>',
-    '<p class="rw-help" id="rw-e-note"></p><div class="form-grid">',
+    '<p class="rw-help" id="rw-e-note"></p><input type="hidden" id="rw-e-id" /><div class="form-grid">',
     textField('rw-e-addr', 'Property address'), dollarField('rw-e-rents', 'Rents received ($)'),
     dollarField('rw-e-mort', 'Mortgage interest ($)'), dollarField('rw-e-tax', 'Taxes and insurance ($)'),
     dollarField('rw-e-exp', 'Other shared expenses ($)'), dollarField('rw-e-dep', 'Depreciation already computed ($)'),
     dollarField('rw-e-direct', 'Rental-only expenses ($)'),
     dollarField('rw-e-draws', 'Owner draws and personal charges for this property ($)'),
     textField('rw-e-days', 'Days rented at fair value'), textField('rw-e-personal', 'Personal days'),
+    textField('rw-e-stays', 'Number of stays, if known'), textField('rw-e-evidence', 'Participation evidence for this year'),
     '<p class="rw-help">Review participation and days of use each year. Enter full shared costs. Only the rental share of shared costs and depreciation is deducted. Leave manual depreciation empty if using the register.</p>',
     '<label><input id="rw-e-active" type="checkbox" /> Eligible for the active participation allowance</label>',
-    '<div class="field"><label><input id="rw-e-passive" type="checkbox" checked /> Passive activity (uncheck for STR with material participation)</label></div>',
+    '<div class="field"><label><input id="rw-e-passive" type="checkbox" checked /> Passive activity</label></div>',
+    '<p class="rw-help">Clear Passive activity for a nonpassive year. Stays and days alone do not determine participation. Review the saved classification each year.</p>',
+    '<label id="rw-e-confirm" hidden><input id="rw-e-reviewed" type="checkbox" /> I reviewed participation for this year</label>',
     '</div><button id="rw-add-e" type="button" class="btn-accent">Save property</button><div role="alert" class="rw-error" id="rw-e-error"></div><div id="rw-e-list" class="mono"></div><div id="rw-e-summary"></div></article>',
   ].join('');
 }
@@ -72,10 +75,22 @@ export const RENTAL_CLIENT = PASSIVE_CLIENT + `
     document.getElementById('rw-e-note').textContent = legacy
       ? 'Only a deductible total was saved. The rental-only field holds this amount. Replace it with the original costs before changing use.' : '';
     document.getElementById('rw-e-addr').value = property.propertyAddress || '';
+    document.getElementById('rw-e-id').value = property.rentalId || '';
+    document.getElementById('rw-e-stays').value = property.stayCount == null ? '' : String(property.stayCount);
+    document.getElementById('rw-e-evidence').value = property.participationEvidence || '';
+    document.getElementById('rw-e-confirm').hidden = !property.participationReviewPending;
+    document.getElementById('rw-e-reviewed').checked = false;
     document.getElementById('rw-e-days').value = property.rentalDays == null ? '' : String(property.rentalDays);
     document.getElementById('rw-e-personal').value = property.personalDays == null ? '' : String(property.personalDays);
-    document.getElementById('rw-e-passive').checked = property.passiveActivity !== false;
-    document.getElementById('rw-e-active').checked = !!property.activeParticipation;
+    var passive = document.getElementById('rw-e-passive');
+    var active = document.getElementById('rw-e-active');
+    passive.checked = property.passiveActivity !== false;
+    active.checked = !!property.activeParticipation;
+    passive.onchange = function () {
+      active.disabled = !passive.checked;
+      if (active.disabled) active.checked = false;
+    };
+    passive.onchange();
     rwFillDollars('e-', {
       rents: property.rentsReceivedCents, mort: costs.mortgageInterestCents, tax: costs.taxesInsuranceCents,
       exp: costs.sharedCents, direct: legacy || costs.directCents, draws: costs.drawsCents, dep: property.manualDepreciationCents
@@ -91,6 +106,8 @@ export const RENTAL_CLIENT = PASSIVE_CLIENT + `
     picker.replaceChildren(new Option('New property', ''));
     rows.forEach(function (row) { picker.add(new Option(row.propertyAddress, row.propertyAddress)); });
     picker.value = previous;
+    var selected = rows.find(function (row) { return row.propertyAddress === previous; });
+    document.getElementById('rw-e-confirm').hidden = !selected || !selected.participationReviewPending;
     if (added || previous !== picker.value) {
       picker.value = '';
       rwLoadProperty(ws, '');
@@ -132,9 +149,13 @@ export const RENTAL_CLIENT = PASSIVE_CLIENT + `
     var details = summary.properties.map(function (row, i) {
       var p = ws.individual.scheduleEProperties[i];
       var usage = (p.passiveActivity ? 'Passive' : 'Nonpassive') +
+        (p.activeParticipation ? ' · Active participation' : '') +
+        (p.stayCount != null ? ' · ' + p.stayCount + ' stays' : '') +
         (p.rentalDays ? ' · ' + p.rentalDays + ' rental days · ' + (p.personalDays || 0) + ' personal days' : '');
       var cash = row.cash || row.cashDeductionCents ? rwRentalCash(row.cash) : '<p>Review annual rents, expenses and participation.</p>';
       return '<h3>' + esc(row.address) + '</h3><p>' + esc(usage) + '</p>' +
+        (p.participationReviewPending ? '<p class="rw-error">Select this property, confirm this year’s participation and save.</p>' : '') +
+        (p.participationEvidence ? '<p>Participation evidence · ' + esc(p.participationEvidence) + '</p>' : '') +
         rwSavedAmount('Rents received', row.rentsCents) + cash +
         rwSavedAmount('Deductible cash expenses', row.cashDeductionCents) +
         rwSavedAmount('Deductible depreciation', row.depreciationCents) +

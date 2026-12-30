@@ -19,6 +19,32 @@ function dollarInputs() {
     '<input id="rw-k1-' + id + '" data-k1-key="' + id + '" data-k1-value="' + field + '" inputmode="decimal"></div>').join('');
 }
 
+const OWNER_AMOUNTS = [
+  ['stockBefore', 'Form 7203 line 5 · Stock basis before distributions', 'stockBasisCents'],
+  ['box16D', 'Box 16D · Nondividend distributions · Form 7203 line 6', 'distributionCents'],
+  ['box16C', 'Box 16C · Nondeductible expenses', 'nondeductibleCents'],
+  ['ownerNote', 'Direct shareholder note principal', 'notePrincipalCents'],
+] as const;
+
+function shareholderPaper() {
+  return [
+    '<div id="rw-k1-owner" hidden><h3>Shareholder distributions · Form 7203</h3>',
+    '<p>Use the issuer above as payer. Enter annual dollars for this shareholder once, from the reviewed K-1 and Form 7203. Enter 0 for a confirmed zero. Leave unknown amounts blank.</p>',
+    '<div class="form-grid">',
+    ...OWNER_AMOUNTS.map(([id, label]) => '<div class="field"><label for="rw-k1-' + id + '">' + label +
+      '</label><input id="rw-k1-' + id + '" inputmode="decimal"></div>'),
+    '<div class="field"><label for="rw-k1-holdingPeriod">Stock holding period at distribution</label>',
+    '<select id="rw-k1-holdingPeriod"><option value="">Pending</option><option value="short">One year or less</option>',
+    '<option value="long">More than one year</option><option value="mixed">Mixed or multiple basis blocks · review separately</option></select></div>',
+    '<div class="field"><label for="rw-k1-ownerEvidence">Distribution and stock basis records reviewed</label>',
+    '<input id="rw-k1-ownerEvidence" maxlength="300" placeholder="Source reference without tax identifiers"></div></div>',
+    '<p>Line 6 above line 5 goes to Form 8949 and Schedule D. Box 16C and the direct note are for reference only. Exclude dividends, loan payments and guarantees. Keep the excess out of the portfolio gains above.</p>',
+    '<p>Leave unresolved classifications and mixed stock blocks pending. Pending gains are excluded from this draft.</p>',
+    '<label><input id="rw-k1-ownerReviewed" type="checkbox"> I verified nondividend treatment and the stock basis and holding period for a single stock block.</label></div>',
+    '<div id="rw-k1-ownerRemove" hidden><label><input id="rw-k1-removeOwner" type="checkbox"> Remove the existing Form 7203 entry when correcting the form type.</label></div>',
+  ].join('');
+}
+
 /** Dedicated input for a received K-1. The entity return has a separate issued K-1 sheet. */
 export function individualK1Workpaper() {
   return [
@@ -38,6 +64,7 @@ export function individualK1Workpaper() {
     '<div class="form-grid">', dollarInputs(), '</div>',
     '<label><input type="checkbox" id="rw-k1-farm"> Farm partnership earnings on Schedule SE line 1a</label>',
     '<p>Enter exempt-interest dividends separately only if excluded from the tax-exempt interest amount above. Review nonpassive rental exclusions on Form 8960 line 4b.</p>',
+    shareholderPaper(),
     '<label><input type="checkbox" id="rw-k1-separate"> This is a separate K-1 or activity from the same issuer.</label>',
     '<div><button type="button" id="rw-save-k1" class="btn-sm">Add K-1</button></div>',
     '<div id="rw-k1-error" class="rw-error" role="alert"></div><div id="rw-k1-status" role="status"></div>',
@@ -52,10 +79,55 @@ export const INDIVIDUAL_K1_CLIENT = `
   function rwK1Label(row) {
     return row.entityName + ' · ' + row.entityType + (row.entityEin ? ' · ' + rwK1Masked(row) : '');
   }
+  function rwK1OwnerFill(entry) {
+    var d = entry.shareholderDistribution || {};
+    var type = rwK1Element('type');
+    var reviewed = rwK1Element('ownerReviewed');
+    function reset() { reviewed.checked = false; }
+    function toggle() {
+      var other = type.value !== '1120-S';
+      rwK1Element('owner').hidden = other;
+      rwK1Element('ownerRemove').hidden = !other || !entry.shareholderDistribution;
+      rwK1Element('removeOwner').checked = false;
+    }
+    type.onchange = function () { toggle(); reset(); };
+    toggle();
+    ${JSON.stringify(OWNER_AMOUNTS)}.forEach(function (field) {
+      var cents = d[field[2]];
+      rwK1Element(field[0]).value = cents == null ? '' : (cents / 100).toFixed(2);
+      rwK1Element(field[0]).oninput = reset;
+    });
+    rwK1Element('ownerEvidence').value = d.evidence || '';
+    rwK1Element('holdingPeriod').value = d.holdingPeriod || '';
+    rwK1Element('holdingPeriod').onchange = reset;
+    ['ownerEvidence', 'name', 'ein', 'clear'].forEach(function (id) { rwK1Element(id).oninput = reset; });
+    reviewed.checked = !!d.reviewed;
+  }
+  function rwK1OwnerInput(body) {
+    if (body.entityType !== '1120-S') {
+      body.removeOwner = rwK1Element('removeOwner').checked;
+      return;
+    }
+    ${JSON.stringify(OWNER_AMOUNTS)}.forEach(function (field) { body[field[0]] = rwK1Element(field[0]).value; });
+    body.holdingPeriod = rwK1Element('holdingPeriod').value;
+    body.ownerEvidence = rwK1Element('ownerEvidence').value;
+    body.ownerReviewed = rwK1Element('ownerReviewed').checked;
+  }
+  function rwK1OwnerStatus(review) {
+    if (!review) return '';
+    if (review.row) {
+      var target = review.row.term === 'short' ? 'C · Schedule D line 3' : 'F · Schedule D line 10';
+      return ' · Nondividend gain ' + gfMoney(review.row.gainOrLossCents) + ' · Form 8949 box ' + target;
+    }
+    if (!review.issue) return ' · No distribution gain';
+    var amount = review.excessCents == null ? '' : ' · Line 6 excess ' + gfMoney(review.excessCents);
+    return amount + ' · Pending · ' + review.issue + ' No distribution gain included.';
+  }
   function rwK1Fill(row) {
     var entry = row || {};
     rwK1Element('name').value = entry.entityName || '';
     rwK1Element('type').value = entry.entityType || '1065';
+    rwK1OwnerFill(entry);
     rwK1Element('ein').value = '';
     rwK1Element('ein').placeholder = entry.entityEin ? 'Keep ' + rwK1Masked(entry) : '';
     rwK1Element('clear').checked = false;
@@ -88,7 +160,8 @@ export const INDIVIDUAL_K1_CLIENT = `
       var line = document.createElement('p');
       line.textContent = label + ' · ' + (r.passiveActivity ? 'Passive' : 'Nonpassive') +
         ' business ' + gfMoney(r.ordinaryBusinessIncomeCents) + ' · ' +
-        (r.rentalPassiveActivity ? 'Passive' : 'Nonpassive') + ' rental ' + gfMoney(r.netRentalIncomeCents);
+        (r.rentalPassiveActivity ? 'Passive' : 'Nonpassive') + ' rental ' + gfMoney(r.netRentalIncomeCents) +
+        rwK1OwnerStatus(r.distributionReview);
       list.appendChild(line);
     });
     choice.value = previous;
@@ -109,6 +182,7 @@ export const INDIVIDUAL_K1_CLIENT = `
       businessActivity: rwK1Element('business').value, rentalActivity: rwK1Element('rental').value,
       farm: rwK1Element('farm').checked, separateEntry: rwK1Element('separate').checked };
     document.querySelectorAll('[id^="rw-k1-"][data-k1-key]').forEach(function (el) { body[el.dataset.k1Key] = el.value; });
+    rwK1OwnerInput(body);
     button.disabled = true;
     rwError('rw-k1-status', '');
     return rwPost('/api/return-workspace/action', body).then(function (data) {

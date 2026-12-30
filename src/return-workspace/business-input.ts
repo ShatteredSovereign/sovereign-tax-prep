@@ -4,12 +4,29 @@ import type { BusinessIncomeInput } from '../federal/business-types.ts';
 import { allocateByOwnershipBps, validateOwnershipBps } from '../federal/k1-allocation.ts';
 import { SEPARATE_KEYS } from '../federal/separate-items.ts';
 import { businessAssetTotals, businessDispositions } from './business-assets.ts';
+import { officerDeduction } from './officer-compensation.ts';
+import { reviewedOwners } from './owner-basis.ts';
 import type { ReturnWorkspace } from './types.ts';
 
-function ownersWithDistributions(papers: ReturnWorkspace['business']): ReturnWorkspace['business']['owners'] {
-  if (papers.owners.some((owner) => owner.distributionsCents !== undefined && owner.distributionsCents !== 0)) {
-    return papers.owners;
-  }
+export { depreciationMismatch } from './business-assets.ts';
+
+/** A confirmed shareholder zero overrides the aggregate just like a nonzero amount. */
+function ownerDistributionTotal(workspace: ReturnWorkspace): number | undefined {
+  const { owners } = workspace.business;
+  const amounts = owners.map(owner => owner.distributionsCents).filter(value => value !== undefined);
+  if (!amounts.length) return undefined;
+  if (workspace.form !== '1120-S' && amounts.every(value => value === 0)) return undefined;
+  return sumCents(amounts);
+}
+
+/** Share one source of distributions across K-1, M-2 and the retained earnings bridge. */
+export function distributionTotals(workspace: ReturnWorkspace) {
+  const actual = ownerDistributionTotal(workspace);
+  return { actual, total: actual ?? workspace.business.distributionsCents };
+}
+
+function ownersWithDistributions(papers: ReturnWorkspace['business'], actual?: number): ReturnWorkspace['business']['owners'] {
+  if (actual !== undefined) return papers.owners;
   if (papers.distributionsCents === 0 || papers.owners.length === 0) return papers.owners;
   validateOwnershipBps(papers.owners);
   const shares = allocateByOwnershipBps(papers.distributionsCents, papers.owners);
@@ -29,7 +46,8 @@ function otherIncome(papers: ReturnWorkspace['business'], partnership: boolean):
   return partnership ? sumCents([other, papers.otherPartnershipIncomeCents ?? 0, papers.farmProfitCents ?? 0]) : other;
 }
 
-function incomePerBooks(papers: ReturnWorkspace['business']) {
+/** An entered zero is book income. A blank has no supporting amount. */
+export function incomePerBooks(papers: ReturnWorkspace['business']) {
   return papers.bookIncomeEntered || papers.bookIncomeCents !== 0 ? papers.bookIncomeCents : undefined;
 }
 
@@ -38,8 +56,8 @@ export function workspaceToBusinessInput(workspace: ReturnWorkspace): BusinessIn
   const papers = workspace.business;
   const { depreciation, section179 } = businessAssetTotals(workspace);
   const { ordinary, remaining } = businessDispositions(workspace);
-  const owners = ownersWithDistributions(papers);
-  const distributions = sumCents(owners.map(owner => owner.distributionsCents ?? 0));
+  const distributions = distributionTotals(workspace);
+  const owners = reviewedOwners(ownersWithDistributions(papers, distributions.actual), workspace.form);
   const partnership = workspace.form === '1065';
   return {
     ...Object.fromEntries(SEPARATE_KEYS.map(key => [key, papers[key]])),
@@ -54,14 +72,14 @@ export function workspaceToBusinessInput(workspace: ReturnWorkspace): BusinessIn
     businessOtherIncomeCents: otherIncome(papers, partnership),
     returnsAndAllowancesCents: papers.returnsAndAllowancesCents,
     costOfGoodsSoldCents: papers.costOfGoodsSoldCents,
-    officerCompensationCents: papers.officerCompensationCents,
+    officerCompensationCents: officerDeduction(workspace),
     salariesAndWagesCents: papers.salariesAndWagesCents,
     rentExpenseCents: papers.rentExpenseCents,
     depreciationForm4562Cents: depreciation,
     otherDeductionsCents: papers.otherDeductionsCents + detailDeductions(papers),
     separatelyStatedInterestCents: papers.separatelyStatedInterestCents,
     separatelyStatedDividendsCents: papers.separatelyStatedDividendsCents,
-    distributionsCents: distributions || papers.distributionsCents,
+    distributionsCents: distributions.total,
     bookIncomeCents: incomePerBooks(papers),
     nondeductibleExpensesCents: papers.nondeductibleExpensesCents,
     owners,

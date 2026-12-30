@@ -8,6 +8,11 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Compare saved years by source line and selected owner. Keep the beginning and ending balances on Schedule L separate from the annual comparison. Clear detached views on client changes.
+- Distinguish unknown W-2 amounts from reported zero. Review regular Schedule SE, itemized deductions, self-employed adjustments and Schedule D worksheet results. Identify draft subtotals and unsupported lines.
+- Prevent unreviewed owner gains and unreconciled depreciation overrides from silently changing next-year balances. Retain unresolved officer compensation warnings on rollover.
+- Correct asset and sale entries on the register. Track suspended rental losses by property. Review owner basis, officer compensation, retained earnings and supported nondividend distribution gains.
+
 - Reconcile custodial USD, open holdings, retirement purchases and carried losses. Review business and individual opening changes before applying them.
 - Enter received K-1s, suspended rental losses, investment income adjustments and W-2 Medicare evidence. Review year-specific tax forms and owner schedules.
 - Keep an empty workspace free of example clients and honor verified terms acceptance after restart.
@@ -109,6 +114,11 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 ## [0.1.0] - 2026-12-25
 
 ### Features
+
+- Compare saved years by source line and selected owner. Keep the beginning and ending balances on Schedule L separate from the annual comparison. Clear detached views on client changes.
+- Distinguish unknown W-2 amounts from reported zero. Review regular Schedule SE, itemized deductions, self-employed adjustments and Schedule D worksheet results. Identify draft subtotals and unsupported lines.
+- Prevent unreviewed owner gains and unreconciled depreciation overrides from silently changing next-year balances. Retain unresolved officer compensation warnings on rollover.
+- Correct asset and sale entries on the register. Track suspended rental losses by property. Review owner basis, officer compensation, retained earnings and supported nondividend distribution gains.
 
 - Reconcile custodial USD, open holdings, retirement purchases and carried losses. Review business and individual opening changes before applying them.
 - Enter received K-1s, suspended rental losses, investment income adjustments and W-2 Medicare evidence. Review year-specific tax forms and owner schedules.

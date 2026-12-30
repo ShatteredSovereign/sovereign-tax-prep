@@ -1,7 +1,7 @@
 /**
  * Source-document views and per-box Glass-Box workpaper assembly for the Government Form workstation.
  */
-import { formatCentsAsDollars } from '../core/dollars-parse.ts';
+import { formatUsd } from '../core/money.ts';
 import type { Form1040Input } from '../federal/types.ts';
 import { buildRolloverWorkpaper, type RolloverSeedRow } from './rollover.ts';
 import type {
@@ -77,6 +77,10 @@ function form1116SourceKind(kind: Form1116SourceLine['sourceKind']): SourceDocum
   return '1099-div';
 }
 
+function reported(value: number | undefined): string {
+  return value === undefined ? 'Not provided' : formatUsd(value);
+}
+
 function w2Views(input: Form1040Input): SourceDocumentView[] {
   return (input.w2s ?? []).map((w, idx) => ({
     sourceId: `w2-${String(idx)}`,
@@ -84,8 +88,26 @@ function w2Views(input: Form1040Input): SourceDocumentView[] {
     title: `Form W-2 — ${w.employerName}`,
     fields: [
       { label: 'Employer EIN', value: w.employerEin },
-      { label: 'Box 1 Wages', value: String(w.wagesCents) },
-      { label: 'Box 2 Federal withheld', value: String(w.federalWithheldCents) },
+      { label: 'Box 1 Wages', value: formatUsd(w.wagesCents) },
+      { label: 'Box 2 Federal withheld', value: w.federalWithholdingMissing ? 'Not provided' : formatUsd(w.federalWithheldCents) },
+      { label: 'Box 3 Social Security wages', value: w.socialSecurityWagesFromBox1 ? 'Not provided. Schedule SE uses Box 1 provisionally.' : formatUsd(w.socialSecurityWagesCents) },
+      { label: 'Box 5 Medicare wages', value: w.medicareWagesFromBox1 ? 'Not provided. Using Box 1 for the estimate.' : formatUsd(w.medicareWagesCents) },
+      { label: 'Box 6 Medicare tax withheld', value: reported(w.medicareWithheldCents) },
+      { label: 'Box 7 Social Security tips', value: reported(w.socialSecurityTipsCents) },
+    ],
+  }));
+}
+
+function scheduleCViews(input: Form1040Input): SourceDocumentView[] {
+  return (input.scheduleC ?? []).map((row, index) => ({
+    sourceId: 'schC-' + String(index),
+    kind: 'manual' as const,
+    title: 'Schedule C workpaper · ' + row.businessName,
+    fields: [
+      { label: 'Gross receipts', value: formatUsd(row.grossReceiptsCents) },
+      { label: 'Returns and allowances', value: formatUsd(row.returnsAndAllowancesCents ?? 0) },
+      { label: 'Cost of goods sold', value: formatUsd(row.costOfGoodsSoldCents ?? 0) },
+      { label: 'Operating expenses before depreciation', value: formatUsd(row.operatingExpensesCents) },
     ],
   }));
 }
@@ -115,7 +137,7 @@ function dividendViews(input: Form1040Input): SourceDocumentView[] {
 }
 
 function incomeField(label: string, cents?: number) {
-  return { label, value: formatCentsAsDollars(cents ?? 0) };
+  return { label, value: formatUsd(cents ?? 0) };
 }
 
 function k1Views(input: Form1040Input): SourceDocumentView[] {
@@ -145,7 +167,7 @@ function form1116Views(lines: readonly Form1116SourceLine[]): SourceDocumentView
     title: line.sourceLabel,
     fields: [
       { label: 'Country', value: line.countryCode },
-      { label: 'Foreign tax paid (cents)', value: String(line.foreignTaxPaidCents) },
+      { label: 'Foreign tax paid', value: formatUsd(line.foreignTaxPaidCents) },
     ],
   }));
 }
@@ -157,7 +179,7 @@ function oilGasViews(oilGas: readonly OilGasLosInput[]): SourceDocumentView[] {
     title: `LOS — ${los.propertyName}`,
     fields: [
       { label: 'Interest', value: los.interestKind },
-      { label: 'Gross (cents)', value: String(los.grossRoyaltyOrWorkingCents) },
+      { label: 'Gross', value: formatUsd(los.grossRoyaltyOrWorkingCents) },
     ],
   }));
 }
@@ -170,6 +192,7 @@ export function sourceViews(
 ): SourceDocumentView[] {
   return [
     ...w2Views(input),
+    ...scheduleCViews(input),
     ...interestViews(input),
     ...dividendViews(input),
     ...k1Views(input),

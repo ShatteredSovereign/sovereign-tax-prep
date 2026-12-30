@@ -255,9 +255,10 @@ describe('Government Form workstation HTTP routes', () => {
       assert.ok(popSrc.includes('Source Document'));
       assert.ok(popForm.includes('Government Form'));
       assert.ok(popForm.includes('.gov-shell'));
-      assert.ok(popForm.includes('U.S. Individual Income Tax Return'));
-      assert.ok(popForm.includes('Form 1040 (2025)'));
-      assert.ok(popForm.includes('irs-sheet'));
+      assert.ok(popForm.includes('govform-ready'));
+      assert.ok(popForm.includes('Waiting for the active workstation'));
+      assert.ok(!popForm.includes('U.S. Individual Income Tax Return'));
+      assert.ok(!popForm.includes('/api/govform/workstation'));
     } finally {
       await server.close();
       rmSync(dir, { recursive: true, force: true });

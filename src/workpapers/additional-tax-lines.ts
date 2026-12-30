@@ -1,6 +1,6 @@
 /** IRS Form 8959 and Schedule 2. The 2026 editions separate employment and income taxes. */
 import type { Form1040Result } from '../federal/types.ts';
-import { BOX_ROLLUP, rollupSource, type LineBoxSpec } from './government-form-box-core.ts';
+import { BOX_ESTIMATE, BOX_ROLLUP, BOX_UNSUPPORTED, rollupSource, type LineBoxSpec } from './government-form-box-core.ts';
 
 const SPLIT_YEAR = 2026;
 type TaxSheet = 'sch2' | 'f8959';
@@ -93,34 +93,44 @@ function amounts(result: Form1040Result): Readonly<Record<string, number | boole
   };
 }
 
-/** Absent source amounts stay blank, including the reconciliation when a W-2 lacks Box 6. */
+function pendingWages(key: string): string | undefined {
+  if (key === 'withheld') return 'Box 6 needed';
+  return key === 'credit' ? 'Review W-2' : undefined;
+}
+
+/** Absent figures have no workpaper or inferred zero, including a missing W-2 Box 6. */
 export function additionalTaxSpecs(form: TaxSheet, result: Form1040Result): LineBoxSpec[] {
   const rows = additionalTaxSections(form, result.taxYear).flatMap(section => section.rows);
   const values = amounts(result);
   const title = form === 'sch2' ? 'Schedule 2' : 'Form 8959';
   const specs: LineBoxSpec[] = [];
-  for (const [line, label, key] of rows) {
+  for (const [line, label, key, total] of rows) {
     const cents = values[key];
-    if (typeof cents !== 'number') continue;
+    if (typeof cents !== 'number') {
+      specs.push([[form, line], [label, title + ' Line ' + line], 0, [], BOX_UNSUPPORTED, pendingWages(key)]);
+      continue;
+    }
     specs.push([[form, line], [label, title + ' Line ' + line], cents,
-      rollupSource(form + '-' + line, label, 'Line ' + line), BOX_ROLLUP]);
+      rollupSource(form + '-' + line, label, 'Line ' + line), total ? BOX_ESTIMATE : BOX_ROLLUP]);
   }
   return specs;
 }
 
 /** Match equivalent prior-year amounts across the 2026 redesign. New totals have no direct prior line. */
-export function alignedTaxPrior(prior: Readonly<Record<string, number>>, year: number): Readonly<Record<string, number>> {
+export function alignedTaxPrior<T>(prior: Readonly<Record<string, T>>, year: number): Readonly<Record<string, T>> {
   if (year !== SPLIT_YEAR) return prior;
   const moved: Record<string, string> = {
+    'schA:18': 'schA:17', 'schA:15': 'schA:14',
     'sch2:6': 'sch2:12', 'sch2:11': 'f8959:13',
     'f8959:8': 'f8959:14', 'f8959:9': 'f8959:15', 'f8959:10': 'f8959:16', 'f8959:11': 'f8959:17',
     'f8959:13': 'f8959:8', 'f8959:14': 'f8959:9', 'f8959:15': 'f8959:10',
     'f8959:16': 'f8959:11', 'f8959:17': 'f8959:12', 'f8959:18': 'f8959:13',
   };
-  const changed = new Set([...Object.keys(moved), 'f8959:12', 'sch2:15', 'sch2:17b', 'sch2:17d', 'sch2:20']);
+  const changed = new Set([...Object.keys(moved), 'schA:14', 'schA:17', 'f8959:12', 'sch2:15', 'sch2:17b', 'sch2:17d', 'sch2:20']);
   const aligned = new Map(Object.entries(prior).filter(([key]) => !changed.has(key)));
   for (const [to, from] of Object.entries(moved)) {
-    if (Object.hasOwn(prior, from) && typeof prior[from] === 'number') aligned.set(to, prior[from]);
+    const previous = prior[from];
+    if (Object.hasOwn(prior, from) && previous !== undefined) aligned.set(to, previous);
   }
   return Object.fromEntries(aligned);
 }

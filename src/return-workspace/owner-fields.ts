@@ -6,6 +6,7 @@ import { sumCents } from '../core/money.ts';
 import { FIRST_LOSS_LINE, FULL_OWNERSHIP_BPS, TOTAL_LOSS_LINE, type OwnerShareInput } from '../federal/business-types.ts';
 import { nonnegative } from '../federal/separate-items.ts';
 import { guaranteedTotal } from '../federal/k1-allocation.ts';
+import { missingBasis } from './owner-basis.ts';
 import type { ReturnWorkspace } from './types.ts';
 import { readText } from './edits.ts';
 
@@ -58,9 +59,9 @@ function ownershipBps(value: unknown): number {
 const BASIS_FIELDS = new Set(['loanPrincipal', 'stockBasis', 'debtBasis', 'outsideBasis', 'openingCapital']);
 const OPEN_ACCOUNT_LIMIT_CENTS = 2_500_000;
 
-function ownerAmount(raw: unknown, name: string, label: string): number | undefined {
+function ownerAmount(raw: unknown, name: string, label: string, optional: boolean): number | undefined {
   const value = typeof raw === 'string' ? sanitizeText(raw) : raw;
-  if (BASIS_FIELDS.has(name) && (value == null || value === '')) return undefined;
+  if (optional && (value == null || value === '')) return undefined;
   if (value === '-' || value === '$') fail('INVALID_INPUT', 'Enter a dollar amount for ' + label + '.');
   const amount = parseDollarAmountToCents(value, label);
   return name === 'openingCapital' ? amount : nonnegative(amount, label);
@@ -70,7 +71,8 @@ function ownerValues(input: OwnerDollarInput, form: ReturnWorkspace['form']) {
   const values = new Map<string, number | undefined>();
   for (const [, name, key, label, applicable] of OWNER_FIELDS) {
     if (applicable && form !== applicable) continue;
-    values.set(key, ownerAmount(input[name], name, label));
+    const optional = BASIS_FIELDS.has(name) || (form === '1120-S' && name === 'distributions');
+    values.set(key, ownerAmount(input[name], name, label, optional));
   }
   return Object.fromEntries(values);
 }
@@ -106,20 +108,17 @@ function netRepayments(owner: OwnerShareInput): number {
   return (owner.shareholderLoanRepaymentsCents ?? 0) - (owner.shareholderLoanAdvancesCents ?? 0);
 }
 
-function incompleteBasis(owner: OwnerShareInput, form: ReturnWorkspace['form']): boolean {
-  if (form === '1065') {
-    guaranteedTotal(owner);
-    return owner.beginningOutsideBasisCents === undefined;
-  }
-  return owner.beginningStockBasisCents === undefined ||
-    ((owner.beginningLoanBalanceCents ?? 0) > 0 && owner.beginningDebtBasisCents === undefined);
-}
-
 function ownerIndex(raw: unknown, count: number): number {
   if (raw === undefined) return count;
   const index = Number(raw);
   if (!Number.isSafeInteger(index) || index < 0 || index >= count) fail('INVALID_INPUT', 'Select an existing owner.');
   return index;
+}
+
+function validateOpening(owner: OwnerShareInput, form: ReturnWorkspace['form']): OwnerShareInput {
+  validateLoan(owner);
+  if (form === '1065') guaranteedTotal(owner);
+  return { ...owner, basisPending: missingBasis(owner, form) };
 }
 
 /** Validate the owner and single debt before writing to this draft. */
@@ -140,8 +139,7 @@ export function saveOwner(workspace: ReturnWorkspace, input: OwnerDollarInput): 
   if (owners.some((item, i) => i !== index && item.name === owner.name && item.tin === owner.tin)) {
     fail('INVALID_INPUT', 'This owner is already on the return. Choose the existing owner to edit.');
   }
-  validateLoan(owner);
-  owners[index] = { ...owner, basisPending: incompleteBasis(owner, workspace.form) };
+  owners[index] = validateOpening(owner, workspace.form);
   if (sumCents(owners.map(o => o.ownershipBps)) > FULL_OWNERSHIP_BPS) fail('INVALID_INPUT', 'Ownership exceeds 100%. Edit an owner or reduce this percentage.');
   return { ...workspace, business: { ...workspace.business, owners, selectedOwner: index } };
 }

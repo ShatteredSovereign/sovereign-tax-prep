@@ -184,6 +184,7 @@ const CONTRACT_CLIENT = `
 export const INVESTMENT_CLIENT = INVESTMENT_CHOICES + CONTRACT_CLIENT + CUSTODY_CLIENT + `
   function gfDispositionRow(lot) {
     var cells = ${JSON.stringify(COLUMNS)}.map(function (col) {
+      if (lot[col[0]] == null) return '';
       return col[2] === 'money' ? gfMoney(lot[col[0]]) : esc(lot[col[0]]);
     });
     return '<div class="irs-8949-row">' + cells.map(function (value) { return '<span>' + value + '</span>'; }).join('') + '</div>';
@@ -199,7 +200,8 @@ export const INVESTMENT_CLIENT = INVESTMENT_CHOICES + CONTRACT_CLIENT + CUSTODY_
       var part = lots[0].term === 'short' ? 'Part I · Short-term' : 'Part II · Long-term';
       var total = lots.reduce(function (n, lot) { return n + lot.gainOrLossCents; }, 0);
       return '<details class="irs-sales"><summary>' + part + ' · Box ' + letter + ' · ' + lots.length +
-        ' lot(s)<strong>' + gfMoney(total) + '</strong></summary>' + (header ? header.innerHTML : '') +
+        (lots.some(function (r) { return r.source === 'form-7203'; }) ? ' entries including Form 7203 distributions' : ' lot(s)') +
+        '<strong>' + gfMoney(total) + '</strong></summary>' + (header ? header.innerHTML : '') +
         lots.map(gfDispositionRow).join('') + '</details>';
     }).join('') || 'No dispositions to display.';
   }
@@ -228,7 +230,7 @@ export const INVESTMENT_CLIENT = INVESTMENT_CHOICES + CONTRACT_CLIENT + CUSTODY_
       var el = document.querySelector('[data-box="schD:' + line + '"]');
       if (!el) return;
       el.classList.remove('unsupported');
-      el.textContent = line16 == null ? 'Review' : !applies ? 'Skip' : yes ? 'Yes' : 'No';
+      el.textContent = line16 == null ? 'Review' : !applies ? 'Skip' : yes == null ? 'Review' : yes ? 'Yes' : 'No';
     }
     function skip(line) {
       var el = document.querySelector('[data-box="schD:' + line + '"]');
@@ -237,7 +239,10 @@ export const INVESTMENT_CLIENT = INVESTMENT_CHOICES + CONTRACT_CLIENT + CUSTODY_
     if (line16 != null && !both) { skip('18'); skip('19'); }
     if (line16 != null && line16 >= 0) skip('21');
     answer('17', line16 > 0, both);
-    answer('20', both, !amount('schD:18') && !amount('schD:19') && !filing);
+    var rate = amount('schD:18');
+    var recapture = amount('schD:19');
+    var special = filing || rate > 0 || recapture > 0;
+    answer('20', both, special ? false : rate == null || recapture == null ? null : true);
     answer('22', !both, amount('1040:3a') > 0);
   }
   function rwInvestmentStatus(ws) {

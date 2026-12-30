@@ -162,10 +162,15 @@ export function computeForm1040AmtCents(
   },
   taxableIncomeCents: Cents,
   regularAndLtcgTaxCents: Cents,
-  ded: { readonly deductionUsed: 'standard' | 'itemized'; readonly deductionAmountCents: Cents },
+  ded: {
+    readonly deductionUsed: 'standard' | 'itemized';
+    readonly deductionAmountCents: Cents;
+    readonly itemizedDetails?: { readonly taxesDeductedCents: Cents };
+  },
 ): Cents {
   if (input.form6251 === undefined) return 0;
-  const saltAddback = ded.deductionUsed === 'itemized' ? clampMinZero(input.scheduleA?.stateAndLocalTaxesCents ?? 0) : 0;
+  // Form 6251 line 2a starts with Schedule A line 7, not taxes paid above the SALT cap.
+  const saltAddback = ded.itemizedDetails?.taxesDeductedCents ?? 0;
   const deductionAddbackCents = ded.deductionUsed === 'standard' ? ded.deductionAmountCents : saltAddback;
   return computeForm6251({
     taxYear: input.taxYear, filingStatus: input.filingStatus, taxableIncomeCents,

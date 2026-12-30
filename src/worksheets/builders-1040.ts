@@ -115,35 +115,35 @@ function buildDeductionAndTaxableWorksheets(params: {
   readonly pack: FederalTaxPack;
   readonly wsSchedC: CalculationWorksheet;
   readonly wsLine11: CalculationWorksheet;
-  readonly halfSeTaxCents: Cents;
+  readonly base: Pick<Form1040Result, 'deductibleHalfSeTaxCents' | 'qbiDeductionCents'>;
   readonly active: ReadonlyMap<string, GovernedOverride>;
 }): {
   wsSchedA: CalculationWorksheet; wsLine12: CalculationWorksheet; wsLine13b: CalculationWorksheet;
   wsQbi: CalculationWorksheet; wsLine15: CalculationWorksheet;
 } {
-  const { input, pack, wsSchedC, wsLine11, halfSeTaxCents, active } = params;
-  const wsSchedA = buildScheduleAWorksheet(input, pack, wsLine11.finalReturnTotalCents, active);
-  const dedCalc = computeDeduction(input, wsLine11.finalReturnTotalCents, pack);
+  const { input, pack, wsSchedC, wsLine11, base, active } = params;
+  const agi = wsLine11.finalReturnTotalCents;
+  const wsSenior = buildSeniorDeductionWorksheet(computeSeniorDeduction(input, computeSeniorDeductionMagiCents(input, agi), pack), input.taxYear, active);
+  const qbi = active.get('Form8995:L15')?.valueCents ?? base.qbiDeductionCents;
+  const dedCalc = computeDeduction(input, agi, pack, sumCents([qbi, wsSenior.finalReturnTotalCents]));
+  const wsSchedA = buildScheduleAWorksheet(input.taxYear, dedCalc.itemizedDetails, active);
   const wsLine12 = finalizeWorksheet({
-    worksheetId: '1040:L12',
-    formName: 'Form 1040',
-    lineNumber: '12',
+    worksheetId: '1040:L12', formName: 'Form 1040', lineNumber: '12',
     lineLabel: 'Standard Deduction or Itemized Deductions',
     ircCitation: 'IRC §63 / Form 1040 Line 12',
-    dependsOn: ['SchedA:L17'],
+    dependsOn: [wsSchedA.worksheetId],
     rows: [
       makeWsRow(1, 'Standard Deduction (Tax Pack)', { label: `TY ${input.taxYear} Federal Tax Pack`, refType: 'tax-pack' }, ['StandardDeduction(FilingStatus)', dedCalc.standardDeductionCents]),
-      makeWsRow(2, 'Itemized Deductions (Schedule A Line 17)', { label: 'Schedule A Line 17', refType: 'worksheet', targetId: 'SchedA:L17' }, ['SchedA!L17', wsSchedA.finalReturnTotalCents]),
+      makeWsRow(2, 'Itemized deductions', { label: 'Schedule A Line ' + wsSchedA.lineNumber, refType: 'worksheet', targetId: wsSchedA.worksheetId }, ['SchedA!L' + wsSchedA.lineNumber, wsSchedA.finalReturnTotalCents]),
     ],
     computedTotalCents: Math.max(dedCalc.standardDeductionCents, wsSchedA.finalReturnTotalCents),
     totalExcelFormula: 'MAX(E7,E8)',
   }, active);
-  const wsSenior = buildSeniorDeductionWorksheet(computeSeniorDeduction(input, computeSeniorDeductionMagiCents(input, wsLine11.finalReturnTotalCents), pack), input.taxYear, active);
   const seniorLine = form1040SeniorDeductionLine(input.taxYear);
   const seniorWsId = form1040SeniorWorksheetId(input.taxYear);
 
   const wsQbi = buildQbiWorksheet(input, {
-    wsSchedC, wsAgi: wsLine11, wsDed: wsLine12, qbiReductionCents: qbiReductionCents(input, halfSeTaxCents),
+    wsSchedC, wsAgi: wsLine11, wsDed: wsLine12, qbiReductionCents: qbiReductionCents(input, base.deductibleHalfSeTaxCents),
     seniorDeductionCents: wsSenior.finalReturnTotalCents,
   }, active);
   const wsLine15 = finalizeWorksheet({
@@ -296,7 +296,7 @@ export function buildForm1040Worksheets(
 
   const { wsLine9, wsLine11 } = buildIncomeAndAgiWorksheets(input, base, { wsWages, wsSchedB, wsSchedC, wsSchedD, wsSchedE }, active);
   const { wsSchedA, wsLine12, wsLine13b, wsQbi, wsLine15 } = buildDeductionAndTaxableWorksheets({
-    input, pack, wsSchedC, wsLine11, halfSeTaxCents: base.deductibleHalfSeTaxCents, active,
+    input, pack, wsSchedC, wsLine11, base, active,
   });
   const { wsLine16, wsLine24 } = buildTaxWorksheets({ input, base, pack, wsTaxable: wsLine15, active });
   const payments = buildPaymentWorksheets(base, wsLine24, active);

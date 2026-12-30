@@ -24,7 +24,7 @@ import {
 import type { CoreRouteDeps } from './compute-routes.ts';
 import { workspaceReview } from '../return-workspace/workspace-review.ts';
 import { checkedReturn, loadReturnWorkspace } from '../return-workspace/store.ts';
-import { buildLiveGovernmentFormWorkstation } from '../return-workspace/live-workstation.ts';
+import { savedYearWorkstation } from '../return-workspace/saved-comparison.ts';
 
 const HTTP_OK = 200;
 
@@ -47,7 +47,7 @@ function workstationPayload(dataDir: string): Record<string, unknown> {
   const state = loadGovernmentFormState(dataDir);
   const live = loadReturnWorkspace(dataDir);
   const source = live !== null && live.live
-    ? buildLiveGovernmentFormWorkstation(live)
+    ? savedYearWorkstation(dataDir, live)
     : buildSampleGovernmentFormWorkstation();
   const built = applyPersistedWorkstationState(source, state);
   return { ...built, sampleStatement: live?.live ? '' : SAMPLE_TALENT_STATEMENT, liveReturn: live !== null && live.live, workspace: live ? workspaceReview(live, built.boxes.length > 0) : null };
@@ -69,7 +69,7 @@ async function handleOverride(req: IncomingMessage, res: ServerResponse, dataDir
     : dollars(Number(body['overrideDollars'] ?? 0));
   const live = loadReturnWorkspace(dataDir);
   const source = live !== null && live.live
-    ? buildLiveGovernmentFormWorkstation(live)
+    ? savedYearWorkstation(dataDir, live)
     : buildSampleGovernmentFormWorkstation();
   const current = applyPersistedWorkstationState(source, state);
   const wp = current.workpapers.find((item) => item.workpaperId === workpaperId);
@@ -168,7 +168,7 @@ async function handleExport(req: IncomingMessage, res: ServerResponse, dataDir: 
   if (live?.openingReviewWarning) fail('INVALID_INPUT', live.openingReviewWarning);
   const state = loadGovernmentFormState(dataDir);
   const source = live !== null && live.live
-    ? buildLiveGovernmentFormWorkstation(live)
+    ? savedYearWorkstation(dataDir, live)
     : buildSampleGovernmentFormWorkstation();
   const workstation = applyPersistedWorkstationState(source, state);
   const bytes = exportWorkpapersToXlsx(workstation, live);

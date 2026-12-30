@@ -87,6 +87,7 @@ export type GovernmentFormId =
   | 'f1120sM1'
   | 'f1120sM2'
   | 'f1120sK1'
+  | 'f1125e'
   | 'f7203'
   | 'f1065'
   | 'f1065K'
@@ -108,8 +109,17 @@ export interface GovernmentFormBox {
   readonly drillDown: DrillDownTarget;
   readonly reviewBadge: boolean;
   readonly pyFlags: readonly PyVarianceFlag[];
-  /** True when the engine cannot fill this official line. */
+  /** No amount or workpaper is available for this official line. */
   readonly unsupported?: boolean;
+  /** Explanation shown next to a provisional amount or a pending entry. */
+  readonly provisionalReason?: string;
+  /** Supply a short next step when an otherwise supported field lacks evidence. */
+  readonly pending?: string;
+  /** Only supported inputs are included in this subtotal. */
+  readonly estimate?: true;
+  readonly priorEstimate?: true;
+  /** The instructions require a blank line for this return, even though the calculation is supported. */
+  readonly notApplicable?: true;
 }
 
 /** Prior-year variance flag shown beside a government-form box. */

@@ -3,10 +3,14 @@
  * Money is integer cents internally; the UI always shows dollars.
  */
 import type { Cents } from '../core/money.ts';
+import type { OfficerWorksheet } from './officer-types.ts';
+import type { WorkspaceWage } from './wage-edits.ts';
 import type { OwnerShareInput, ScheduleLColumnInput, ScheduleM2Input, SeparateItems } from '../federal/business-types.ts';
 import type { FilingStatus, TaxYear } from '../tax-packs/types.ts';
 import type {
   FilingMode,
+  Form1040Input,
+  Form1040Result,
   Form1099B,
   Form1099Div,
   Form1099Int,
@@ -14,11 +18,11 @@ import type {
   Form6781Input,
   Form8582Input,
   OpenSecurityLotInput,
+  ScheduleAInput,
   ScheduleCInput,
   ScheduleEPropertyInput,
   ScheduleK1Input,
   TaxpayerIdentity,
-  W2Input,
 } from '../federal/types.ts';
 
 export const RETURN_WORKSPACE_SCHEMA = 'sovereign.return-workspace.v1' as const;
@@ -48,6 +52,8 @@ export interface WorkspaceAsset {
 export interface WorkspaceDisposition {
   readonly assetId?: string;
   readonly acquisitionDate?: string;
+  /** Explicitly pending evidence. Only a holding-period-independent ordinary amount can be reported. */
+  readonly acquisitionDateUnavailable?: boolean;
   readonly dispositionId: string;
   readonly description: string;
   readonly dateSold: string;
@@ -131,22 +137,25 @@ export interface IndividualK1 extends ScheduleK1Input {
 
 /** Individual Form 1040 working papers. */
 export interface IndividualReturnPapers {
+  readonly selfEmployed?: import('./self-employed-types.ts').SelfEmployedPaper;
   readonly filing4952?: boolean;
   readonly filingStatus: FilingStatus;
   readonly filingMode: FilingMode;
   readonly taxpayer: TaxpayerIdentity;
   readonly spouse?: TaxpayerIdentity;
-  readonly w2s: readonly W2Input[];
+  readonly w2s: readonly WorkspaceWage[];
   readonly forms1099Int: readonly Form1099Int[];
   readonly forms1099Div: readonly Form1099Div[];
   readonly forms1099Nec: readonly Form1099Nec[];
   readonly forms1099B: readonly Form1099B[];
   readonly openSecurityLots: readonly OpenSecurityLotInput[];
+  readonly scheduleA?: ScheduleAInput;
   readonly scheduleC: readonly ScheduleCInput[];
   readonly scheduleEProperties: readonly ScheduleEPropertyInput[];
   readonly scheduleK1s?: readonly IndividualK1[];
   readonly qbiLossCarryforwardCents?: Cents;
   readonly form8582?: Form8582Input;
+  readonly specialGains?: Form1040Input['specialGains'];
   readonly form6781?: Form6781Input;
   readonly investmentAdjustments?: import('../federal/investment-adjustments.ts').InvestmentAdjustments;
   readonly otherIncomeCents: Cents;
@@ -175,6 +184,8 @@ export interface BusinessReturnPapers extends SeparateItems {
   readonly returnsAndAllowancesCents: Cents;
   readonly costOfGoodsSoldCents: Cents;
   readonly officerCompensationCents: Cents;
+  readonly officerCompensationEntered?: boolean;
+  readonly officers?: OfficerWorksheet;
   readonly salariesAndWagesCents: Cents;
   readonly rentExpenseCents: Cents;
   readonly repairsCents?: Cents;
@@ -193,12 +204,16 @@ export interface BusinessReturnPapers extends SeparateItems {
   readonly distributionsCents: Cents;
   readonly bookIncomeCents: Cents;
   readonly bookIncomeEntered?: boolean;
+  /** Signed direct book entries to Schedule L retained earnings, outside income and distributions. */
+  readonly retainedEarningsAdjustmentCents?: Cents;
+  readonly retainedEarningsExplanation?: string;
   readonly bookAdjustmentsReviewed?: boolean;
   readonly bookAdjustmentDetails?: string;
   readonly taxBasisBalanceSheet?: boolean;
   readonly taxOnlyIncomeCents?: Cents;
   readonly bookOnlyDepreciationCents?: Cents;
   readonly bookOnlyTravelCents?: Cents;
+  readonly bookOnlyGiftsCents?: Cents;
   readonly bookOnlyExpensesCents?: Cents;
   readonly bookExemptInterestCents?: Cents;
   readonly bookOnlyIncomeCents?: Cents;
@@ -246,6 +261,10 @@ export interface InvestmentOpening {
 /** Prior business openings retained for review before later-year correction. */
 export interface BusinessOpening {
   readonly sourceYear: number;
+  /** Per-field digests for reviewing entity corrections without duplicating identifiers. */
+  readonly identity?: { readonly entityName: string; readonly ein: string };
+  /** Unresolved book or shareholder differences at the prior close, retained until refreshed. */
+  readonly warnings?: readonly string[];
   readonly owners: readonly { readonly key: string; readonly values: object }[];
   readonly scheduleL: ScheduleLColumnInput | undefined;
   readonly m2: object;
@@ -303,6 +322,7 @@ export interface WalletQuestion {
 
 /** Honest internal check. Never a hardcoded pass. */
 export interface InternalTieOut {
+  readonly rentalAllocations?: NonNullable<Form1040Result['form8582']>['rentalAllocations'];
   readonly wallet?: {
     readonly suspenseCents: Cents | null;
     readonly stakingCents: Cents;
@@ -311,7 +331,7 @@ export interface InternalTieOut {
   readonly form: ReturnFormKind;
   readonly taxYear: number;
   readonly entityName: string;
-  readonly rows: readonly { readonly section: string; readonly line: string; readonly label: string; readonly amountCents: Cents }[];
+  readonly rows: readonly { readonly section: string; readonly line: string; readonly label: string; readonly amountCents: Cents; readonly pending?: string }[];
   readonly checks: readonly InternalCheck[];
 }
 

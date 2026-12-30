@@ -4,6 +4,7 @@
  */
 import { dispositionHeader } from './investment-client.ts';
 import { basisPages, ownerPicker } from './business-client.ts';
+import { officerGrid } from './officer-client.ts';
 import { escapeHtml } from './brand.ts';
 import { irsLine, type IrsLineSpec } from './irs-form-html.ts';
 import {
@@ -13,6 +14,7 @@ import {
   FORM_1120S_LINES,
   FORM_1120S_M1_LINES,
   FORM_1120S_M2_LINES,
+  FORM_1125E_LINES,
   M2_ACCOUNTS,
   type IrsCatalogLine,
 } from './irs-form-lines.ts';
@@ -127,16 +129,24 @@ function reconciliationNote(): string {
 /** Render full business-return IRS sheets. */
 export function renderFullBusinessFormsHtml(): string {
   return [
-    sheet('f1120s', mast('1120-S', 'U.S. Income Tax Return for an S Corporation'), linesHtml('f1120s', 'Income, deductions, tax and payments', FORM_1120S_LINES)),
+    sheet('f1120s', mast('1120-S', 'U.S. Income Tax Return for an S Corporation'), linesHtml('f1120s', 'Income, deductions, tax and payments', FORM_1120S_LINES) +
+      '<p data-account-check="sale-period"></p><p data-account-check="officer-compensation"></p>'),
+    sheet('f1125e', mast('1125-E', 'Compensation of Officers'), officerGrid() +
+      linesHtml('f1125e', 'Compensation and allocation', FORM_1125E_LINES) + '<p data-account-check="officer-compensation"></p>'),
     sheet('f1120sK', mast('1120-S', 'Schedule K — Shareholders’ Pro Rata Share Items', true), linesHtml('f1120sK', 'Shareholders’ pro rata share items', FORM_1120S_K_LINES)),
-    sheet('f1120sL', mast('1120-S', 'Schedule L — Balance Sheets per Books', true), scheduleLHtml('f1120sL', FORM_1120S_L_LINES), ' irs-boy-eoy'),
+    sheet('f1120sL', mast('1120-S', 'Schedule L — Balance Sheets per Books', true), scheduleLHtml('f1120sL', FORM_1120S_L_LINES) +
+      '<p data-account-check="retained-earnings"></p><p data-equity-reason style="white-space:pre-wrap"></p>' +
+      '<p data-account-check="shareholder-loans-beginning"></p><p data-account-check="shareholder-loans"></p>' +
+      '<p data-account-check="prior-close"></p>', ' irs-boy-eoy'),
     sheet('f1120sM1', mast('1120-S', 'Schedule M-1 — Reconciliation of Income (Loss) per Books', true), linesHtml('f1120sM1', 'Book-to-tax reconciliation', FORM_1120S_M1_LINES) + reconciliationNote()),
     sheet('f1120sM2', mast('1120-S', 'Schedule M-2 — Analysis of AAA, PTI, AE&P, and OAA', true),
       shareholderAccountsHtml()),
     sheet('f1120sK1', mast('1120-S', 'Schedule K-1 — Shareholder’s Share of Income', true), ownerPicker() + linesHtml('f1120sK1', 'Shareholder K-1', FORM_1120S_K1_LINES)),
     sheet('f7203', mast('7203', 'S Corporation Shareholder Stock and Debt Basis Limitations'), basisPages(linesHtml)),
-    sheet('f1065', mast('1065', 'U.S. Return of Partnership Income'), linesHtml('f1065', 'Income, deductions, tax and payments', FORM_1065_LINES)),
-    sheet('f1065K', mast('1065', 'Schedule K — Partners’ Distributive Share Items', true), linesHtml('f1065K', 'Partners’ distributive share items', FORM_1065_K_LINES)),
+    sheet('f1065', mast('1065', 'U.S. Return of Partnership Income'), linesHtml('f1065', 'Income, deductions, tax and payments', FORM_1065_LINES) +
+      '<p data-account-check="sale-period"></p>'),
+    sheet('f1065K', mast('1065', 'Schedule K — Partners’ Distributive Share Items', true),
+      linesHtml('f1065K', 'Partners’ distributive share items', FORM_1065_K_LINES) + '<p data-account-check="partner-earnings"></p>'),
     sheet('f1065L', mast('1065', 'Schedule L — Balance Sheets per Books', true), scheduleLHtml('f1065L', FORM_1065_L_LINES), ' irs-boy-eoy'),
     sheet('f1065M1', mast('1065', 'Schedule M-1 — Reconciliation of Income (Loss) per Books', true), linesHtml('f1065M1', 'Book-to-tax reconciliation', FORM_1065_M1_LINES) + reconciliationNote()),
     sheet('f1065M2', mast('1065', 'Schedule M-2 — Analysis of Partners’ Capital Accounts', true),
@@ -152,9 +162,11 @@ export function renderFullBusinessFormsHtml(): string {
 /** Render full Forms 4562, 4797, 8582, 6781, and 8949. */
 export function renderFullInvestmentFormsHtml(): string {
   return [
-    sheet('f4562', mast('4562', 'Depreciation and Amortization'), linesHtml('f4562', 'Parts I through VI', FORM_4562_LINES)),
-    sheet('f4797', mast('4797', 'Sales of Business Property'), linesHtml('f4797', 'Parts I through IV', FORM_4797_LINES)),
-    sheet('f8582', mast('8582', 'Passive Activity Loss Limitations'), linesHtml('f8582', 'Parts I through III', FORM_8582_LINES)),
+    sheet('f4562', mast('4562', 'Depreciation and Amortization'), linesHtml('f4562', 'Parts I through VI', FORM_4562_LINES) +
+      '<p data-account-check="depreciation-register"></p>'),
+    sheet('f4797', mast('4797', 'Sales of Business Property'), linesHtml('f4797', 'Parts I through IV', FORM_4797_LINES) +
+      '<p data-account-check="sale-period"></p><p data-account-check="depreciation-register"></p>'),
+    sheet('f8582', mast('8582', 'Passive Activity Loss Limitations'), linesHtml('f8582', 'Parts I through III', FORM_8582_LINES) + '<div id="gf-8582-rentals"></div>'),
     sheet('f6781', mast('6781', 'Gains and Losses From Section 1256 Contracts and Straddles'), form6781Html()),
     sheet('f8949', mast('8949', 'Sales and Other Dispositions of Capital Assets'), form8949Html()),
   ].join('');

@@ -3,7 +3,10 @@ import { fail } from '../core/errors.ts';
 import { parseDollarAmountToCents } from '../core/dollars-parse.ts';
 import type { ReturnWorkspace } from './types.ts';
 import { NIIT_ENTRIES, positiveEntry, type InvestmentAdjustments } from '../federal/investment-adjustments.ts';
+export { saveCapitalReview } from './capital-review.ts';
 export { saveIndividualK1 } from './individual-k1.ts';
+export { saveItemized } from './itemized-edits.ts';
+export { saveSelfEmployed } from './self-employed.ts';
 
 function parseAdjustment(raw: unknown, line: string, label: string) {
   if (typeof raw !== 'string') fail('INVALID_INPUT', 'Complete the Form 8960 adjustment fields.');

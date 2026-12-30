@@ -1,4 +1,5 @@
 /** Schedule K and selected owner's K-1 and basis workpaper. */
+import { sumCents } from '../core/money.ts';
 import type { BusinessIncomeInput, BusinessReturnResult, SeparateItems } from '../federal/business-types.ts';
 import { dividendShares } from '../federal/form-7203.ts';
 import { netRental } from '../federal/separate-items.ts';
@@ -6,7 +7,7 @@ import { FORM_1120S_K1_LINES, FORM_1120S_K_LINES } from '../ui/irs-form-lines.ts
 import { FORM_1065_ITEM_L_LINES, FORM_1065_K1_LINES, FORM_1065_K_LINES } from '../ui/irs-form-lines-more.ts';
 import { PARTNER_BASIS_LINES } from '../ui/irs-form-lines-invest.ts';
 import type { GovernmentFormBox } from '../workpapers/types.ts';
-import { form7203Boxes } from './form-7203-boxes.ts';
+import { form7203Boxes, shareholderBasisRow } from './form-7203-boxes.ts';
 import { catalogBoxes, type AmountMap } from './full-form-box-core.ts';
 
 function n(value: number | undefined): number {
@@ -15,7 +16,15 @@ function n(value: number | undefined): number {
 
 /** Guaranteed service and capital payments flow to page 1 and Schedule K together. */
 export function guaranteedPayments(result: BusinessReturnResult): number {
-  return result.k1s.reduce((sum, k1) => sum + k1.guaranteedPaymentsCents, 0);
+  return sumCents(result.k1s.map(k1 => k1.guaranteedPaymentsCents));
+}
+
+// Insurance belongs to the partner named on K-1 code M. Adding it to the
+// generic deduction before allocation would split it across all partners.
+function otherDeductions(input: BusinessIncomeInput, result: BusinessReturnResult): number {
+  const shared = n(input.separateOtherDeductionsCents);
+  if (result.form !== '1065') return shared;
+  return sumCents([shared, ...result.k1s.map(k1 => n(k1.partnerMedicalCents))]);
 }
 
 function commonK(items: SeparateItems, partnership: boolean): Map<string, number> {
@@ -44,18 +53,18 @@ function scheduleK(input: BusinessIncomeInput, result: BusinessReturnResult): Am
   map.set(prefix + 'b', n(input.charitableNoncashCents));
   map.set(prefix + 'c', n(input.investmentInterestCents));
   map.set(prefix + 'd', n(input.section59eCents));
-  map.set(prefix + 'e', n(input.separateOtherDeductionsCents));
+  map.set(prefix + 'e', otherDeductions(input, result));
   const code = partnership ? '18' : '16';
   map.set(code + 'a', n(input.separatelyStatedTaxExemptInterestCents));
   map.set(code + 'b', n(input.otherTaxExemptCents));
   map.set(code + 'c', n(input.nondeductibleExpensesCents));
   if (partnership) {
-    const capital = result.k1s.reduce((sum, k) => sum + n(k.guaranteedCapitalCents), 0);
+    const capital = sumCents(result.k1s.map(k => n(k.guaranteedCapitalCents)));
     const total = guaranteedPayments(result);
     map.set('4a', total - capital);
     map.set('4b', capital);
     map.set('4c', total);
-    map.set('14a', result.k1s.reduce((sum, k) => sum + k.selfEmploymentEarningsCents, 0));
+    map.set('14a', sumCents(result.k1s.map(k => k.selfEmploymentEarningsCents)));
     map.set('19a', n(input.distributionsCents) + result.k1s.reduce((sum, k) => sum + n(k.deemedDistributionCents), 0));
     map.set('19b', result.k1s.reduce((sum, k) => sum + n(k.taxCapital?.propertyDistributedCents), 0));
     map.set('21', n(input.foreignTaxesCents));
@@ -154,6 +163,11 @@ function k1Amounts(result: BusinessReturnResult, index: number): AmountMap {
     map.set('21', n(k1.foreignTaxesCents));
   } else if (result.scheduleM2) {
     const dividends = dividendShares(result.k1s, result.scheduleM2.dividendDistributionsCents);
+    const basis = shareholderBasisRow(result, index);
+    if (basis) {
+      map.set('I-begin', basis.beginningLoanBalanceCents);
+      map.set('I-end', basis.endingLoanBalanceCents);
+    }
     map.set('16D', k1.distributionsCents - n(dividends[index]));
     map.set('16E', n(k1.shareholderLoanRepaymentsCents));
     map.set('16F', n(k1.foreignTaxesCents));

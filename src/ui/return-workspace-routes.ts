@@ -6,7 +6,7 @@ import { fail } from '../core/errors.ts';
 import { parseDollarAmountToCents } from '../core/dollars-parse.ts';
 import { newActivityRows } from '../activity/statements.ts';
 import { computeReturnWorkspace } from '../return-workspace/compute.ts';
-import { saveBusinessAmounts, selectOwner } from '../return-workspace/business-fields.ts';
+import { saveBusinessAmounts, saveOfficers, selectOwner } from '../return-workspace/business-fields.ts';
 import { workingReturnFromHandoffBody } from './handoff-routes.ts';
 import {
   addAsset,
@@ -25,8 +25,11 @@ import {
   readText,
   rollForwardWorkspace,
   saveCustodialCash,
+  saveCapitalReview,
   saveIndividualK1,
   saveInvestmentAdjustments,
+  saveItemized,
+  saveSelfEmployed,
   saveScheduleL,
   saveSupportAmounts,
   summarizeActivityImport,
@@ -87,7 +90,10 @@ function saveIdentity(ws: ReturnWorkspace, body: Record<string, unknown>): Retur
 const ACTIONS: ReadonlyMap<string, ActionFn> = new Map<string, ActionFn>([
   ['identity', saveIdentity],
   ['individual-k1', saveIndividualK1],
+  ['capital-review', saveCapitalReview],
   ['investment-adjustments', saveInvestmentAdjustments],
+  ['schedule-a', saveItemized],
+  ['self-employed', saveSelfEmployed],
   ['schedule-c', (ws, body) => upsertScheduleC(ws, {
     businessName: readText(body['businessName']),
     grossReceipts: body['grossReceipts'],
@@ -101,6 +107,8 @@ const ACTIONS: ReadonlyMap<string, ActionFn> = new Map<string, ActionFn>([
     nondeductible: body['nondeductible'], draws: body['draws'],
   })],
   ['schedule-e', (ws, body) => upsertScheduleEProperty(ws, {
+    rentalId: body['rentalId'], stayCount: body['stayCount'], participationEvidence: body['participationEvidence'],
+    participationReviewed: body['participationReviewed'],
     propertyAddress: readText(body['propertyAddress']),
     originalAddress: readText(body['originalAddress']), draws: body['draws'],
     rents: body['rents'],
@@ -116,6 +124,7 @@ const ACTIONS: ReadonlyMap<string, ActionFn> = new Map<string, ActionFn>([
     employerName: readText(body['employerName']), editIndex: readText(body['editIndex']),
     wages: body['wages'],
     federalWithheld: body['federalWithheld'],
+    socialSecurityWages: body['socialSecurityWages'], socialSecurityTips: body['socialSecurityTips'],
     medicareWages: body['medicareWages'], medicareWithheld: body['medicareWithheld'],
   })],
   ['asset', addAsset],
@@ -123,6 +132,7 @@ const ACTIONS: ReadonlyMap<string, ActionFn> = new Map<string, ActionFn>([
   ['owner', addOwner],
   ['select-owner', selectOwner],
   ['business', saveBusinessAmounts],
+  ['officers', saveOfficers],
   ['schedule-l', (ws, body) => saveScheduleL(ws, body['column'] === 'beginning' ? 'beginning' : 'ending', body)],
   ['support', saveSupportAmounts],
   ['lot', addOpeningLot],
@@ -150,7 +160,11 @@ async function handleReopen(req: IncomingMessage, res: ServerResponse, dataDir: 
 
 async function handleEdit(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
   const body = await deps.readBodyJson(req);
-  persist(dataDir, applyWorkspaceField(requireWorkspace(dataDir, body), readText(body['field']), body['value']), deps, res);
+  const ws = requireWorkspace(dataDir, body);
+  const field = readText(body['field']);
+  const next = ws.form === '1120-S' && field === 'business.officerCompensationCents'
+    ? saveBusinessAmounts(ws, { off: body['value'] }) : applyWorkspaceField(ws, field, body['value']);
+  persist(dataDir, next, deps, res);
 }
 
 async function handleAction(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {

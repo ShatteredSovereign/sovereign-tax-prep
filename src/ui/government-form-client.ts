@@ -1,8 +1,10 @@
 /**
  * Browser script for the Government Form workstation, split-pane drill-down,
- * pop-out BroadcastChannel sync, PY compare, Form 1116, mapping, and LOS.
+ * linked detached views, PY compare, Form 1116, mapping, and LOS.
  */
+import { COMPARISON_CLIENT } from './comparison-client.ts';
 import { FORM_YEAR_CLIENT } from './irs-form-1040-html.ts';
+import { DETACHED_CLIENT } from './government-form-pages.ts';
 
 const GF_CORE_JS = `
   var gfState = { data: null, formId: '1040', boxId: null, workpaperId: null, sourceId: null, split: false, tokens: [], mappings: [] };
@@ -29,9 +31,6 @@ const GF_CORE_JS = `
         return data;
       });
   }
-  function gfBroadcast(msg) {
-    if (gfChannel) gfChannel.postMessage(msg);
-  }
 `;
 
 const GF_IRS_JS = `
@@ -42,9 +41,11 @@ const GF_IRS_JS = `
     f1116: 'Form 1116', f4562: 'Form 4562', f4797: 'Form 4797', f6251: 'Form 6251',
     f8582: 'Form 8582', f8949: 'Form 8949', f8959: 'Form 8959', f8960: 'Form 8960',
     f8995A: 'Form 8995-A', f6781: 'Form 6781', f7203: 'Form 7203',
+    f1125e: 'Form 1125-E', 'wp-officers': 'Officer compensation',
     f1120s: 'Form 1120-S', f1120sK: 'Schedule K', f1120sL: 'Schedule L', f1120sM1: 'Schedule M-1', f1120sM2: 'Schedule M-2', f1120sK1: 'Schedule K-1',
     f1065: 'Form 1065', f1065K: 'Schedule K', f1065L: 'Schedule L', f1065M1: 'Schedule M-1', f1065M2: 'Schedule M-2', f1065K1: 'Schedule K-1', partnerBasis: 'Partner Outside Basis',
     'wp-identity': 'Identity', 'wp-w2': 'W-2 / wages', 'wp-schc': 'Schedule C workpaper', 'wp-sche': 'Schedule E workpaper',
+    'wp-scha': 'Schedule A workpaper',
     'wp-4562': 'Form 4562 assets', 'wp-4797': 'Form 4797 sales', 'wp-invest': 'Brokerage / crypto',
     'wp-k1': 'Schedule K-1 received', 'wp-8582': 'Form 8582 inputs', 'wp-biz': 'Business amounts', 'wp-schl': 'Schedule L workpaper',
     'wp-owner': 'Owners and basis', 'wp-takeover': 'Prior-year takeover', 'wp-tieout': 'Internal checks',
@@ -156,11 +157,19 @@ const GF_IRS_JS = `
       gfBindAmountBoxes(root);
     });
   }
+  function gfBoxText(box, py, el) {
+    if (!box) return el.closest('[data-full-form]') || (py && el.closest('.irs-boy-eoy')) ? 'Unsupported' : '';
+    if (!py && box.unsupported) return box.notApplicable ? '' : box.pending || 'Unsupported';
+    return gfDisplayAmount(box, py, gfMoney);
+  }
   function gfFillAmounts() {
     var showPy = gfShowPy();
     var year = gfState.data.workspace ? gfState.data.workspace.taxYear : gfState.data.returnFace && gfState.data.returnFace.taxYear;
     gfDepreciationLines(year);
     gfTaxLayout(year);
+    var key = document.getElementById('gf-periods');
+    if (key) key.textContent = showPy && gfState.data.comparison
+      ? 'Blue amounts · ' + gfState.data.priorTaxYear + '   /   Black amounts · ' + year + '   /   Schedule L shows opening and closing balances.' : '';
     document.querySelectorAll('.irs-sheet').forEach(function (sheet) {
       var beginning = sheet.classList.contains('irs-boy-eoy');
       var hasPrior = Array.from(sheet.querySelectorAll('[data-py]')).some(function (cell) {
@@ -173,20 +182,15 @@ const GF_IRS_JS = `
     });
     document.querySelectorAll('.irs-amt[data-box]').forEach(function (el) {
       var box = gfFindBox(el.getAttribute('data-box'));
-      var full = !!(el.closest('[data-full-form]'));
-      el.textContent = !box ? (full ? 'Unsupported' : '') : (box.unsupported ? 'Unsupported' : gfMoney(box.columns.finalCents));
+      el.textContent = gfBoxText(box, false, el);
+      el.classList.toggle('gf-zero-line', showPy && gfDroppedAmount(box));
       el.classList.toggle('override', !!(box && box.reviewBadge));
-      el.classList.toggle('unsupported', !box || !!box.unsupported);
+      el.classList.toggle('unsupported', !box || (!!box.unsupported && !box.notApplicable));
     });
     if (typeof gfScheduleAnswers === 'function') gfScheduleAnswers();
     gfApplyFormYear(gfState.data.returnFace, gfState.data.boxes);
     document.querySelectorAll('.irs-py[data-py]').forEach(function (el) {
-      var box = gfFindBox(el.getAttribute('data-py'));
-      var sheet = el.closest('.irs-sheet');
-      var boy = !!(sheet && sheet.classList.contains('irs-boy-eoy'));
-      if (!box) { el.textContent = boy || el.closest('[data-full-form]') ? 'Unsupported' : ''; return; }
-      if (box.unsupported && (box.columns.pyCents === null || box.columns.pyCents === undefined)) { el.textContent = 'Unsupported'; return; }
-      el.textContent = gfMoney(box.columns.pyCents);
+      el.textContent = gfBoxText(gfFindBox(el.getAttribute('data-py')), true, el);
     });
   }
   function gfFormHasValues(formId) {
@@ -219,6 +223,10 @@ const GF_IRS_JS = `
     });
   }
   function gfShowForm(formId) {
+    if (formId !== gfState.formId) {
+      gfCloseComparison();
+      gfClearSelection();
+    }
     gfState.formId = formId;
     var title = document.getElementById('gf-form-title');
     if (title) title.textContent = GF_TITLES[formId] || formId;
@@ -226,7 +234,7 @@ const GF_IRS_JS = `
       el.style.display = el.getAttribute('data-form-sheet') === formId ? '' : 'none';
     });
     gfPaintNav();
-    gfBroadcast({ type: 'form', formId: formId });
+    gfSyncDetached();
   }
   function gfBindAmountBoxes(scope) {
     (scope || document).querySelectorAll('.irs-amt[data-box]').forEach(function (el) {
@@ -242,63 +250,30 @@ const GF_IRS_JS = `
       });
     });
   }
-  function gfFillSheetYear(root, py) {
-    if (py) {
-      root.querySelectorAll('[data-medicare-note]').forEach(function (note) { note.hidden = true; });
-      root.querySelectorAll('[data-basis-ratio],[data-basis-gain],[data-basis-column]').forEach(function (el) {
-        el.textContent = '—';
-      });
-      var supporting = root.querySelectorAll('[data-basis-note],[data-account-check],[data-book-explanation],[data-capital-explanation]');
-      supporting.forEach(function (el, index) { el.textContent = index ? '' : 'Prior-year supporting details are unavailable.'; });
-    }
-    root.querySelectorAll('.irs-amt[data-box]').forEach(function (el) {
-      var box = gfFindBox(el.getAttribute('data-box'));
-      if (!box) { el.textContent = el.closest('[data-full-form]') ? 'Unsupported' : ''; return; }
-      var missing = box.unsupported && (!py || box.columns.pyCents == null);
-      el.textContent = missing ? 'Unsupported' : gfMoney(py ? box.columns.pyCents : box.columns.finalCents);
-    });
-    if (typeof gfContractStatus === 'function') gfContractStatus(root, py);
-  }
-  function gfCloneFormSheets(py) {
-    var wrap = document.createElement('div');
-    document.querySelectorAll('#gf-boxes [data-form-sheet="' + gfState.formId + '"]').forEach(function (src) {
-      if (src.style.display === 'none') return;
-      var clone = src.cloneNode(true);
-      clone.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
-      wrap.appendChild(clone);
-    });
-    wrap.querySelectorAll('.irs-py').forEach(function (el) { el.style.display = 'none'; });
-    wrap.querySelectorAll('.irs-line').forEach(function (el) { el.classList.add('gov-nopy-line'); });
-    gfFillSheetYear(wrap, py);
-    return wrap;
-  }
-  function gfRenderCompare() {
-    var pane = document.getElementById('gf-compare'); if (!pane || !gfState.data) return;
-    pane.innerHTML = '';
-    var left = document.createElement('div');
-    var right = document.createElement('div');
-    left.appendChild(gfCloneFormSheets(true));
-    right.appendChild(gfCloneFormSheets(false));
-    pane.appendChild(left);
-    pane.appendChild(right);
-  }
 `;
 
 const GF_DRILL_JS = `
+  function gfSourceButton(row, sources) {
+    if (!row.source) return 'Direct entry / Calculation';
+    var id = row.source.sourceId;
+    if (!sources.has(id)) return row.source.kind === 'manual' ? 'Direct entry / Calculation' : 'No document';
+    return '<button type="button" class="btn-sm gf-src" data-src="' + esc(id) + '">Source</button>';
+  }
   function gfRenderWorkpaper(wp) {
     if (!wp) return '<div class="mono">No workpaper.</div>';
     var live = gfState.data && gfState.data.liveReturn;
     var notice = live ? '<p class="rw-review">Proposed adjustments stay in this workpaper for review. Edit the source entries to change the return and its carryovers.</p>' : '';
     var head = '<table class="wp-grid"><thead><tr><th>ROW</th><th class="num">PY</th><th class="num">AUTO-FLOW</th><th class="num">OVERRIDE</th><th class="num">DELTA</th><th class="num">FINAL</th><th class="src">SOURCE</th></tr></thead><tbody>';
+    var sources = new Set((gfState.data.sources || []).map(function (source) { return source.sourceId; }));
     var body = (wp.rows || []).map(function (r) {
       var ovr = r.columns.overrideCents === null ? '<span class="ovr-blank muted"> </span>' : '<span class="ovr-set">' + gfMoney(r.columns.overrideCents) + '</span>';
-      var src = r.source ? '<button type="button" class="btn-sm gf-src" data-src="' + esc(r.source.sourceId) + '">Source</button>' : '';
+      var src = gfSourceButton(r, sources);
       return '<tr data-status="' + esc(r.status) + '"><td>' + esc(r.label) + ' <span class="mono">' + esc(r.status) + '</span></td>'
         + '<td class="num">' + gfMoney(r.columns.pyCents) + '</td><td class="num">' + gfMoney(r.columns.autoFlowCents) + '</td>'
         + '<td class="num">' + ovr + '</td><td class="num">' + gfMoney(r.columns.deltaCents) + '</td><td class="num">' + gfMoney(r.columns.finalCents) + '</td><td class="src">' + src + '</td></tr>';
     }).join('');
     var t = wp.totals || {};
-    var foot = '<tr><td><strong>TOTAL</strong></td><td class="num">' + gfMoney(t.pyCents) + '</td><td class="num">' + gfMoney(t.autoFlowCents)
+    var foot = '<tr><td><strong>TOTAL</strong></td><td class="num">' + gfMoney(gfSourceAmount(wp, t.pyCents)) + '</td><td class="num">' + gfMoney(t.autoFlowCents)
       + '</td><td class="num">' + gfMoney(t.overrideCents) + '</td><td class="num">' + gfMoney(t.deltaCents) + '</td><td class="num">' + gfMoney(t.finalCents) + '</td><td class="src"></td></tr>';
     if (live) head = head.replace('>FINAL<', '>PROPOSED<');
     return notice + head + body + foot + '</tbody></table>'
@@ -311,7 +286,7 @@ const GF_DRILL_JS = `
   }
   function gfRenderSource(sourceId) {
     var src = ((gfState.data && gfState.data.sources) || []).filter(function (s) { return s.sourceId === sourceId; })[0];
-    if (!src) return '<div class="mono">Source document not found.</div>';
+    if (!src) return '<div class="mono">No separate document is linked to this amount. Check the source workpaper.</div>';
     return '<div><strong>' + esc(src.title) + '</strong>' + (src.fields || []).map(function (f) {
       return '<div class="sum-row"><span>' + esc(f.label) + '</span><strong>' + esc(f.value) + '</strong></div>';
     }).join('') + '</div>';
@@ -323,13 +298,26 @@ const GF_DRILL_JS = `
     if (shell) shell.classList.remove('gov-drawer-closed');
   }
   function gfOpenBox(boxId) {
-    var b = gfFindBox(boxId); if (!b) return;
+    var b = gfFindBox(boxId);
+    if (!b) { gfClearSelection(); gfSyncDetached(); return; }
     gfState.boxId = boxId;
+    gfState.workpaperId = gfState.sourceId = null;
     gfOpenDrawer();
     var detail = document.getElementById('gf-detail');
     var title = document.getElementById('gf-detail-title');
+    if (title && title.scrollIntoView) title.scrollIntoView({ block: 'nearest' });
     if (b.unsupported) {
+      gfSyncDetached();
       if (title) title.textContent = (GF_TITLES[b.formId] || 'Form') + ' · ' + b.line;
+      if (b.notApplicable) { if (detail) detail.textContent = b.irsCitation; return; }
+      if (detail && b.pending) {
+        var nextStep = {
+          schD: 'Open Review lines 18 and 19 above Schedule D.',
+          sch1: 'Open Review lines 16 and 17 below line 17.',
+        }[b.formId] || 'Review the W-2 workpaper.';
+        detail.textContent = b.provisionalReason || b.pending + '. ' + b.label + '. ' + nextStep;
+        return;
+      }
       if (detail) detail.textContent = b.boxId === '1040:25c'
         ? 'Enter Boxes 5 and 6 on each W-2 to reconcile Additional Medicare withholding on Form 8959.'
         : b.label + ' is unsupported. Check this line separately. The estimate excludes this item.';
@@ -344,10 +332,10 @@ const GF_DRILL_JS = `
       gfState.workpaperId = b.drillDown.workpaperId;
       var wp = ((gfState.data && gfState.data.workpapers) || []).filter(function (w) { return w.workpaperId === gfState.workpaperId; })[0];
       if (title) title.textContent = 'Workpaper · ' + (GF_TITLES[b.formId] || 'Form') + ' ' + b.line;
-      if (detail) detail.innerHTML = gfRenderWorkpaper(wp);
+      if (detail) detail.innerHTML = (b.provisionalReason ? '<p class="rw-review">' + esc(b.provisionalReason) + '</p>' : '') + gfRenderWorkpaper(wp);
       gfBindWorkpaperActions(wp);
     }
-    gfBroadcast({ type: 'select', boxId: boxId, workpaperId: gfState.workpaperId, sourceId: gfState.sourceId, formId: gfState.formId });
+    gfSyncDetached();
   }
 `;
 
@@ -361,7 +349,8 @@ const GF_ACTIONS_JS = `
         var detail = document.getElementById('gf-detail');
         if (detail) detail.innerHTML = gfRenderSource(gfState.sourceId) + gfRenderWorkpaper(wp);
         gfBindWorkpaperActions(wp);
-        gfBroadcast({ type: 'select', sourceId: gfState.sourceId, workpaperId: gfState.workpaperId });
+        if (detail && detail.scrollIntoView) detail.scrollIntoView({ block: 'start' });
+        gfSyncDetached();
       });
     });
     var add = document.getElementById('gf-row-add');
@@ -453,8 +442,10 @@ const GF_SIDE_JS = `
 /** Inline client script for the Government Form workstation. */
 export const GOVERNMENT_FORM_CLIENT_SCRIPT = [
   GF_CORE_JS,
+  DETACHED_CLIENT,
   FORM_YEAR_CLIENT,
   GF_IRS_JS,
+  COMPARISON_CLIENT,
   GF_DRILL_JS,
   GF_ACTIONS_JS,
   GF_SIDE_JS,

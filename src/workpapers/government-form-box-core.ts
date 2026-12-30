@@ -16,6 +16,10 @@ import type {
 export const BOX_AGGREGATED = 1;
 export const BOX_ADJUSTED = 2;
 export const BOX_EDGE = 4;
+export const BOX_UNSUPPORTED = 8;
+export const BOX_SKIPPED = 16;
+const ESTIMATE_MASK = 32;
+export const BOX_ESTIMATE = ESTIMATE_MASK | BOX_AGGREGATED;
 export const BOX_ROLLUP = BOX_AGGREGATED;
 export const BOX_COMPUTED = BOX_AGGREGATED | BOX_ADJUSTED;
 export const BOX_EDGE_ROLLUP = BOX_AGGREGATED | BOX_EDGE;
@@ -30,6 +34,7 @@ export interface CatalogBoxInput {
   readonly amount: Cents;
   readonly sources: readonly SourceDocumentRef[];
   readonly flags: number;
+  readonly pending?: string;
 }
 
 export type LineBoxSpec = readonly [
@@ -38,6 +43,7 @@ export type LineBoxSpec = readonly [
   Cents,
   readonly SourceDocumentRef[],
   number,
+  string?,
 ];
 
 /** Build a source-document reference for 3-tier drill-down. */
@@ -93,7 +99,7 @@ function catalogBox(
   prior: Readonly<Record<string, number>>,
   adjustments: readonly OverrideAdjustment[],
 ): GovernmentFormBox {
-  return box({
+  const current = box({
     formId: input.formId,
     line: input.line,
     label: input.label,
@@ -106,6 +112,10 @@ function catalogBox(
     edgeCase: (input.flags & BOX_EDGE) !== 0,
     reviewBadge: reviewed(adjustments, input.formId, input.line),
   });
+  if (input.pending) return { ...current, unsupported: true, pending: input.pending, pyFlags: [] };
+  if (input.flags & BOX_SKIPPED) return { ...current, unsupported: true, notApplicable: true, pyFlags: [] };
+  if (input.flags & BOX_UNSUPPORTED) return { ...current, unsupported: true, pyFlags: [] };
+  return input.flags & ESTIMATE_MASK ? { ...current, estimate: true } : current;
 }
 
 /** Assemble catalogued lines into government-form boxes. */
@@ -127,6 +137,7 @@ export function lineBox(spec: LineBoxSpec): CatalogBoxInput {
     amount: spec[2],
     sources: spec[3],
     flags: spec[4],
+    ...(spec[5] ? { pending: spec[5] } : {}),
   };
 }
 
@@ -136,8 +147,11 @@ export function sourceCountFlags(count: number, extra: number): number {
 }
 
 /** W-2 source documents for wage and withholding drill-down. */
-export function w2Sources(input: Form1040Input): readonly SourceDocumentRef[] {
-  return (input.w2s ?? []).map((w, idx) => src(`w2-${String(idx)}`, 'w2', `W-2 ${w.employerName}`, 'Box 1'));
+export function w2Sources(input: Form1040Input, withholding = false): readonly SourceDocumentRef[] {
+  return (input.w2s ?? []).flatMap((w, idx) => withholding && w.federalWithholdingMissing ? [] : [{
+    ...src(`w2-${String(idx)}`, 'w2', `W-2 ${w.employerName}`, withholding ? 'Box 2' : 'Box 1'),
+    contributionCents: withholding ? w.federalWithheldCents : w.wagesCents,
+  }]);
 }
 
 const K1_AMOUNTS = {

@@ -180,7 +180,10 @@ function page2Html(): string {
     '<div class="irs-std-note" id="irs-standard-amounts"></div>',
     PAGE2_STD.map(irsLine).join(''),
     PAGE2_TAX.map(irsLine).join(''),
+    '<div class="irs-std-note" data-annual-estimate hidden>Estimates exclude any Form 1062 installment on 24b and Schedule 3-A adjustment on 32b. Check these before using the refund or balance due.</div>',
     '<div class="irs-sec">Payments</div>',
+    '<div class="rw-review" data-wage-note="1040:25a" hidden></div>',
+    '<div class="rw-review" data-wage-note="schSE:8a" hidden></div>',
     '<div class="rw-review" data-medicare-note hidden></div>',
     PAGE2_PAY.map(irsLine).join(''),
     '<div class="irs-sec">Refund / Amount You Owe</div>',
@@ -199,8 +202,18 @@ export function renderIrsForm1040Html(): string {
 
 /** Year-specific Form 1040 labels for both the workstation and its detached form. */
 export const FORM_YEAR_CLIENT = `
+  function gfDisplayAmount(box, prior, format) {
+    var amount = prior ? box.columns.pyCents : box.columns.finalCents;
+    var estimate = prior ? box.priorEstimate : box.estimate;
+    return (estimate && amount != null ? 'Est. ' : '') + format(amount);
+  }
   function gfApplyFormYear(face, boxes) {
     if (!face || !face.taxYear) return;
+    document.querySelectorAll('[data-wage-note]').forEach(function (el) {
+      var entry = (boxes || []).find(function (b) { return b.boxId === el.getAttribute('data-wage-note'); });
+      el.textContent = (entry && entry.provisionalReason) || '';
+      el.hidden = !el.textContent;
+    });
     var pending = (boxes || []).some(function (b) { return b.boxId === '1040:25c' && b.unsupported; });
     document.querySelectorAll('[data-medicare-note]').forEach(function (el) {
       el.hidden = !pending;
@@ -208,6 +221,7 @@ export const FORM_YEAR_CLIENT = `
     });
     var year = face.taxYear;
     var updated = year === 2026;
+    document.querySelectorAll('[data-annual-estimate]').forEach(function (el) { el.hidden = !updated; });
     var legacy = year === 2024;
     var note = document.getElementById('irs-standard-amounts');
     var limits = face.standardDeductions;

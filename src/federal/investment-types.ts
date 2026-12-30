@@ -1,11 +1,23 @@
 /** Investment statement detail for individual returns, including pass-through income. */
 import type { Cents } from '../core/money.ts';
 
+/** Annual amounts from the shareholder's own K-1 and Form 7203. Unknown amounts remain absent. */
+export interface ShareholderDistribution {
+  readonly stockBasisCents?: Cents;
+  readonly distributionCents?: Cents;
+  readonly nondeductibleCents?: Cents;
+  readonly notePrincipalCents?: Cents;
+  readonly holdingPeriod?: 'short' | 'long' | 'mixed';
+  readonly evidence?: string;
+  readonly reviewed: boolean;
+}
+
 /** Schedule K-1 activity distinct from separately reported portfolio income. */
 export interface ScheduleK1Input {
   readonly entityName: string;
   readonly entityEin: string;
   readonly entityType: '1120-S' | '1065' | '1041';
+  readonly shareholderDistribution?: ShareholderDistribution;
   readonly ordinaryBusinessIncomeCents: Cents;
   readonly netRentalIncomeCents?: Cents;
   readonly shortTermGainCents?: Cents;

@@ -23,14 +23,19 @@ class Control {
   token?: Control;
   children: Control[] = [];
   addEventListener(name: string, handler: () => unknown) { this.events.set(name, handler); }
+  attributes = new Map<string, string>();
+  setAttribute(key: string, value: string) { this.attributes.set(key, value); }
   getAttribute() { return '0'; }
+  scrollIntoView() { this.scrolled = true; }
+  scrolled = false;
   replaceChildren() { this.children = []; this.innerHTML = ''; this.textContent = ''; }
   appendChild(child: Control) { this.children.push(child); }
   querySelectorAll(selector: string) { return selector === '.map-token' && this.token ? [this.token] : []; }
 }
 
 function data(id: string, year = 2025, owner = 0) {
-  return { liveReturn: true, returnForm: '1040',
+  return { liveReturn: true, returnForm: '1040', taxYear: year, priorTaxYear: year - 1,
+    boxes: [{ formId: '1040', line: '1a', boxId: '1040:1a', label: 'Wages', columns: { finalCents: 510000 } }],
     workspace: { returnId: id, form: '1040', taxYear: year, business: { selectedOwner: owner } } };
 }
 type Page = ReturnType<typeof data>;
@@ -64,12 +69,14 @@ function workstation() {
 }
 
 describe('Government Form return switching', () => {
-  it('removes comparison clones, statements and drawer data across a client, year or owner switch', async () => {
+  it('removes comparison amounts, statements and drawer data across a client, year or owner switch', async () => {
     const { get, open, client } = workstation();
     await open(data('first'));
     for (const next of [data('second'), data('second', 2026), data('second', 2026, 1)]) {
       get('compare-btn').events.get('click')!();
-      assert.equal(get('compare').children.length, 2);
+      assert.match(get('compare').innerHTML, /\$5,100\.00/);
+      assert.equal(get('compare').scrolled, true);
+      assert.equal(get('compare-btn').attributes.get('aria-pressed'), 'true');
       assert.equal(get('form-pane').classList.contains('hidden'), true);
       get('detail').innerHTML = 'private details';
       get('tokens').innerHTML = 'amounts';
@@ -81,7 +88,9 @@ describe('Government Form return switching', () => {
       client.gfState.tokens.push('prior token');
       client.gfState.split = true;
       await open(next);
-      assert.equal(get('compare').children.length, 0);
+      assert.equal(get('compare').innerHTML, '');
+      assert.equal(get('compare-btn').attributes.get('aria-pressed'), 'false');
+      assert.equal(get('shell').classList.contains('gov-comparing'), false);
       assert.equal(get('compare').classList.contains('hidden'), true);
       assert.equal(get('compare').style.display, 'none');
       assert.equal(get('form-pane').classList.contains('hidden'), false);

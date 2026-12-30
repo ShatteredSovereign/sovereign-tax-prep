@@ -45,7 +45,8 @@ describe('Business workpaper amounts', () => {
         assert.equal(values(saveBusinessAmounts(restored, { dep: 0 }), form)[line], 0);
         assert.equal(values(saveBusinessAmounts(restored, { dep: '  ' }), form)[line], 10000);
         assert.throws(() => saveBusinessAmounts(restored, { dep: '-' }), /depreciation/);
-        assert.equal(values(rollForwardWorkspace(restored), form)[line], 16000);
+        assert.throws(() => rollForwardWorkspace(restored), /depreciation override/i);
+        assert.equal(values(rollForwardWorkspace(saveBusinessAmounts(restored, { dep: '' })), form)[line], 16000);
       }
     } finally {
       rmSync(dir, { recursive: true, force: true });

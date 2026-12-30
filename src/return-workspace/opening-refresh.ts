@@ -4,6 +4,7 @@ import { computeReturnWorkspace } from './compute.ts';
 import { openingBaseline, openingDigest } from './opening-baseline.ts';
 import { reviewBusinessOpening } from './business-opening.ts';
 import { reconcileOpening } from './opening-rows.ts';
+import { rentalCorrection } from './rental-refresh.ts';
 import { rollForwardWorkspace } from './rollover.ts';
 import type { InvestmentOpening, ReturnWorkspace } from './types.ts';
 
@@ -57,15 +58,20 @@ function identityCorrection(saved: ReturnWorkspace, fresh: ReturnWorkspace, old:
   return { taxpayer: revised, description: 'Update taxpayer ' + changes.join(', ') + ' from the prior year.' };
 }
 
-function investmentChanges(saved: ReturnWorkspace, fresh: ReturnWorkspace) {
+function investmentChanges(prior: ReturnWorkspace, saved: ReturnWorkspace, fresh: ReturnWorkspace) {
   const next = fresh.investmentOpening;
   if (!next) fail('INVALID_INPUT', 'Choose a rolled individual return.');
   const old = openingToCompare(saved, next);
   if (openingDigest({ ...old, retainedRows: undefined }) === openingDigest(next)) {
     return;
   }
-  const identity = identityCorrection(saved, fresh, old, next);
   const { candidate, changes } = reconcileOpening(saved, fresh, old, next);
+  const rentals = old.otherBalances === next.otherBalances ? undefined : rentalCorrection(prior, saved, fresh);
+  if (rentals) {
+    const individual = { ...candidate.individual, ...rentals.fields };
+    return { candidate: { ...candidate, individual }, changes: [...rentals.changes, ...changes], next };
+  }
+  const identity = identityCorrection(saved, fresh, old, next);
   if (!identity) return { candidate, changes, next };
   changes.unshift(identity.description);
   const individual = { ...candidate.individual, taxpayer: identity.taxpayer };
@@ -75,7 +81,7 @@ function investmentChanges(saved: ReturnWorkspace, fresh: ReturnWorkspace) {
 function plan(prior: ReturnWorkspace, saved: ReturnWorkspace): Plan {
   verifyPair(prior, saved);
   const fresh = rollForwardWorkspace(prior);
-  const updates = prior.form === '1040' ? investmentChanges(saved, fresh) : reviewBusinessOpening(saved, fresh);
+  const updates = prior.form === '1040' ? investmentChanges(prior, saved, fresh) : reviewBusinessOpening(saved, fresh);
   if (!updates) return { review: { status: 'current', message: 'The prior year has no new opening changes.', changes: [] } };
   const { candidate, changes, next } = updates;
   const computed = computeReturnWorkspace(candidate);

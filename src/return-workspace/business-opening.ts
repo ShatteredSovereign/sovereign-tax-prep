@@ -3,9 +3,10 @@ import { fail } from '../core/errors.ts';
 import { formatUsd } from '../core/money.ts';
 import { refreshRegisteredSales } from './business-assets.ts';
 import { openingDigest } from './opening-baseline.ts';
-import type { BusinessOpening, ReturnWorkspace, WorkspaceAsset } from './types.ts';
+import type { BusinessOpening, InternalCheck, ReturnWorkspace, WorkspaceAsset } from './types.ts';
 
 export { rollDepreciableAssets } from './business-assets.ts';
+export { requireOwnerBasis } from './owner-basis.ts';
 
 type Owner = ReturnWorkspace['business']['owners'][number];
 const ownerKeys = [
@@ -22,11 +23,39 @@ function openingOwner(row: Owner) {
   return { key, values };
 }
 
+function identityDigests(ws: ReturnWorkspace) {
+  const { entityName, ein } = ws.business;
+  return { entityName: openingDigest([entityName]), ein: openingDigest([ein]) };
+}
+
+const closeChecks = new Set([
+  'schedule-l', 'schedule-l-beginning', 'shareholder-loans', 'shareholder-loans-beginning',
+  'retained-earnings', 'owner-draws', 'm1-books', 'officer-compensation', 'prior-close',
+]);
+
+function closingIssue(check: InternalCheck, carriesBalanceSheet: boolean) {
+  if (check.differenceCents) return check.label + ' differs by ' + formatUsd(check.differenceCents) + '.';
+  if (check.checkId === 'officer-compensation' || check.checkId === 'prior-close') return check.label + '. ' + check.detail;
+  if (carriesBalanceSheet && check.checkId === 'retained-earnings') return 'Retained earnings need review. ' + check.detail;
+  return '';
+}
+
+function closeWarnings(checks: readonly InternalCheck[], carriesBalanceSheet: boolean): string[] {
+  return checks.flatMap(check => {
+    if (!closeChecks.has(check.checkId) || check.passed !== false) return [];
+    const issue = closingIssue(check, carriesBalanceSheet);
+    return issue ? [issue] : [];
+  });
+}
+
 /** Keep only opening values, never a second return or another copy of an owner identifier. */
-export function businessOpening(ws: ReturnWorkspace): BusinessOpening {
+export function businessOpening(ws: ReturnWorkspace, checks: readonly InternalCheck[] = []): BusinessOpening {
   const b = ws.business;
+  const warnings = ws.form === '1120-S' ? closeWarnings(checks, !!b.scheduleLBeginning) : [];
   return {
     sourceYear: ws.taxYear - 1,
+    ...(warnings.length ? { warnings } : {}),
+    ...(ws.form === '1120-S' ? { identity: identityDigests(ws) } : {}),
     owners: b.owners.map(openingOwner),
     scheduleL: b.scheduleLBeginning,
     m2: Object.fromEntries(m2Keys.map(key => [key, b.scheduleM2?.[key]])),
@@ -126,6 +155,32 @@ function updatedAssets(old: Opening, next: Opening, saved: ReturnWorkspace, chan
   return [...rows.values()];
 }
 
+function originalOpening(saved: ReturnWorkspace, next: Opening): Opening {
+  const old = saved.businessOpening ?? businessOpening(saved);
+  if (!next.identity || old.identity) return old;
+  if (!equal(identityDigests(saved), next.identity)) {
+    fail('INVALID_INPUT', 'The original entity name or EIN is untracked. Compare both returns and correct the identity before refreshing.');
+  }
+  return { ...old, identity: next.identity };
+}
+
+function correctedIdentity(saved: ReturnWorkspace, fresh: ReturnWorkspace, old: Opening, changes: string[]) {
+  const updates: Partial<Record<'entityName' | 'ein', string>> = {};
+  if (!old.identity) return updates;
+  const actual = identityDigests(saved);
+  const revised = identityDigests(fresh);
+  for (const field of ['entityName', 'ein'] as const) {
+    if (old.identity[field] === revised[field]) continue;
+    const label = field === 'ein' ? 'EIN' : 'entity name';
+    if (![old.identity[field], revised[field]].includes(actual[field])) {
+      fail('INVALID_INPUT', 'The ' + label + ' changed in both years. Compare the entity workpapers before refreshing.');
+    }
+    changes.push('Update the ' + label + ' from the prior year.');
+    updates[field] = fresh.business[field];
+  }
+  return updates;
+}
+
 function refreshBusiness(saved: ReturnWorkspace, old: Opening, next: Opening, changes: string[]) {
   const b = saved.business;
   const owners = updatedOwners(old, next, saved, changes);
@@ -138,15 +193,21 @@ function refreshBusiness(saved: ReturnWorkspace, old: Opening, next: Opening, ch
   };
 }
 
+function closeChanges(old: Opening, next: Opening): string[] {
+  if (next.warnings?.length) return ['Review the prior close. ' + next.warnings.join(' ')];
+  return old.warnings?.length ? ['Remove resolved prior closing differences.'] : [];
+}
+
 /** A legacy snapshot is safe to open automatically only when its original balances can still be verified. */
 export function reviewBusinessOpening(saved: ReturnWorkspace, fresh: ReturnWorkspace) {
-  const next = businessOpening(fresh);
-  const old = saved.businessOpening ?? businessOpening(saved);
+  const next = fresh.businessOpening ?? businessOpening(fresh);
+  const old = originalOpening(saved, next);
   if (old.sourceYear !== next.sourceYear) fail('INVALID_INPUT', 'Check the source year of the opening balances.');
   if (equal(old, next)) return;
   if (!saved.businessOpening) fail('INVALID_INPUT', 'Earlier opening balances are untracked. Compare the prior year and the saved return.');
-  const changes: string[] = [];
-  const business = refreshBusiness(saved, old, next, changes);
+  const changes = closeChanges(old, next);
+  const identity = correctedIdentity(saved, fresh, old, changes);
+  const business = { ...refreshBusiness(saved, old, next, changes), ...identity };
   const assets = updatedAssets(old, next, saved, changes);
   const candidate = refreshRegisteredSales({ ...saved, business, assets, businessOpening: next });
   return { candidate, changes, next };

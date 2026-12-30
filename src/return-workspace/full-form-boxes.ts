@@ -2,8 +2,8 @@
  * Fill every official numbered line on the live business and investment forms.
  * Lines the engine cannot compute are emitted as unsupported.
  */
-import type { GovernmentFormBox } from '../workpapers/types.ts';
-import { catalogBoxes, type AmountMap } from './full-form-box-core.ts';
+import { officerBoxes } from './officer-compensation.ts';
+import { catalogBoxes, type AmountMap, type GovernmentFormBox } from './full-form-box-core.ts';
 import type { BusinessIncomeInput, BusinessReturnResult } from '../federal/business-types.ts';
 import { balanceSchedules } from './business-schedules.ts';
 import { FORM_1120S_LINES } from '../ui/irs-form-lines.ts';
@@ -55,7 +55,7 @@ function page1(workspace: ReturnWorkspace, result: BusinessReturnResult, input: 
     map.set('16b', n(b.depreciationElsewhereCents));
     map.set('21', other + n(b.advertisingCents));
   } else {
-    map.set('7', b.officerCompensationCents);
+    map.set('7', n(input.officerCompensationCents));
     map.set('8', b.salariesAndWagesCents);
     map.set('16', n(b.advertisingCents));
     map.set('20', other);
@@ -71,6 +71,9 @@ function assetBoxes(workspace: ReturnWorkspace): GovernmentFormBox[] {
     ['13', sales.recapture], ['17', sales.ordinary], ['30', sales.recapture + sales.excess],
     ['31', sales.recapture], ['32', sales.excess],
   ]);
+  if (sales.pendingPeriod) {
+    for (const line of ['10', '13', '30', '31']) gains.delete(line);
+  }
   const depreciation = catalogBoxes('f4562', form4562Lines(workspace.taxYear), deduction);
   return [...depreciation.map(row => depreciationLabel(row, deduction)), ...catalogBoxes('f4797', FORM_4797_LINES, gains)];
 }
@@ -102,6 +105,7 @@ export function buildBusinessFullFormBoxes(
   }
   return [
     ...catalogBoxes('f1120s', FORM_1120S_LINES, page1(workspace, result, input)),
+    ...officerBoxes(workspace.business),
     ...scheduleKBoxes(input, result),
     ...balanceSchedules(workspace.business, result),
     ...ownerBoxes(result, index),

@@ -87,6 +87,7 @@ export const GF_LOAD_JS = GF_MAP_JS + `
     return ws ? [ws.returnId || 'original', ws.form, ws.taxYear, ws.business.selectedOwner || 0].join('/') : '';
   }
   function gfCloseComparison() {
+    gfComparisonMode(false);
     var compare = document.getElementById('gf-compare');
     var desk = document.getElementById('gf-form-pane');
     if (compare) {
@@ -100,6 +101,9 @@ export const GF_LOAD_JS = GF_MAP_JS + `
     gfCloseComparison();
     gfResetStatement(data);
     gfSetText('gf-action-status', '');
+    gfClearSelection();
+  }
+  function gfClearSelection() {
     gfState.boxId = gfState.workpaperId = gfState.sourceId = null;
     gfState.split = false;
     var pane = document.getElementById('gf-detail-pane');
@@ -111,6 +115,7 @@ export const GF_LOAD_JS = GF_MAP_JS + `
     }
     var detail = document.getElementById('gf-detail');
     if (detail) detail.replaceChildren();
+    gfSetText('gf-detail-title', 'Select an amount');
   }
   function gfWorkstationStatus(message) {
     var shell = document.getElementById('gf-shell');
@@ -130,6 +135,7 @@ export const GF_LOAD_JS = GF_MAP_JS + `
   }
   function gfLoadFailed(request) {
     if (request !== gfRequest) return;
+    gfPauseDetached(true);
     gfPendingReturn = '';
     gfClearReturnViews({ liveReturn: true });
     gfState.data = null;
@@ -137,6 +143,8 @@ export const GF_LOAD_JS = GF_MAP_JS + `
   }
   function gfLoad(expectedWorkspace) {
     var request = ++gfRequest;
+    gfPauseDetached(true);
+    if (expectedWorkspace && gfChannel) gfChannel.postMessage({ type: 'govform-invalidated' });
     if (expectedWorkspace) gfPendingReturn = gfContext({ workspace: expectedWorkspace });
     var expected = gfPendingReturn;
     var previous = gfState.data;
@@ -162,10 +170,19 @@ export const GF_LOAD_JS = GF_MAP_JS + `
       gfState.data = data;
       gfPaint();
       gfWorkstationStatus('');
+      gfPauseDetached(false);
     }).catch(function () { gfLoadFailed(request); });
   }
   function gfPopout(view) {
-    window.open('/gov/popout?view=' + encodeURIComponent(view), 'sovereign-' + view, 'width=900,height=1000');
+    var existing = gfDetached.get(view);
+    if (existing && !existing.child.closed && existing.ready) {
+      gfPaintDetached(existing, view);
+      existing.child.focus();
+      return;
+    }
+    var child = window.open('/gov/popout?view=' + encodeURIComponent(view), '_blank', 'width=900,height=1000');
+    if (child) gfDetached.set(view, { child: child, ready: false });
+    else gfSetText('gf-action-status', 'This window could not open. Review the form and its details here.');
   }
   function gfBindChrome() {
     gfCloseComparison();
@@ -180,18 +197,20 @@ export const GF_LOAD_JS = GF_MAP_JS + `
       });
     });
     var py = document.getElementById('gf-py-toggle');
-    if (py) py.addEventListener('change', function () { gfFillAmounts(); });
+    if (py) py.addEventListener('change', function () { gfFillAmounts(); gfSyncDetached(); });
     var cmp = document.getElementById('gf-compare-btn');
     if (cmp) cmp.addEventListener('click', function () {
       var pane = document.getElementById('gf-compare');
       var desk = document.getElementById('gf-form-pane');
       var drawer = document.getElementById('gf-detail-pane');
       if (!pane || !pane.classList.contains('hidden')) { gfCloseComparison(); return; }
+      gfComparisonMode(true);
       pane.classList.remove('hidden');
       pane.style.display = '';
       if (desk) desk.classList.add('hidden');
       if (drawer) drawer.classList.add('hidden');
       gfRenderCompare();
+      pane.scrollIntoView({ block: 'nearest' });
     });
     var split = document.getElementById('gf-split-btn');
     if (split) split.addEventListener('click', function () {
@@ -229,10 +248,14 @@ export const GF_LOAD_JS = GF_MAP_JS + `
     });
     gfBindAmountBoxes();
     gfShowForm('1040');
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('message', gfDetachedReady);
+      window.addEventListener('pagehide', function () { gfPauseDetached(true); });
+    }
     if (gfChannel) gfChannel.onmessage = function (ev) {
-      var msg = ev.data || {};
-      if (msg.formId) gfShowForm(msg.formId);
-      if (msg.boxId) gfOpenBox(msg.boxId);
+      if (!ev.data || ev.data.type !== 'govform-invalidated') return;
+      gfLoadFailed(++gfRequest);
+      gfWorkstationStatus('The return changed in another window. Reopen it from Client Return.');
     };
   }
   gfBindChrome();
@@ -246,13 +269,14 @@ export function governmentFormLoadScript(): string {
 const SHARED_FORMS = new Set(['f4562', 'f4797', 'wp-identity', 'wp-4562', 'wp-4797', 'wp-takeover', 'wp-tieout', 'cpa-queue']);
 
 function businessFormOwner(formId: string): string | null {
-  if (formId.startsWith('f1120s') || formId === 'f7203') return '1120-S';
+  if (formId.startsWith('f1120s') || formId === 'f7203' || formId === 'f1125e') return '1120-S';
   if (formId.startsWith('f1065') || formId === 'partnerBasis') return '1065';
   return null;
 }
 
 /** True when a form id belongs on the open return. */
 export function formBelongsToReturn(formId: string, returnForm: string): boolean {
+  if (formId === 'wp-officers') return returnForm === '1120-S';
   if (SHARED_FORMS.has(formId) || formId.startsWith('wp-')) return true;
   const owner = businessFormOwner(formId);
   if (owner !== null) return owner === returnForm;

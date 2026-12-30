@@ -3,12 +3,16 @@
  */
 import type { ScheduleK1Input, SecurityPositions } from './investment-types.ts';
 import type { Form8582Result } from './passive-types.ts';
-import type { Form8959Result, MedicareWages } from './form-8959.ts';
+import type { Form8959Result } from './form-8959.ts';
+import type { W2Input, withholdingReview } from './wages.ts';
+export type { W2Input };
 export type { Form1099B, OpenSecurityLotInput, RetirementSale, ScheduleK1Input } from './investment-types.ts';
 import type { Cents } from '../core/money.ts';
 import type { FilingStatus, FormPackMeta, TaxYear } from '../tax-packs/types.ts';
 import type { ScheduleFInput } from './schedule-f.ts';
 import type { Form6251Input } from './form-6251.ts';
+import type { ScheduleAInput, ScheduleADetails } from './schedule-a.ts';
+export type { ScheduleAInput };
 
 /** Type `FilingMode`. */
 export type FilingMode = 'diy' | 'cpa';
@@ -62,18 +66,6 @@ export interface DependentInput {
   readonly ageAtYearEnd: number;
   readonly qualifyingChildForCtc: boolean;
   readonly qualifyingChildForEitc?: boolean;
-}
-
-/** Type `W2Input`. */
-export interface W2Input extends MedicareWages {
-  readonly employerName: string;
-  readonly employerEin: string;
-  readonly wagesCents: Cents;
-  readonly federalWithheldCents: Cents;
-  readonly socialSecurityWagesCents: Cents;
-  readonly stateCode?: string;
-  readonly stateWagesCents?: Cents;
-  readonly stateWithheldCents?: Cents;
 }
 
 /** Type `Form1099Int`. */
@@ -153,6 +145,11 @@ export interface ScheduleCInput {
 
 /** Type `ScheduleEPropertyInput`. */
 export interface ScheduleEPropertyInput {
+  /** Stable across address corrections and annual rollover. */
+  readonly rentalId?: string;
+  readonly participationReviewPending?: boolean;
+  readonly stayCount?: number;
+  readonly participationEvidence?: string;
   readonly rentalDays?: number;
   readonly personalDays?: number;
   readonly manualDepreciationCents?: Cents;
@@ -173,6 +170,8 @@ export interface ScheduleEPropertyInput {
   readonly activeParticipation?: boolean;
   /** Included in total prior suspended losses. Participation in the loss year must be supported. */
   readonly priorActiveRentalLossCents?: Cents;
+  /** Suspended losses incurred without qualifying active participation. */
+  readonly priorOtherRentalLossCents?: Cents;
 }
 
 /** Form 8582 optional overrides. */
@@ -190,14 +189,6 @@ export interface Form6781Input {
   readonly section1256GainLossCents: Cents;
   readonly accounts?: readonly { readonly description: string; readonly gainLossCents: Cents }[];
   readonly adjustment?: { readonly amountCents: Cents; readonly explanation: string };
-}
-
-/** Type `ScheduleAInput`. */
-export interface ScheduleAInput {
-  readonly medicalExpensesCents?: Cents;
-  readonly stateAndLocalTaxesCents?: Cents;
-  readonly mortgageInterestCents?: Cents;
-  readonly charitableContributionsCents?: Cents;
 }
 
 /** Type `Form8606Input`. */
@@ -242,6 +233,8 @@ export interface Form1040Input extends SecurityPositions {
   readonly scheduleA?: ScheduleAInput;
   readonly form8606?: Form8606Input;
   readonly form8582?: Form8582Input;
+  /** Annual amounts already included in Schedule D totals, for review only. */
+  readonly specialGains?: { readonly gain28Cents?: Cents; readonly unrecapturedCents?: Cents };
   readonly form6781?: Form6781Input;
   readonly scheduleF?: ScheduleFInput; readonly form6251?: Form6251Input;
   readonly form4797OrdinaryGainLossCents?: Cents;
@@ -316,6 +309,7 @@ export interface Form1040Result {
   readonly agiCents: Cents;
   readonly standardDeductionCents: Cents;
   readonly itemizedDeductionCents: Cents;
+  readonly itemizedDetails?: ScheduleADetails;
   readonly deductionUsed: 'standard' | 'itemized';
   readonly deductionAmountCents: Cents;
   readonly seniorDeductionCents: Cents;
@@ -323,6 +317,11 @@ export interface Form1040Result {
   readonly taxableIncomeCents: Cents;
   readonly regularAndLtcgTaxCents: Cents;
   readonly selfEmploymentTaxCents: Cents;
+  readonly wageReview?: ReturnType<typeof withholdingReview> & {
+    readonly netSeEarningsCents: Cents;
+    readonly socialSecurityTaxCents: Cents;
+    readonly medicareTaxCents: Cents;
+  };
   readonly niitCents: Cents;
   readonly additionalMedicareTaxCents: Cents; readonly amtCents: Cents;
   readonly form8959?: Form8959Result;

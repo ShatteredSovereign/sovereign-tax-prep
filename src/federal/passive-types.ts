@@ -9,6 +9,25 @@ export interface PassiveGroup {
   readonly netCents: Cents;
 }
 
+/** The two loss-year classifications must travel together even when today's status changes. */
+export interface RentalCarryover {
+  readonly rentalId: string;
+  readonly propertyAddress: string;
+  readonly activeLossCents: Cents;
+  readonly otherLossCents: Cents;
+}
+
+/** Rental detail for Parts IV through VII. Former activity releases precede Part V. */
+export interface RentalAllocation {
+  readonly propertyAddress: string;
+  readonly eligible: boolean;
+  readonly currentCents: Cents;
+  readonly priorCents: Cents;
+  readonly formerReleaseCents: Cents;
+  readonly allowanceCents: Cents;
+  readonly suspendedCents: Cents;
+}
+
 /** Prepared Form 8582 including losses eligible for review as active rentals next year. */
 export interface Form8582Result {
   readonly activeRentals: PassiveGroup;
@@ -32,5 +51,7 @@ export interface Form8582Result {
   readonly k1RentalAdjustmentCents: Cents;
   readonly k1TrustAdjustmentCents: Cents;
   readonly k1CarryforwardCents: Cents;
-  readonly rentalCarryovers: readonly { readonly propertyAddress: string; readonly activeLossCents: Cents }[];
+  readonly rentalCarryovers: readonly RentalCarryover[];
+  readonly rentalAllocations: readonly RentalAllocation[];
+  readonly unassignedPriorCents: Cents;
 }

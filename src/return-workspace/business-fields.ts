@@ -1,9 +1,12 @@
 /** One dollar entry definition for writing and repainting business workpapers. */
 import { parseDollarAmountToCents } from '../core/dollars-parse.ts';
 import { fail } from '../core/errors.ts';
+import { sumCents } from '../core/money.ts';
 import { sanitizeText } from '../core/sanitizer.ts';
 import { nonnegative } from '../federal/separate-items.ts';
 import type { BusinessReturnPapers, ReturnWorkspace } from './types.ts';
+
+export { saveOfficers } from './officer-edits.ts';
 
 type Field = readonly [id: string, key: keyof BusinessReturnPapers, label: string, form?: '1065' | '1120-S'];
 
@@ -14,7 +17,7 @@ export const INCOME_FIELDS = [
   ['passthrough', 'otherPartnershipIncomeCents', 'Partnership, estate or trust income (loss)', '1065'],
   ['farm', 'farmProfitCents', 'Net farm profit (loss)', '1065'],
   ['income', 'businessOtherIncomeCents', 'Other business income (loss)'],
-  ['off', 'officerCompensationCents', 'Officer compensation', '1120-S'],
+  ['off', 'officerCompensationCents', 'Officer compensation (blank uses Form 1125-E line 4)', '1120-S'],
   ['wages', 'salariesAndWagesCents', 'Salaries and wages'],
   ['repairs', 'repairsCents', 'Repairs and maintenance'],
   ['bad', 'badDebtsCents', 'Bad debts'],
@@ -61,6 +64,7 @@ export const BOOK_FIELDS = [
   ['tax-income', 'taxOnlyIncomeCents', 'Taxable income absent from books'],
   ['book-dep', 'bookOnlyDepreciationCents', 'Book expenses only · depreciation'],
   ['book-travel', 'bookOnlyTravelCents', 'Book expenses only · travel, meals and entertainment'],
+  ['book-gifts', 'bookOnlyGiftsCents', 'Book expenses only · excess business gifts'],
   ['book-expenses', 'bookOnlyExpensesCents', 'Other book expenses absent from Schedule K'],
   ['book-exempt', 'bookExemptInterestCents', 'Book income only · tax-exempt interest'],
   ['book-income', 'bookOnlyIncomeCents', 'Other book income absent from Schedule K'],
@@ -79,7 +83,7 @@ export const M2_FIELDS = [
 ] as const;
 
 type AmountId = (typeof INCOME_FIELDS | typeof SEPARATE_FIELDS | typeof BOOK_FIELDS | typeof M2_FIELDS)[number][0];
-type AmountInput = Partial<Record<AmountId | 'bookReviewed' | 'taxBasis' | 'bookDetails', unknown>>;
+type AmountInput = Partial<Record<AmountId | 'bookReviewed' | 'taxBasis' | 'bookDetails' | 'equityChange' | 'equityReason', unknown>>;
 
 function amountEntered(raw: unknown, label: string): boolean {
   const value = typeof raw === 'string' ? sanitizeText(raw) : raw;
@@ -87,14 +91,24 @@ function amountEntered(raw: unknown, label: string): boolean {
   return value != null && value !== '';
 }
 
-function explicitAmounts(body: AmountInput) {
+function explicitAmounts(body: AmountInput, form: ReturnWorkspace['form']) {
   return {
+    ...(form === '1120-S' && Object.hasOwn(body, 'off') ? { officerCompensationEntered: amountEntered(body.off, 'officer compensation') } : {}),
     ...(Object.hasOwn(body, 'dep') ? { depreciationOverride: amountEntered(body.dep, 'a depreciation amount') } : {}),
     ...(Object.hasOwn(body, 'book') ? { bookIncomeEntered: amountEntered(body.book, 'income or loss per books') } : {}),
   };
 }
 
-const UNSIGNED = new Set(['dist', 'nd', 'dep', 'elsewhere', '179', 'rent-cost', 'charity', 'noncash', 'investment', '59e', 'deductions', 'foreign']);
+function retainedEarningsEdits(ws: ReturnWorkspace, body: AmountInput) {
+  if (ws.form !== '1120-S' || !Object.hasOwn(body, 'equityChange')) return {};
+  const label = 'direct retained earnings adjustment';
+  const amount = amountEntered(body.equityChange, label) ? parseDollarAmountToCents(body.equityChange, label) : 0;
+  const reason = typeof body.equityReason === 'string' ? sanitizeText(body.equityReason) : '';
+  if (amount !== 0 && !reason) fail('INVALID_INPUT', 'Explain the direct retained earnings adjustment and identify the book entry.');
+  return { retainedEarningsAdjustmentCents: amount, retainedEarningsExplanation: reason };
+}
+
+const UNSIGNED = new Set(['off', 'dist', 'nd', 'dep', 'elsewhere', '179', 'rent-cost', 'charity', 'noncash', 'investment', '59e', 'deductions', 'foreign']);
 
 function businessAmount(id: string, value: unknown, label: string): number {
   const amount = parseDollarAmountToCents(value, label);
@@ -112,12 +126,16 @@ function m2Amounts(ws: ReturnWorkspace, body: AmountInput) {
   return schedule;
 }
 
+function bookAmount(id: string, value: unknown, label: string): number {
+  if (!amountEntered(value, label)) return 0;
+  const cents = parseDollarAmountToCents(value, label);
+  return id === 'book' ? cents : nonnegative(cents, label);
+}
+
 function bookEdits(body: AmountInput) {
   const changes = new Map<string, number>();
   for (const [id, key, label] of BOOK_FIELDS) {
-    if (!Object.hasOwn(body, id)) continue;
-    const amount = parseDollarAmountToCents(body[id], label);
-    changes.set(key, id === 'book' ? amount : nonnegative(amount, label));
+    if (Object.hasOwn(body, id)) changes.set(key, bookAmount(id, body[id], label));
   }
   return {
     ...Object.fromEntries(changes),
@@ -125,6 +143,11 @@ function bookEdits(body: AmountInput) {
     ...(Object.hasOwn(body, 'taxBasis') ? { taxBasisBalanceSheet: body.taxBasis === true } : {}),
     ...(typeof body.bookDetails === 'string' ? { bookAdjustmentDetails: sanitizeText(body.bookDetails) } : {}),
   };
+}
+
+/** Excess gifts share M-1 line 3b (1120-S) or 4b (1065) with travel and meals. */
+export function bookTravelAndGifts(papers: BusinessReturnPapers): number {
+  return sumCents([papers.bookOnlyTravelCents ?? 0, papers.bookOnlyGiftsCents ?? 0]);
 }
 
 /** A malformed field fails the entire save. No partial updates or unrelated 1040 edits. */
@@ -135,8 +158,15 @@ export function saveBusinessAmounts(ws: ReturnWorkspace, body: AmountInput): Ret
     if (Object.hasOwn(body, id)) changes.set(key, businessAmount(id, body[id], label));
   }
   const scheduleM2 = m2Amounts(ws, body);
+  const business = {
+    ...ws.business, ...Object.fromEntries(changes), ...bookEdits(body), ...explicitAmounts(body, ws.form),
+    ...retainedEarningsEdits(ws, body), scheduleM2,
+  };
+  if (business.bookOnlyGiftsCents && bookTravelAndGifts(business) > business.nondeductibleExpensesCents) {
+    fail('INVALID_INPUT', 'Travel, meals, entertainment and excess business gifts exceed total nondeductible expenses. Include gifts once in the total and once in the M-1 gift field.');
+  }
   return {
-    ...ws, business: { ...ws.business, ...Object.fromEntries(changes), ...bookEdits(body), ...explicitAmounts(body), scheduleM2 },
+    ...ws, business,
     audit: [...ws.audit, { at: new Date().toISOString(), actor: 'preparer', action: 'edit', detail: 'Business amounts' }],
   };
 }

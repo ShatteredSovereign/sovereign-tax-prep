@@ -1,9 +1,9 @@
 /** Reconcile page 1 asset amounts with the register without moving gains into sales. */
-import { sumCents } from '../core/money.ts';
+import { formatUsd, sumCents } from '../core/money.ts';
 import { isCalendarDate } from '../core/identity.ts';
 import { fail } from '../core/errors.ts';
 import { computeForm4797Disposition } from '../federal/form-4797.ts';
-import { currentYearMacrsCents, midQuarterApplies } from '../federal/macrs.ts';
+import { currentYearMacrsCents, isRealProperty, midQuarterApplies, needsBonusAcquisition } from '../federal/macrs.ts';
 import type { ReturnWorkspace, WorkspaceAsset, WorkspaceDisposition } from './types.ts';
 
 interface AssetScheduleRow {
@@ -22,7 +22,22 @@ export function validateAsset(workspace: ReturnWorkspace, asset: WorkspaceAsset)
   if (asset.placedInService > `${workspace.taxYear}-12-31`) fail('INVALID_INPUT', 'Service cannot begin after the return year.');
   const acquired = asset.acquisitionDate;
   if (acquired && (!isCalendarDate(acquired) || acquired > asset.placedInService)) fail('INVALID_INPUT', 'Check the acquisition date.');
+  validateBasis(asset);
+  validatePrior(asset, workspace.taxYear);
   if (asset.activity === 'schedule-e') validatePropertyLink(workspace, asset);
+}
+
+function validateBasis(asset: WorkspaceAsset): void {
+  if (asset.dateSold && asset.placedInService > asset.dateSold) fail('INVALID_INPUT', 'Service must begin on or before the sale.');
+  if (asset.section179Cents < 0 || asset.section179Cents > asset.costCents) fail('INVALID_INPUT', 'Check Section 179 against the asset cost.');
+  if (asset.deferDepreciation && asset.section179Cents) fail('INVALID_INPUT', 'Register-only property cannot claim Section 179.');
+}
+
+function validatePrior(asset: WorkspaceAsset, year: number) {
+  if (asset.priorAccumulatedCents < 0 || asset.priorAccumulatedCents > asset.costCents) {
+    fail('INVALID_INPUT', 'Check prior accumulated depreciation against the asset cost.');
+  }
+  if (vintage(asset) === year && asset.priorAccumulatedCents) fail('INVALID_INPUT', 'Current-year purchases cannot have prior accumulated depreciation.');
 }
 
 function validatePropertyLink(workspace: ReturnWorkspace, asset: WorkspaceAsset): void {
@@ -30,14 +45,14 @@ function validatePropertyLink(workspace: ReturnWorkspace, asset: WorkspaceAsset)
   if (!property || property.manualDepreciationCents) fail('INVALID_INPUT', 'Choose a rental property without manual depreciation.');
 }
 
-/** Manual business sales need the acquisition date to determine which part of Form 4797 applies. */
+/** A missing date is never permission to guess the holding period. */
 export function validateSale(workspace: ReturnWorkspace, row: WorkspaceDisposition): void {
   computeForm4797Disposition(row);
-  if (row.assetId || workspace.form === '1040') return;
-  const acquired = row.acquisitionDate;
-  if (!acquired || !isCalendarDate(acquired) || acquired > row.dateSold) {
-    fail('INVALID_INPUT', 'Enter a valid acquisition date on or before the sale.');
+  if (workspace.form === '1040') return;
+  if (!row.assetId && !row.acquisitionDate && !row.acquisitionDateUnavailable) {
+    fail('INVALID_INPUT', 'Enter an acquisition date or mark the date unavailable for review.');
   }
+  saleParts(row, workspace.assets.find(a => a.assetId === row.assetId), workspace.form);
 }
 
 interface RegisterDeduction {
@@ -61,12 +76,37 @@ function recoveryLines(year: number): ReadonlyMap<number, string> {
   return lines;
 }
 
+function checkBonusDate(asset: WorkspaceAsset) {
+  if (!asset.acquisitionDate && needsBonusAcquisition(asset)) {
+    fail('INVALID_INPUT', 'Enter the acquisition date for bonus depreciation. The service date alone cannot establish the rate.');
+  }
+}
+
+function requiresElectionCheck(asset: WorkspaceAsset) {
+  return !isRealProperty(asset.recoveryYears) && !asset.dateSold?.startsWith(String(vintage(asset)));
+}
+
+/** The opt-out applies to every eligible item of the same class in the placement year. */
+function checkElections(assets: readonly WorkspaceAsset[]): void {
+  const elections = new Map<string, boolean>();
+  for (const asset of assets) {
+    if (!requiresElectionCheck(asset)) continue;
+    const key = String(vintage(asset)) + '/' + String(asset.recoveryYears);
+    if (elections.has(key) && elections.get(key) !== asset.electOutOfBonus) {
+      fail('INVALID_INPUT', 'Conflicting bonus elections for the same year and recovery class. Review the other assets or apply this election to the class.');
+    }
+    elections.set(key, asset.electOutOfBonus);
+    checkBonusDate(asset);
+  }
+}
+
 /** Keep the original convention by looking at each placement year separately. */
 export function assetDepreciationSchedule(workspace: ReturnWorkspace): AssetScheduleRow[] {
   const assets = workspace.assets.filter(asset =>
     !asset.deferDepreciation && (!asset.disposed || asset.dateSold) &&
     (workspace.form === '1040' ? asset.activity !== 'business' : asset.activity === 'business'));
   const conventions = new Map<number, boolean>();
+  checkElections(assets);
   // Apply the preserved convention to the entire placement year, regardless of input order.
   for (const asset of assets) {
     if (asset.originalMidQuarter !== undefined) conventions.set(vintage(asset), asset.originalMidQuarter);
@@ -85,6 +125,7 @@ export function refreshRegisteredSales(workspace: ReturnWorkspace, schedule?: re
   if (!workspace.dispositions.some(row => row.assetId)) return workspace;
   const assets = new Map(workspace.assets.map(asset => [asset.assetId, asset]));
   const rows = schedule ?? assetDepreciationSchedule(workspace);
+  requireAllocation(workspace, rows);
   const deductions = new Map(rows.map(row => [row.asset.assetId, row.computed.totalCents]));
   const dispositions = workspace.dispositions.map(sale => {
     if (!sale.assetId) return sale;
@@ -92,7 +133,7 @@ export function refreshRegisteredSales(workspace: ReturnWorkspace, schedule?: re
     if (!asset || asset.dateSold !== sale.dateSold) return sale;
     const current = deductions.get(asset.assetId) ?? 0;
     const accumulatedDepreciationCents = sumCents([asset.priorAccumulatedCents, current]);
-    return { ...sale, costCents: asset.costCents, accumulatedDepreciationCents };
+    return { ...sale, description: asset.description, costCents: asset.costCents, accumulatedDepreciationCents };
   });
   return { ...workspace, dispositions };
 }
@@ -106,7 +147,9 @@ export function currentYearSales(workspace: ReturnWorkspace): readonly Workspace
 
 /** Preserve the original convention even when an earlier disposition leaves the register. */
 export function rollDepreciableAssets(workspace: ReturnWorkspace) {
-  const rows = new Map(assetDepreciationSchedule(workspace).map(row => [row.asset.assetId, row]));
+  const schedule = assetDepreciationSchedule(workspace);
+  requireAllocation(workspace, schedule);
+  const rows = new Map(schedule.map(row => [row.asset.assetId, row]));
   return workspace.assets.filter(asset => !asset.disposed && !asset.dateSold).map(asset => {
     const row = rows.get(asset.assetId);
     if (!row) return asset;
@@ -118,9 +161,35 @@ export function rollDepreciableAssets(workspace: ReturnWorkspace) {
   });
 }
 
-function netDepreciation(workspace: ReturnWorkspace, registered: number): number {
+function manualDepreciation(workspace: ReturnWorkspace): number | undefined {
   const { depreciationForm4562Cents: entered, depreciationOverride } = workspace.business;
-  return depreciationOverride || entered !== 0 ? entered : registered;
+  return depreciationOverride || entered !== 0 ? entered : undefined;
+}
+
+function additionalDepreciation(workspace: ReturnWorkspace): number {
+  return workspace.form === '1065' ? workspace.business.depreciationElsewhereCents ?? 0 : 0;
+}
+
+/** An aggregate override cannot establish the depreciation attributable to an individual asset. */
+export function depreciationMismatch(workspace: ReturnWorkspace, schedule?: readonly AssetScheduleRow[]) {
+  if (workspace.form === '1040') return;
+  const net = manualDepreciation(workspace);
+  if (net === undefined) return;
+  const rows = schedule ?? assetDepreciationSchedule(workspace);
+  if (!rows.length) return;
+  const registered = sumCents(rows.flatMap(row => [row.computed.bonusCents, row.computed.macrsCents]));
+  const total = sumCents([net, additionalDepreciation(workspace)]);
+  if (total === registered) return;
+  return {
+    leftCents: total, rightCents: registered, differenceCents: total - registered,
+    detail: 'The depreciation override gives ' + formatUsd(total) + ' excluding Section 179. The asset register gives ' +
+      formatUsd(registered) + '. Reconcile the assets or clear the override in Business amounts before using linked sales or rolling forward.',
+  };
+}
+
+function requireAllocation(workspace: ReturnWorkspace, schedule: readonly AssetScheduleRow[]) {
+  const mismatch = depreciationMismatch(workspace, schedule);
+  if (mismatch) fail('INVALID_INPUT', mismatch.detail);
 }
 
 /** A saved zero is distinct from legacy drafts whose default zero meant use the register. */
@@ -129,7 +198,7 @@ export function businessAssetTotals(workspace: ReturnWorkspace) {
   const bonus = sumCents(rows.map(row => row.computed.bonusCents));
   const macrs = sumCents(rows.map(row => row.computed.macrsCents));
   const section179 = sumCents(rows.map(row => row.computed.section179Cents));
-  const depreciation = netDepreciation(workspace, sumCents([macrs, bonus]));
+  const depreciation = manualDepreciation(workspace) ?? sumCents([macrs, bonus]);
   return { depreciation, section179, bonus, macrs };
 }
 
@@ -190,8 +259,8 @@ function reconcileManualAmounts(workspace: ReturnWorkspace, map: Map<string, num
 
 function reconcileDepreciation(workspace: ReturnWorkspace, map: Map<string, number>): void {
   const registered = map.get('22') ?? 0;
-  const net = netDepreciation(workspace, registered);
-  const elsewhere = workspace.form === '1065' ? workspace.business.depreciationElsewhereCents ?? 0 : 0;
+  const net = manualDepreciation(workspace) ?? registered;
+  const elsewhere = additionalDepreciation(workspace);
   if (!elsewhere && net === registered) return;
   // A manual net or additional depreciation is not broken down by MACRS class.
   map.delete('14');
@@ -200,38 +269,78 @@ function reconcileDepreciation(workspace: ReturnWorkspace, map: Map<string, numb
   map.set('22', sumCents([net, elsewhere]));
 }
 
-function acquisitionDate(row: WorkspaceDisposition, asset?: WorkspaceAsset) {
-  return asset?.acquisitionDate ?? asset?.placedInService ?? row.acquisitionDate;
+/** Use calendar anniversaries, including March 1 after a leap-day purchase. */
+function heldOverYear(acquired: string, sold: string): boolean {
+  const nextYear = String(Number(acquired.slice(0, 4)) + 1).padStart(4, '0');
+  return sold > nextYear + acquired.slice(4);
 }
 
-function saleParts(row: WorkspaceDisposition, asset?: WorkspaceAsset) {
-  const gain = computeForm4797Disposition(row);
-  const acquired = acquisitionDate(row, asset);
-  // Compare calendar anniversaries, not elapsed days. The day after February 28
-  // is longer than one year after February 29 of the previous year.
-  const anniversary = acquired ? String(Number(acquired.slice(0, 4)) + 1) + acquired.slice(4) : '';
-  if (anniversary && row.dateSold <= anniversary) {
-    return { shortTerm: gain.totalGainCents, recapture: 0, excess: 0, loss: 0 };
+function documentedPeriod(row: WorkspaceDisposition, acquired: string) {
+  if (!isCalendarDate(acquired) || acquired > row.dateSold || row.acquisitionDateUnavailable) {
+    fail('INVALID_INPUT', 'Enter a valid acquisition date on or before the sale. Clear the unavailable option for a known date.');
   }
-  const negative = Math.min(gain.totalGainCents, 0);
+  return heldOverYear(acquired, row.dateSold) ? 'long' : 'short';
+}
+
+function holdingPeriod(row: WorkspaceDisposition, asset?: WorkspaceAsset) {
+  if (asset && row.acquisitionDate) checkSaleSource(row.acquisitionDate, asset);
+  const acquired = asset?.acquisitionDate ?? row.acquisitionDate;
+  if (acquired) return documentedPeriod(row, acquired);
+  // Placement can establish a lower bound, never an acquisition date.
+  if (asset && heldOverYear(asset.placedInService, row.dateSold)) return 'long';
+  return 'unknown';
+}
+
+/** A date supplied for a sale must remain consistent with later corrections to the asset. */
+function checkSaleSource(acquired: string, asset: WorkspaceAsset) {
+  if (acquired > asset.placedInService) fail('INVALID_INPUT', 'Acquisition cannot follow placement in service.');
+  if (asset.acquisitionDate && asset.acquisitionDate !== acquired) {
+    fail('INVALID_INPUT', 'Review the different acquisition dates on the asset and sale records.');
+  }
+}
+
+/** The equipment calculation cannot determine real property recapture or a separate partner/shareholder statement. */
+function checkSaleType(asset: WorkspaceAsset, sold: string, form: ReturnWorkspace['form']) {
+  if (form === '1040') return;
+  if (isRealProperty(asset.recoveryYears)) {
+    fail('INVALID_INPUT', 'Business real property requires separate review. This equipment sale editor cannot calculate Section 1250.');
+  }
+  const passThrough = form === '1120-S' || form === '1065';
+  if (passThrough && asset.section179Cents && !sold.startsWith(String(vintage(asset)))) {
+    fail('INVALID_INPUT', 'This asset has a prior Section 179 amount. Separate K-1 disposition reporting is not supported here.');
+  }
+}
+
+function saleParts(row: WorkspaceDisposition, asset: WorkspaceAsset | undefined, form: ReturnWorkspace['form']) {
+  if (asset) checkSaleType(asset, row.dateSold, form);
+  const gain = computeForm4797Disposition(row);
+  const period = holdingPeriod(row, asset);
+  if (period === 'unknown') {
+    if (gain.remainingGainCents !== 0) {
+      fail('INVALID_INPUT', 'An acquisition date is required to classify this gain or loss. Check the asset register or the sale record.');
+    }
+    // The total is ordinary either way. Its split between lines 10 and 13 is unknown.
+    return { shortTerm: 0, recapture: 0, excess: 0, loss: 0, pending: gain.totalGainCents };
+  }
+  if (period === 'short') return { shortTerm: gain.totalGainCents, recapture: 0, excess: 0, loss: 0 };
   return {
-    // Preserve the classification on old unlinked drafts, flagged for review in the tie-out.
-    shortTerm: acquired ? 0 : negative,
+    shortTerm: 0,
     recapture: gain.ordinaryRecaptureCents,
     excess: Math.max(gain.remainingGainCents, 0),
-    loss: acquired ? negative : 0,
+    loss: Math.min(gain.totalGainCents, 0),
   };
 }
 
 /** Form 4797 Parts I–III for pass-through equipment sales. See https://www.irs.gov/instructions/i4797. */
 export function businessDispositions(workspace: ReturnWorkspace) {
   const assets = new Map(workspace.assets.map(asset => [asset.assetId, asset]));
-  const rows = currentYearSales(workspace).map(row => saleParts(row, assets.get(row.assetId ?? '')));
+  const rows = currentYearSales(workspace).map(row => saleParts(row, assets.get(row.assetId ?? ''), workspace.form));
   const shortTerm = sumCents(rows.map(row => row.shortTerm));
   const recapture = sumCents(rows.map(row => row.recapture));
   const loss = sumCents(rows.map(row => row.loss));
   const excess = sumCents(rows.map(row => row.excess));
-  const ordinary = sumCents([shortTerm, recapture]);
+  const pending = rows.filter(row => row.pending !== undefined);
+  const ordinary = sumCents([shortTerm, recapture, ...pending.map(row => row.pending)]);
   const remaining = sumCents([loss, excess]);
-  return { ordinary, remaining, recapture, shortTerm, excess, loss };
+  return { ordinary, remaining, recapture, shortTerm, excess, loss, pendingPeriod: pending.length > 0 };
 }

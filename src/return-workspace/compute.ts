@@ -46,7 +46,7 @@ export function computeReturnWorkspace(workspace: ReturnWorkspace): {
       : workspace.form === '1065'
         ? computeForm1065(input)
         : computeForm1120(input);
-    return { tieOut: buildBusinessInternalTieOut(workspace, result), result };
+    return { tieOut: buildBusinessInternalTieOut(workspace, result, input), result };
   } catch (err: unknown) {
     // Draft returns stay open while ownership or identity is still incomplete.
     const message = err instanceof Error ? err.message : 'Return could not be computed yet.';

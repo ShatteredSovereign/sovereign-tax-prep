@@ -3,11 +3,15 @@
  * to the live working return.
  */
 import { BUSINESS_CLIENT } from './business-client.ts';
+import { ASSET_CLIENT } from './asset-client.ts';
 import { RENTAL_CLIENT } from './rental-client.ts';
+import { SPECIAL_GAINS_CLIENT } from './special-gains.ts';
 import { INVESTMENT_CLIENT } from './investment-client.ts';
 import { INDIVIDUAL_K1_CLIENT } from './individual-k1.ts';
+import { ITEMIZED_CLIENT } from './itemized-client.ts';
+import { SELF_EMPLOYED_CLIENT } from './self-employed-client.ts';
 
-export const RETURN_WORKSPACE_CLIENT_SCRIPT = BUSINESS_CLIENT + RENTAL_CLIENT + INVESTMENT_CLIENT + INDIVIDUAL_K1_CLIENT + `
+export const RETURN_WORKSPACE_CLIENT_SCRIPT = ASSET_CLIENT + BUSINESS_CLIENT + RENTAL_CLIENT + INVESTMENT_CLIENT + SPECIAL_GAINS_CLIENT + INDIVIDUAL_K1_CLIENT + ITEMIZED_CLIENT + SELF_EMPLOYED_CLIENT + `
   function rwVal(id) { var el = document.getElementById(id); return el ? el.value : ''; }
   function rwChecked(id) { var el = document.getElementById(id); return !!(el && el.checked); }
   function rwPost(path, body, scope) {
@@ -50,40 +54,6 @@ export const RETURN_WORKSPACE_CLIENT_SCRIPT = BUSINESS_CLIENT + RENTAL_CLIENT + 
     var bad = (sum.rejected || []).map(function (r) { return esc(r.date + ' ' + r.symbol + ': ' + r.reason); }).join('<br>');
     box.innerHTML = '<details><summary>Review imported transactions</summary><table class="wp-grid"><thead><tr><th>Date</th><th>Action</th><th>Symbol</th><th>Qty</th><th>Amount</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></details>' + (bad ? '<div class="rw-error">' + bad + '</div>' : '');
   }
-  function rwAssetOptions(ws) {
-    var property = document.getElementById('rw-a-property');
-    var asset = document.getElementById('rw-d-asset');
-    var sales = document.getElementById('rw-d-list');
-    if (!asset || !property) return;
-    var previous = property.value;
-    property.replaceChildren(new Option(ws.form === '1040' ? 'Schedule C' : 'Business', ''));
-    if (ws.form === '1040') ws.individual.scheduleEProperties.forEach(function (p) {
-      property.add(new Option('Schedule E · ' + p.propertyAddress, p.propertyAddress));
-    });
-    property.value = previous;
-    asset.replaceChildren(new Option('Enter a sale without a registered asset', ''));
-    ws.assets.filter(function (r) { return !r.disposed; }).forEach(function (r) {
-      asset.add(new Option(r.description + ' · ' + r.placedInService + ' · ' + gfMoney(r.costCents), r.assetId));
-    });
-    var acquired = document.getElementById('rw-d-acquired');
-    acquired.parentNode.hidden = ws.form === '1040';
-    asset.onchange = function () {
-      acquired.disabled = !!asset.value || ws.form === '1040';
-      ['rw-d-desc','rw-d-cost','rw-d-accum'].forEach(function (id) { document.getElementById(id).disabled = !!asset.value; });
-    };
-    asset.onchange();
-    if (sales) sales.innerHTML = ws.dispositions.map(function (d) {
-      var date = new Date(d.dateSold + 'T00:00:00Z');
-      var valid = Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === d.dateSold;
-      if (!valid || date.getUTCFullYear() !== ws.taxYear) {
-        var reason = valid ? 'The sale falls outside ' + ws.taxYear : 'The sale needs a valid date';
-        return '<div class="rw-help">' + esc(d.description + ' · ' + (d.dateSold || 'Missing sale date') +
-          ' · Excluded from Form 4797. ' + reason + '.') + '</div>';
-      }
-      return '<div class="sum-row"><span>' + esc(d.description + ' · ' + d.dateSold + ' · Gain or loss') + '</span><strong>' +
-        gfMoney(d.proceedsCents - d.costCents + d.accumulatedDepreciationCents) + '</strong></div>';
-    }).join('');
-  }
   function rwEntryChoice(kind, rows, describe, fill) {
     var select = document.getElementById('rw-' + kind + '-choice');
     var button = document.getElementById('rw-add-' + kind);
@@ -111,6 +81,7 @@ export const RETURN_WORKSPACE_CLIENT_SCRIPT = BUSINESS_CLIENT + RENTAL_CLIENT + 
       return [String(i), (i + 1) + '. ' + r.employerName + ' · ' + gfMoney(r.wagesCents)];
     }, function (r) {
       write('w2-emp', r.employerName); write('w2-wages', dollars(r.wagesCents)); write('w2-wh', dollars(r.federalWithheldCents));
+      write('w2-ss', dollars(r.socialSecurityWagesCents)); write('w2-tips', dollars(r.socialSecurityTipsCents));
       write('w2-medicare', r.medicareWagesFromBox1 ? '' : dollars(r.medicareWagesCents));
       write('w2-medicare-wh', dollars(r.medicareWithheldCents));
     });
@@ -164,6 +135,8 @@ export const RETURN_WORKSPACE_CLIENT_SCRIPT = BUSINESS_CLIENT + RENTAL_CLIENT + 
       if (el) el.value = fields[id] || '';
     });
     rwLoadIndividualPapers(ws);
+    rwRateFields(ws);
+    rwLoadItemized(ws);
     document.querySelectorAll('[data-niit-line]').forEach(function (el) {
       var amount = (ws.individual.investmentAdjustments || {})[el.dataset.niitLine];
       el.value = amount ? rwContractDollars(amount) : '';
@@ -172,10 +145,12 @@ export const RETURN_WORKSPACE_CLIENT_SCRIPT = BUSINESS_CLIENT + RENTAL_CLIENT + 
   }
   function rwPaintLists(ws) {
     if (!ws) return;
-    rwError('gf-opening-warning', ws.openingReviewWarning);
+    rwError('gf-opening-warning', rwOpeningMessage(ws));
     rwOpenPapers(ws);
+    if (gfState.data && gfState.data.workspace === ws) rwItemizedSummary(gfState.data.itemizedReview);
     rwSourceChoices(ws);
     rwPaintK1(ws);
+    rwPaintSelfEmployed(ws);
     rwInvestmentStatus(ws);
     rwInvestmentPickers(ws);
     rwAssetOptions(ws);
@@ -192,18 +167,15 @@ export const RETURN_WORKSPACE_CLIENT_SCRIPT = BUSINESS_CLIENT + RENTAL_CLIENT + 
     }
     var w2 = document.getElementById('rw-w2-list');
     if (w2) w2.innerHTML = ws.individual.w2s.map(function (r) {
-      return '<div class="sum-row"><span>' + esc(r.employerName) + ' · Wages</span><strong>' + gfMoney(r.wagesCents) +
-        '</strong></div><div class="sum-row"><span>Federal withholding</span><strong>' + gfMoney(r.federalWithheldCents) + '</strong></div>' +
+      return rwSavedAmount(r.employerName + ' · Wages', r.wagesCents) +
+        (r.federalWithheldCents == null ? '<p>Box 2 federal withholding needed for lines 25a and 25d.</p>' : rwSavedAmount('Box 2 federal withholding', r.federalWithheldCents)) +
+        (r.socialSecurityWagesCents == null ? '<p>Box 3 needed. Schedule SE uses Box 1 provisionally.</p>' : rwSavedAmount('Box 3 Social Security wages', r.socialSecurityWagesCents)) +
+        (r.socialSecurityTipsCents == null ? '' : rwSavedAmount('Box 7 Social Security tips', r.socialSecurityTipsCents)) +
         rwSavedAmount(r.medicareWagesFromBox1 ? 'Medicare wages · using Box 1' : 'Box 5 Medicare wages', r.medicareWagesCents) +
         (r.medicareWithheldCents == null ? '<p>Box 6 Medicare withholding needed.</p>' : rwSavedAmount('Box 6 Medicare tax withheld', r.medicareWithheldCents));
     }).join('') || 'No W-2s yet.';
     var e = document.getElementById('rw-e-list');
     if (e) e.textContent = ((ws.individual && ws.individual.scheduleEProperties) || []).map(function (r) { return r.propertyAddress; }).join('; ') || 'No rental properties yet.';
-    var a = document.getElementById('rw-asset-list');
-    if (a) a.innerHTML = (ws.assets || []).map(function (r) {
-      var kind = r.disposed ? 'Sold' : r.deferDepreciation ? 'Register only' : r.propertyId || (ws.form === '1040' ? 'Schedule C' : 'Business');
-      return '<div class="sum-row"><span>' + esc(r.description + ' · ' + kind) + '</span><strong>' + gfMoney(r.costCents) + '</strong></div>';
-    }).join('') || 'No assets yet.';
     rwPaintIndividualSummary(ws);
     var o = document.getElementById('rw-owner-list');
     if (o) o.textContent = ((ws.business && ws.business.owners) || []).map(function (r) {
@@ -236,9 +208,13 @@ export const RETURN_WORKSPACE_CLIENT_SCRIPT = BUSINESS_CLIENT + RENTAL_CLIENT + 
   rwBind('rw-add-w2', function () {
     rwSaveSource('w2', { action: 'w2', editIndex: rwVal('rw-w2-choice'), employerName: rwVal('rw-w2-emp'),
       wages: rwVal('rw-w2-wages'), federalWithheld: rwVal('rw-w2-wh'),
+      socialSecurityWages: rwVal('rw-w2-ss'), socialSecurityTips: rwVal('rw-w2-tips'),
       medicareWages: rwVal('rw-w2-medicare'), medicareWithheld: rwVal('rw-w2-medicare-wh') });
   });
   rwBind('rw-save-k1', rwSaveK1);
+  rwBind('rw-save-scha', rwSaveItemized);
+  rwBind('rw-save-se', rwSaveSelfEmployed);
+  rwBind('rw-save-rates', rwSaveRates);
   rwBind('rw-save-niit', function () {
     var payload = { action:'investment-adjustments' };
     document.querySelectorAll('[data-niit-line]').forEach(function (el) { payload[el.dataset.niitLine] = el.value; });
@@ -252,25 +228,11 @@ export const RETURN_WORKSPACE_CLIENT_SCRIPT = BUSINESS_CLIENT + RENTAL_CLIENT + 
   });
   rwBind('rw-add-e', function () {
     rwPost('/api/return-workspace/action', { action: 'schedule-e', originalAddress: rwVal('rw-e-edit'), draws: rwVal('rw-e-draws'), propertyAddress: rwVal('rw-e-addr'), rents: rwVal('rw-e-rents'), expenses: rwVal('rw-e-exp'), mortgageInterest: rwVal('rw-e-mort'), taxesInsurance: rwVal('rw-e-tax'), depreciation: rwVal('rw-e-dep'), passive: rwChecked('rw-e-passive'), activeParticipation: rwChecked('rw-e-active'),
+          rentalId: rwVal('rw-e-id'), stayCount: rwVal('rw-e-stays'), participationEvidence: rwVal('rw-e-evidence'),
+          participationReviewed: rwChecked('rw-e-reviewed'),
           rentalDays: rwVal('rw-e-days'), personalDays: rwVal('rw-e-personal'), directExpenses: rwVal('rw-e-direct') }).then(function (data) { rwRefresh(data, 'rw-e-error'); });
   });
-  rwBind('rw-add-asset', function () {
-    rwPost('/api/return-workspace/action', { action: 'asset', description: rwVal('rw-a-desc'), placedInService: rwVal('rw-a-date'), cost: rwVal('rw-a-cost'), recoveryYears: rwVal('rw-a-life'), section179: rwVal('rw-a-179'), electOutOfBonus: rwChecked('rw-a-bonus-out'), activity: rwVal('rw-a-property') ? 'schedule-e' : 'schedule-c',
-          propertyId: rwVal('rw-a-property'), acquisitionDate: rwVal('rw-a-acquired'), priorAccumulated: rwVal('rw-a-prior'), deferDepreciation: rwChecked('rw-a-defer') }).then(function (data) {
-      rwRefresh(data, 'rw-a-error');
-      if (!data || !data.workspace) return;
-      ['rw-a-desc','rw-a-cost','rw-a-prior','rw-a-179','rw-a-acquired','rw-a-date','rw-a-bonus-out','rw-a-defer'].forEach(function (id) {
-        var field = document.getElementById(id);
-        if (field.type === 'checkbox') field.checked = field.defaultChecked;
-        else field.value = '';
-      });
-    });
-  });
-  rwBind('rw-add-disp', function () {
-    rwPost('/api/return-workspace/action', { action: 'disposition', assetId: rwVal('rw-d-asset'), description: rwVal('rw-d-desc'),
-      acquisitionDate: document.getElementById('rw-d-acquired').disabled ? '' : rwVal('rw-d-acquired'),
-      dateSold: rwVal('rw-d-date'), proceeds: rwVal('rw-d-proc'), cost: rwVal('rw-d-cost'), accumulated: rwVal('rw-d-accum') }).then(function (data) { rwRefresh(data, 'rw-d-error'); });
-  });
+  rwBindAssets();
   rwBind('rw-add-lot', function () {
     rwSaveSource('lot', { action: 'lot', editLot: rwVal('rw-lot-choice'), accountId: rwVal('rw-acct'), allowDuplicate: rwChecked('rw-lot-duplicate'),
       symbol: rwVal('rw-lot-sym'), quantity: rwVal('rw-lot-qty'), dateAcquired: rwVal('rw-lot-date'),

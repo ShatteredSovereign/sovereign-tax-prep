@@ -6,6 +6,7 @@ import { sumCents } from '../core/money.ts';
 import type { Form1040Input, Form1040Result } from '../federal/types.ts';
 import {
   BOX_COMPUTED,
+  BOX_ESTIMATE,
   BOX_ROLLUP,
   catalogBoxes,
   divSources,
@@ -18,10 +19,6 @@ import {
   type LineBoxSpec,
 } from './government-form-box-core.ts';
 import type { GovernmentFormBox, OverrideAdjustment } from './types.ts';
-
-function w2Withholding(input: Form1040Input): number {
-  return sumCents((input.w2s ?? []).map((w) => w.federalWithheldCents));
-}
 
 function withheldOrZero(value: number | undefined): number {
   return value ?? 0;
@@ -61,7 +58,7 @@ function line22Amount(result: Form1040Result): number {
 
 const REVISED_RETURN_YEAR = 2026;
 const SCHEDULE_1A_YEAR = 2025;
-const NOT_COMPUTED = new Set(['1b', '1c', '1d', '1e', '1f', '1g', '1h', '6a', '6b', '12f', '24b', '24c', '29', '30', '31', '36', '38']);
+const NOT_COMPUTED = new Set(['1b', '1c', '1d', '1e', '1f', '1g', '1h', '6a', '6b', '12f', '24b', '32b', '29', '30', '31', '36', '38']);
 
 function deductionLines(result: Form1040Result): LineBoxSpec[] {
   const year = result.taxYear;
@@ -80,20 +77,21 @@ function newLines(result: Form1040Result): LineBoxSpec[] {
   return [
     [['1040', '12f'], ['Charitable gifts by non-itemizers', 'Form 1040 Line 12f'], 0, [], BOX_ROLLUP],
     [['1040', '24b'], ['First installment from Form 1062', 'Form 1040 Line 24b'], 0, [], BOX_ROLLUP],
-    [['1040', '24c'], ['Combine lines 24a and 24b', 'Form 1040 Line 24c'], 0, [], BOX_ROLLUP],
+    [['1040', '24c'], ['Tax before any Form 1062 installment', 'Form 1040 Line 24c'], result.totalTaxCents, rollupSource('1040-24', 'Supported tax only', 'Line 24a'), BOX_ESTIMATE],
     [['1040', '32b'], ['Schedule 3-A adjustment', 'Form 1040 Line 32b'], 0, [], BOX_ROLLUP],
-    [['1040', '32c'], ['Line 32a less line 32b', 'Form 1040 Line 32c'], credits, [], BOX_ROLLUP],
+    [['1040', '32c'], ['Other payments before any Schedule 3-A adjustment', 'Form 1040 Line 32c'], credits, rollupSource('1040-32', 'Supported credits only', 'Line 32a'), BOX_ESTIMATE],
   ];
 }
 
 function unsupportedLine(line: string, result: Form1040Result): boolean {
   if (line === '25c') return result.form8959?.credit === undefined;
   if (line === '13b') return result.taxYear < SCHEDULE_1A_YEAR;
-  const needsReview = result.eitcCents + result.additionalChildTaxCreditCents > 0;
-  return NOT_COMPUTED.has(line) || (needsReview && ['32b', '32c'].includes(line));
+  return NOT_COMPUTED.has(line);
 }
 
 function markIncomplete(box: GovernmentFormBox, result: Form1040Result): GovernmentFormBox {
+  const reason = result.wageReview?.box2Note;
+  if (reason && ['25a', '25d', '33', '34', '35a', '37'].includes(box.line)) return { ...box, provisionalReason: reason };
   return unsupportedLine(box.line, result) ? { ...box, unsupported: true } : box;
 }
 
@@ -125,7 +123,7 @@ function page1IncomeSpecs(result: Form1040Result, input: Form1040Input): LineBox
     [['1040', '5b'], ['Taxable amount', 'Form 1040 Line 5b'], pensionTaxable(input), rollupSource('1040-5b', 'Taxable pensions', 'Line 5b'), BOX_ROLLUP],
     [['1040', '6a'], ['Social security benefits', 'Form 1040 Line 6a'], z, rollupSource('1040-6a', 'Social security', 'Line 6a'), BOX_ROLLUP],
     [['1040', '6b'], ['Taxable amount', 'Form 1040 Line 6b'], z, rollupSource('1040-6b', 'Taxable social security', 'Line 6b'), BOX_ROLLUP],
-    [['1040', '7'], ['Capital gain or (loss). Attach Schedule D if required', 'Form 1040 Line 7a / Schedule D'], result.capitalGainOrLossCents, [src('8949', '1099-b', 'Form 8949 lots', 'Part II')], BOX_COMPUTED],
+    [['1040', '7'], ['Capital gain or (loss). Attach Schedule D if required', 'Form 1040 Line 7a / Schedule D'], result.capitalGainOrLossCents, rollupSource('schD', 'Schedule D', 'Lines 16 and 21'), BOX_COMPUTED],
     [['1040', '8'], ['Additional income from Schedule 1, line 10', 'Form 1040 Line 8'], result.schedule1AdditionalIncomeCents, [src('sch1', 'manual', 'Schedule 1', 'Line 10')], BOX_ROLLUP],
     [['1040', '9'], ['This is your total income', 'Form 1040 Line 9'], result.totalIncomeCents, rollupSource('1040-9', 'Total income', 'Line 9'), BOX_ROLLUP],
     [['1040', '10'], ['Adjustments to income from Schedule 1, line 26', 'Form 1040 Line 10'], result.schedule1AdjustmentsCents, rollupSource('sch1-26', 'Schedule 1 adjustments', 'Line 26'), BOX_ROLLUP],
@@ -137,9 +135,22 @@ function page1IncomeSpecs(result: Form1040Result, input: Form1040Input): LineBox
   ];
 }
 
-function page2TaxSpecs(result: Form1040Result, input: Form1040Input): LineBoxSpec[] {
-  const w2Wh = w2Withholding(input);
+function withholdingSpecs(result: Form1040Result, input: Form1040Input): LineBoxSpec[] {
+  const review = result.wageReview;
+  const sources = w2Sources(input, true);
+  const w2Wh = sumCents(sources.map(s => s.contributionCents ?? 0));
   const f1099Wh = form1099Withholding(input);
+  const box2 = review?.box2Note ? BOX_ESTIMATE : sourceCountFlags(sources.length, 0);
+  const total = review?.incomplete ? BOX_ESTIMATE : BOX_ROLLUP;
+  return [
+    [['1040', '25a'], ['Federal income tax withheld from Form(s) W-2', 'Form 1040 Line 25a'], w2Wh, sources, box2, review?.pendingBox2],
+    [['1040', '25b'], ['Federal income tax withheld from Form(s) 1099', 'Form 1040 Line 25b'], f1099Wh, rollupSource('1040-25b', '1099 withholding', 'Line 25b'), BOX_ROLLUP],
+    [['1040', '25c'], ['Federal income tax withheld from other forms', 'Form 1040 Line 25c'], result.federalWithholdingCents - w2Wh - f1099Wh, rollupSource('1040-25c', 'Other withholding', 'Line 25c'), BOX_ROLLUP],
+    [['1040', '25d'], ['Add lines 25a through 25c', 'Form 1040 Line 25d'], result.federalWithholdingCents, rollupSource('1040-25d', 'Total withholding', 'Line 25d'), total, review?.pendingTotal],
+  ];
+}
+
+function page2TaxSpecs(result: Form1040Result, input: Form1040Input): LineBoxSpec[] {
   return [
     [['1040', '16'], ['Tax (see instructions)', 'Form 1040 Line 16'], result.regularAndLtcgTaxCents, rollupSource('1040-16', 'Income tax', 'Line 16'), BOX_ROLLUP],
     [['1040', '17'], ['Amount from Schedule 2, line 3', 'Form 1040 Line 17'], result.amtCents, rollupSource('sch2-3', 'Schedule 2 line 3', 'Line 3'), BOX_ROLLUP],
@@ -150,10 +161,7 @@ function page2TaxSpecs(result: Form1040Result, input: Form1040Input): LineBoxSpe
     [['1040', '22'], ['Subtract line 21 from line 18. If zero or less, enter -0-', 'Form 1040 Line 22'], line22Amount(result), rollupSource('1040-22', 'Tax after credits', 'Line 22'), BOX_ROLLUP],
     [['1040', '23'], ['Other taxes, including self-employment tax, from Schedule 2, line 21', 'Form 1040 Line 23'], result.schedule2OtherTaxesCents, rollupSource('sch2-21', 'Schedule 2 line 21', 'Line 21'), BOX_ROLLUP],
     [['1040', '24'], ['This is your total tax', 'Form 1040 Line 24'], result.totalTaxCents, [src('1040-tax', 'manual', 'Total tax', 'Line 24')], BOX_ROLLUP],
-    [['1040', '25a'], ['Federal income tax withheld from Form(s) W-2', 'Form 1040 Line 25a'], w2Wh, w2Sources(input), sourceCountFlags(w2Sources(input).length, 0)],
-    [['1040', '25b'], ['Federal income tax withheld from Form(s) 1099', 'Form 1040 Line 25b'], f1099Wh, rollupSource('1040-25b', '1099 withholding', 'Line 25b'), BOX_ROLLUP],
-    [['1040', '25c'], ['Federal income tax withheld from other forms', 'Form 1040 Line 25c'], result.federalWithholdingCents - w2Wh - f1099Wh, rollupSource('1040-25c', 'Other withholding', 'Line 25c'), BOX_ROLLUP],
-    [['1040', '25d'], ['Add lines 25a through 25c', 'Form 1040 Line 25d'], result.federalWithholdingCents, rollupSource('1040-25d', 'Total withholding', 'Line 25d'), BOX_ROLLUP],
+    ...withholdingSpecs(result, input),
     [['1040', '26'], [`${input.taxYear} estimated tax payments and amount applied from ${input.taxYear - 1} return`, 'Form 1040 Line 26'], result.estimatedPaymentsCents, rollupSource('1040-26', 'Estimated payments', 'Line 26'), BOX_ROLLUP],
   ];
 }
@@ -167,12 +175,12 @@ function page2PaymentSpecs(result: Form1040Result): LineBoxSpec[] {
     [['1040', '29'], ['American opportunity credit from Form 8863, line 8', 'Form 1040 Line 29'], z, rollupSource('1040-29', 'AOC', 'Line 29'), BOX_ROLLUP],
     [['1040', '30'], ['Refundable adoption credit from Form 8839, line 13', 'Form 1040 Line 30'], z, rollupSource('1040-30', 'Form 8839', 'Line 13'), BOX_ROLLUP],
     [['1040', '31'], ['Amount from Schedule 3, line 15', 'Form 1040 Line 31'], z, rollupSource('sch3-15', 'Schedule 3 line 15', 'Line 15'), BOX_ROLLUP],
-    [['1040', '32'], ['Add lines 27, 28, 29, and 31. These are your total other payments and refundable credits', 'Form 1040 Line 32'], otherPayments, rollupSource('1040-32', 'Other payments', 'Line 32'), BOX_ROLLUP],
-    [['1040', '33'], ['Add lines 25d, 26, and 32. These are your total payments', 'Form 1040 Line 33'], result.totalPaymentsCents, rollupSource('1040-33', 'Total payments', 'Line 33'), BOX_ROLLUP],
-    [['1040', '34'], ['If line 33 is more than line 24, subtract line 24 from line 33. This is the amount you overpaid', 'Form 1040 Line 34'], result.refundCents, rollupSource('1040-34', 'Overpaid', 'Line 34'), BOX_ROLLUP],
-    [['1040', '35a'], ['Amount of line 34 you want refunded to you', 'Form 1040 Line 35a'], result.refundCents, rollupSource('1040-35a', 'Refund', 'Line 35a'), BOX_ROLLUP],
+    [['1040', '32'], ['Add lines 27a, 28, 29, 30, and 31. These are your total other payments and refundable credits', 'Form 1040 Line 32'], otherPayments, rollupSource('1040-32', 'Other payments', 'Line 32'), BOX_ESTIMATE],
+    [['1040', '33'], ['Add lines 25d, 26, and 32. These are your total payments', 'Form 1040 Line 33'], result.totalPaymentsCents, rollupSource('1040-33', 'Total payments', 'Line 33'), BOX_ESTIMATE],
+    [['1040', '34'], ['If line 33 is more than line 24, subtract line 24 from line 33. This is the amount you overpaid', 'Form 1040 Line 34'], result.refundCents, rollupSource('1040-34', 'Overpaid', 'Line 34'), BOX_ESTIMATE],
+    [['1040', '35a'], ['Amount of line 34 you want refunded to you', 'Form 1040 Line 35a'], result.refundCents, rollupSource('1040-35a', 'Refund', 'Line 35a'), BOX_ESTIMATE],
     [['1040', '36'], [`Amount of line 34 you want applied to your ${result.taxYear + 1} estimated tax`, 'Form 1040 Line 36'], z, rollupSource('1040-36', 'Applied to estimates', 'Line 36'), BOX_ROLLUP],
-    [['1040', '37'], ['Subtract line 33 from line 24. This is the amount you owe', 'Form 1040 Line 37'], result.amountOwedCents, rollupSource('1040-37', 'Amount you owe', 'Line 37'), BOX_ROLLUP],
+    [['1040', '37'], ['Subtract line 33 from line 24. This is the amount you owe', 'Form 1040 Line 37'], result.amountOwedCents, rollupSource('1040-37', 'Amount you owe', 'Line 37'), BOX_ESTIMATE],
     [['1040', '38'], ['Estimated tax penalty', 'Form 1040 Line 38'], z, rollupSource('1040-38', 'Estimated tax penalty', 'Line 38'), BOX_ROLLUP],
   ];
 }

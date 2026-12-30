@@ -86,8 +86,15 @@ export function bonusRateBps(
   return PHASE_DOWN.get(taxYear) ?? 0;
 }
 
-function isRealProperty(life: MacrsLife): boolean {
+/** Distinguish mid-month real property from the supported equipment classes. */
+export function isRealProperty(life: MacrsLife): boolean {
   return life === RESIDENTIAL || life === COMMERCIAL;
+}
+
+/** After the rate boundary, the service date alone cannot establish bonus eligibility. */
+export function needsBonusAcquisition(asset: Pick<AssetInput, 'recoveryYears' | 'placedInService' | 'electOutOfBonus' | 'costCents' | 'section179Cents'>): boolean {
+  return !asset.electOutOfBonus && !isRealProperty(asset.recoveryYears)
+    && asset.placedInService >= RESTORATION && asset.costCents > asset.section179Cents;
 }
 
 function validateAsset(asset: BasisInput): void {

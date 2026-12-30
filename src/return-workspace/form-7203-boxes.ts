@@ -42,17 +42,35 @@ function debtAmounts(row: Form7203Result): [string, number][] {
   ];
 }
 
+/** Skip only the printed stock lines. Debt still absorbs excess reductions on line 28. */
+function skippedStockLines(amounts: Map<string, number>) {
+  const emptyStock = amounts.get('7') === 0;
+  const expenses = emptyStock ? ['8a', '8b', '8c', '9', '10'] : [];
+  const losses = emptyStock || amounts.get('10') === 0 ? ['11', '12', '13', '14'] : [];
+  const lines = new Set([...expenses, ...losses]);
+  for (const line of lines) amounts.delete(line);
+  const reason = emptyStock ? 'Line 7 is zero. Skip lines 8 through 14.' : 'Line 10 is zero. Skip lines 11 through 14.';
+  return { lines, reason };
+}
+
+/** Match Item I and Form 7203 to the same K-1 even if an earlier owner lacks basis. */
+export function shareholderBasisRow(result: BusinessReturnResult, index: number): Form7203Result | undefined {
+  const owner = result.k1s[index];
+  return result.form7203.find(item => item.ownerName === owner?.ownerName && item.ownerTin === owner.ownerTin);
+}
+
 /** Build one shareholder's form, including all five columns for each loss line. */
 export function form7203Boxes(result: BusinessReturnResult, index: number): GovernmentFormBox[] {
-  const owner = result.k1s[index];
-  const row = result.form7203.find(item => item.ownerName === owner?.ownerName && item.ownerTin === owner.ownerTin);
+  const row = shareholderBasisRow(result, index);
   const amounts = new Map<string, number>();
   if (row) {
     for (const [line, amount] of [...stockAmounts(row), ...debtAmounts(row)]) amounts.set(line, amount);
     row.losses.forEach((loss, i) => amounts.set(String(i + FIRST_LOSS_LINE), loss.stock + loss.debt));
   }
   const lines = FORM_7203_LINES.filter(([line]) => line !== '25');
+  const skipped = skippedStockLines(amounts);
   return catalogBoxes('f7203', lines, amounts).map(box => {
+    if (skipped.lines.has(box.line)) return { ...box, notApplicable: true, irsCitation: skipped.reason };
     const lossColumns = row?.losses[Number(box.line) - FIRST_LOSS_LINE];
     return lossColumns ? { ...box, lossColumns } : box;
   });

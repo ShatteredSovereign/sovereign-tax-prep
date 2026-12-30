@@ -56,10 +56,18 @@ function ownerDistributions(
   return allocateByOwnershipBps(aggregateCents, owners);
 }
 
-function computePartnerSe(isPartnership: boolean, o: OwnerShareInput, shareOrdinary: Cents, gp: Cents): Cents {
+// The Form 1065 self-employment worksheet reverses signed Form 4797 line 17
+// on lines 1d and 2. Allocate the adjusted total once to avoid rounding drift.
+function seShares(input: BusinessIncomeInput, ordinary: Cents, shares: Cents[]): Cents[] {
+  const disposition = input.ordinaryDispositionCents ?? 0;
+  if (disposition === 0) return shares;
+  return allocateByOwnershipBps(sumCents([ordinary, -disposition]), input.owners ?? []);
+}
+
+function computePartnerSe(isPartnership: boolean, o: OwnerShareInput, seShare: Cents, gp: Cents): Cents {
   if (!isPartnership) return 0;
   if (o.generalPartner === false) return o.guaranteedPaymentsCents ?? 0;
-  return shareOrdinary + gp;
+  return sumCents([seShare, gp]);
 }
 
 /** Service payments include partner health insurance. Capital payments are separate. */
@@ -94,6 +102,7 @@ export function allocateK1s(
   const owners = input.owners ?? [];
   validateOwnershipBps(owners);
   const ordinary = allocateByOwnershipBps(ordinaryIncomeCents, owners);
+  const employment = isPartnership ? seShares(input, ordinaryIncomeCents, ordinary) : [];
   const { interest, dividends, taxExempt, nondeductible } = investmentShares(input, owners);
   const separate = SEPARATE_KEYS.map(key => [key, allocateByOwnershipBps(input[key] ?? 0, owners)] as const);
   const distributions = ownerDistributions(owners, nonnegative(input.distributionsCents, 'Distributions'));
@@ -110,11 +119,9 @@ export function allocateK1s(
       dividendsCents: shareAt(dividends, i),
       taxExemptInterestCents: shareAt(taxExempt, i),
       guaranteedPaymentsCents: gp,
-      guaranteedCapitalCents: o.guaranteedCapitalCents,
-      partnerMedicalCents: o.partnerMedicalCents,
       nondeductibleExpensesCents: shareAt(nondeductible, i),
       shareholderLoanRepaymentsCents: o.shareholderLoanRepaymentsCents,
-      selfEmploymentEarningsCents: computePartnerSe(isPartnership, o, shareOrdinary, gp),
+      selfEmploymentEarningsCents: computePartnerSe(isPartnership, o, shareAt(employment, i), gp),
       distributionsCents: shareAt(distributions, i),
     };
     return isPartnership ? partnerK1(o, k1) : k1;

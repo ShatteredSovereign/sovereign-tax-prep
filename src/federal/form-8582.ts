@@ -23,7 +23,7 @@ function rentalNet(property: ScheduleEPropertyInput): Cents {
 }
 
 function isPassiveRental(property: ScheduleEPropertyInput): boolean {
-  return property.passiveActivity === true || !!property.priorActiveRentalLossCents;
+  return property.passiveActivity === true || !!property.priorActiveRentalLossCents || !!property.priorOtherRentalLossCents;
 }
 
 function isPassiveK1(k1: ScheduleK1Input): boolean {
@@ -70,9 +70,10 @@ export function computeForm8582(input: Form1040Input, magiCents: Cents): Form858
   const prior = priorSuspendedLoss(input);
   const livedApart = input.form8582?.marriedFilingSeparatelyLivedApart === true;
   const cap = specialAllowanceCap(input.filingStatus, livedApart);
-  const { rows, activeRentals, otherActivities } = passiveGroups(input, prior, cap > 0);
+  const { rows, activeRentals, otherActivities, unassignedPriorCents } = passiveGroups(input, prior, cap > 0);
   const passiveIncomeCents = sumCents([activeRentals.incomeCents, otherActivities.incomeCents]);
-  const passiveLossCents = sumCents([activeRentals.lossCents, otherActivities.lossCents, prior]);
+  const passiveLossCents = sumCents([activeRentals.lossCents, otherActivities.lossCents,
+    activeRentals.priorLossCents, otherActivities.priorLossCents]);
   const netPassiveCents = passiveIncomeCents - passiveLossCents;
   const magi = clampMinZero(input.form8582?.magiCents ?? magiCents);
   const eligibleLossCents = clampMinZero(Math.min(-activeRentals.netCents, -netPassiveCents));
@@ -80,7 +81,7 @@ export function computeForm8582(input: Form1040Input, magiCents: Cents): Form858
   const specialAllowanceCents = Math.min(eligibleLossCents, maximumAllowanceCents);
   const disallowed = clampMinZero(-netPassiveCents - specialAllowanceCents);
   return {
-    activeRentals, otherActivities,
+    activeRentals, otherActivities, unassignedPriorCents,
     passiveIncomeCents, passiveLossCents, priorYearSuspendedLossCents: prior,
     netPassiveCents, eligibleLossCents, magiCents: magi,
     phaseoutEndCents: phaseoutStart(input.filingStatus, livedApart) + 2 * cap,
@@ -96,7 +97,10 @@ function addPassiveRentalNet(properties: readonly ScheduleEPropertyInput[]): Cen
   let net = 0;
   for (const property of properties) {
     if (property.passiveActivity === true) net += rentalNet(property);
-    else net += Math.min(property.priorActiveRentalLossCents ?? 0, clampMinZero(rentalNet(property)));
+    else {
+      const prior = sumCents([property.priorActiveRentalLossCents ?? 0, property.priorOtherRentalLossCents ?? 0]);
+      net += Math.min(prior, clampMinZero(rentalNet(property)));
+    }
   }
   return net;
 }

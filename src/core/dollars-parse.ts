@@ -6,6 +6,8 @@ import { fail } from './errors.ts';
 import { assertCents, type Cents } from './money.ts';
 import { sanitizeText } from './sanitizer.ts';
 
+const MAX_AMOUNT_CHARACTERS = 64;
+
 const DOLLAR_RE = /^-?\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?$/;
 
 function splitDollars(clean: string): { readonly negative: boolean; readonly whole: string; readonly frac: string } {
@@ -24,8 +26,12 @@ function parseDollarNumber(raw: number, label: string): Cents {
 }
 
 function parseDollarString(raw: string, label: string): Cents {
-  const clean = sanitizeText(raw);
-  if (clean === '' || clean === '-' || clean === '$') return 0;
+  // Joining digits across invisible controls can silently change a pasted amount.
+  if (raw.length > MAX_AMOUNT_CHARACTERS || sanitizeText(raw) !== raw.trim()) {
+    fail('INVALID_INPUT', label + ' contains hidden characters or is too long.');
+  }
+  const clean = raw.trim();
+  if (['', '-', '$'].includes(clean)) return 0;
   if (!DOLLAR_RE.test(clean)) fail('INVALID_INPUT', `${label} is not a dollar amount: ${raw}`);
   const parts = splitDollars(clean);
   const cents = Number(parts.whole) * 100 + Number(parts.frac);

@@ -2,6 +2,8 @@
  * Dollar workpapers for the live return. Full IRS sheets are rendered separately.
  */
 import { incomeSchedules } from './rental-client.ts';
+import { itemizedPapers } from './itemized-client.ts';
+import { assetPapers } from './asset-client.ts';
 import { investmentPickers } from './investment-client.ts';
 import { custodyPapers } from './custodial-cash-client.ts';
 import { passiveWorkpaper } from './passive-client.ts';
@@ -9,7 +11,8 @@ import { balanceFields, incomeFields, ownerFields } from './business-workpapers.
 import { renderFullBusinessFormsHtml, renderFullInvestmentFormsHtml } from './irs-full-forms-html.ts';
 
 function dollarField(id: string, label: string): string {
-  return `<div class="field"><label for="${id}">${label}</label><input id="${id}" inputmode="decimal" placeholder="0.00" /></div>`;
+  const placeholder = id.startsWith('rw-w2-') ? '' : '0.00';
+  return `<div class="field"><label for="${id}">${label}</label><input id="${id}" inputmode="decimal" placeholder="${placeholder}" /></div>`;
 }
 
 function textField(id: string, label: string): string {
@@ -32,31 +35,14 @@ function identityAndIncomePapers(): string {
     '</div><button id="rw-save-identity" type="button" class="btn-accent">Save identity</button><div class="rw-error" id="rw-identity-error" role="status"></div></article>',
     '<article class="support-sheet" data-form-sheet="wp-w2" style="display:none"><h2>Form W-2</h2><label>W-2 to edit<select id="rw-w2-choice"></select></label><div class="form-grid">',
     textField('rw-w2-emp', 'Employer'), dollarField('rw-w2-wages', 'Box 1 wages ($)'), dollarField('rw-w2-wh', 'Box 2 federal income tax withheld ($)'),
+    dollarField('rw-w2-ss', 'Box 3 Social Security wages ($)'),
     dollarField('rw-w2-medicare', 'Box 5 Medicare wages and tips ($)'), dollarField('rw-w2-medicare-wh', 'Box 6 Medicare tax withheld ($)'),
+    dollarField('rw-w2-tips', 'Box 7 Social Security tips, if reported ($)'),
+    '<p class="rw-help">Leave unknown amounts blank. Missing Box 2 leaves Form 1040 withholding and payments provisional. Schedule SE uses Box 1 provisionally for a missing Box 3 and adds reported Box 7 tips.</p>',
     '<p class="rw-help">Blank Box 5 uses Box 1 for a provisional calculation. Enter Boxes 5 and 6 for every W-2 to reconcile Additional Medicare withholding on Form 8959. Enter zero only if reported.</p>',
     '</div><button id="rw-add-w2" type="button" class="btn-accent">Add W-2</button><div class="rw-error" id="rw-w2-error" role="alert"></div><div id="rw-w2-list" class="mono"></div></article>',
+    itemizedPapers(dollarField),
     incomeSchedules(dollarField, textField),
-  ].join('');
-}
-
-function assetPapers(): string {
-  return [
-    '<article class="support-sheet" data-form-sheet="wp-4562" style="display:none"><h2>Form 4562 asset register</h2><div class="form-grid">',
-    '<div class="field"><label for="rw-a-property">Activity or rental property</label><select id="rw-a-property"></select></div>',
-    textField('rw-a-acquired', 'Acquisition date (YYYY-MM-DD, blank uses service date)'),
-    dollarField('rw-a-prior', 'Prior accumulated depreciation ($)'),
-    '<label><input id="rw-a-defer" type="checkbox" /> Register only for a pre-depreciation workpaper</label>',
-    textField('rw-a-desc', 'Description'), textField('rw-a-date', 'Placed in service (YYYY-MM-DD)'),
-    dollarField('rw-a-cost', 'Cost ($)'), textField('rw-a-life', 'Recovery years (3, 5, 7, 10, 15, 20, 27.5, 39)'),
-    dollarField('rw-a-179', 'Allowed Section 179 amount for the placement year ($)'),
-    '<div class="field"><label><input id="rw-a-bonus-out" type="checkbox" /> Elect out of bonus depreciation</label></div>',
-    '</div><button id="rw-add-asset" type="button" class="btn-accent">Add asset</button><div role="alert" class="rw-error" id="rw-a-error"></div><div id="rw-asset-list" class="mono"></div><div id="rw-asset-summary"></div></article>',
-    '<article class="support-sheet" data-form-sheet="wp-4797" style="display:none"><h2>Form 4797 dispositions</h2><div class="form-grid">',
-    '<div class="field"><label for="rw-d-asset">Asset sold</label><select id="rw-d-asset"></select></div>',
-    textField('rw-d-acquired', 'Acquired (YYYY-MM-DD, required for an unregistered business sale)'),
-    textField('rw-d-desc', 'Description'), textField('rw-d-date', 'Date sold in this tax year (YYYY-MM-DD)'),
-    dollarField('rw-d-proc', 'Proceeds ($)'), dollarField('rw-d-cost', 'Cost ($)'), dollarField('rw-d-accum', 'Accumulated depreciation ($)'),
-    '</div><button id="rw-add-disp" type="button" class="btn-accent">Add disposition</button><div role="alert" class="rw-error" id="rw-d-error"></div><div id="rw-d-list"></div></article>',
   ].join('');
 }
 
@@ -152,5 +138,5 @@ function businessAndInvestPapers(): string {
 }
 
 function workpapersHtml(): string {
-  return `${identityAndIncomePapers()}${assetPapers()}${businessAndInvestPapers()}`;
+  return `${identityAndIncomePapers()}${assetPapers(textField, dollarField)}${businessAndInvestPapers()}`;
 }

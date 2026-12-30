@@ -2,7 +2,29 @@
 import { createHash } from 'node:crypto';
 import { canonicalJson } from '../compliance/consent/consent-record.ts';
 import { fail } from '../core/errors.ts';
+import { rentalKey } from '../federal/rental-assets.ts';
+import type { RentalCarryover } from '../federal/passive-types.ts';
 import type { InvestmentOpening, ReturnWorkspace } from './types.ts';
+
+/** Copy loss-year origins separately. Participation and supporting facts require annual review. */
+export function rolledRentals(ws: ReturnWorkspace, losses: readonly RentalCarryover[] = []) {
+  const pending = new Map(losses.map(row => [row.rentalId, row]));
+  const rows = ws.individual.scheduleEProperties.map((property, i) => {
+    const rentalId = rentalKey(property, i);
+    const carry = pending.get(rentalId);
+    pending.delete(rentalId);
+    return {
+      rentalId, propertyAddress: property.propertyAddress, rentsReceivedCents: 0, expensesCents: 0,
+      passiveActivity: property.passiveActivity, activeParticipation: false, participationReviewPending: true,
+      priorActiveRentalLossCents: carry?.activeLossCents || undefined,
+      priorOtherRentalLossCents: carry?.otherLossCents || undefined,
+    };
+  });
+  if (new Set(losses.map(p => p.rentalId)).size !== losses.length || pending.size || new Set(rows.map(p => p.rentalId)).size !== rows.length) {
+    fail('INVALID_INPUT', 'Review the property links before rolling suspended rental losses forward.');
+  }
+  return rows;
+}
 
 /** Stable across JSON persistence, including omitted optional fields and fractional quantities. */
 export function openingDigest(value: unknown): string {

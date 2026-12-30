@@ -2,6 +2,8 @@
  * Supplemental IRS form boxes: 1116, 4562, 4797, 6251, 8582, 8949, 8959, 8960, 8995-A.
  */
 import { investmentWorksheet } from '../federal/form-8960.ts';
+import { dispositionRows } from '../federal/dispositions.ts';
+import { sumCents } from '../core/money.ts';
 import { additionalTaxSpecs, alignedTaxPrior } from './additional-tax-lines.ts';
 import { INVESTMENT_TAX_SECTIONS } from '../ui/irs-8960.ts';
 import {
@@ -42,7 +44,7 @@ function otherFormSpecs(input: WorkstationBoxInput): LineBoxSpec[] {
     [['f6251', '4'], ['Alternative minimum taxable income', 'Form 6251 Line 4'], input.result.taxableIncomeCents, rollupSource('f6251-4', 'AMTI', 'Line 4'), BOX_EDGE_ROLLUP],
     [['f6251', '11'], ['Tentative minimum tax', 'Form 6251 Line 11'], input.result.amtCents, [src('f6251', 'manual', 'Form 6251 AMT', 'Line 11')], BOX_EDGE_ROLLUP],
     [['f8582', '11'], ['Allowed passive loss', 'Form 8582 Line 11'], f8582?.allowedPassiveLossCents ?? 0, [src('f8582', 'manual', 'Form 8582', 'Part II')], BOX_EDGE_COMPUTED],
-    [['f8949', 'gain'], ['Form 8949 net gain or (loss)', 'Form 8949'], input.result.capitalGainOrLossCents, [src('8949', '1099-b', '1099-B lots', 'Box 1d')], BOX_COMPUTED],
+    [['f8949', 'gain'], ['Form 8949 net gain or (loss)', 'Form 8949'], sumCents(dispositionRows(input.current).map(row => row.gainOrLossCents)), rollupSource('f8949', 'Form 8949 transactions', 'Parts I and II'), BOX_COMPUTED],
     ...additionalTaxSpecs('f8959', input.result),
     [['f8995A', '39'], ['Qualified business income deduction', 'Form 8995-A / IRC §199A'], input.result.qbiDeductionCents, [src('schC-0', 'manual', 'QBI sources', 'Schedule C/E')], BOX_EDGE_ROLLUP],
   ];

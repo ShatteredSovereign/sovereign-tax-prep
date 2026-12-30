@@ -68,6 +68,8 @@ export interface FederalTaxPack {
   readonly socialSecurityWageBaseCents: Cents;
   readonly saltCapDefaultCents: Cents;
   readonly saltCapMfsCents: Cents;
+  /** Before halving for MFS. Null when no income phase-down applies. */
+  readonly saltPhaseDownStartCents: Cents | null;
   readonly capitalLossLimitDefaultCents: Cents;
   readonly capitalLossLimitMfsCents: Cents;
   readonly qbiThreshold: Readonly<Record<FilingStatus, Cents>>;

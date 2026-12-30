@@ -13,6 +13,7 @@ import type {
   ScheduleK1Input,
 } from './types.ts';
 import { detectWashSales, type Form8949AdjustedRow } from './wash-sales.ts';
+import { shareholderReviews, type ShareholderRow } from './shareholder-distributions.ts';
 import { computeScheduleF } from './schedule-f.ts';
 
 export { computeScheduleF };
@@ -40,7 +41,7 @@ export interface ScheduleCResult {
 /** Type `ScheduleDResult`. */
 export interface ScheduleDResult {
   readonly form8949Rows: number;
-  readonly form8949: readonly Form8949AdjustedRow[];
+  readonly form8949: readonly (Form8949AdjustedRow | ShareholderRow)[];
   readonly netShortTermCents: Cents;
   readonly netLongTermCents: Cents;
   readonly combinedGainOrLossCents: Cents;
@@ -159,7 +160,7 @@ export function k1CapitalTotals(input: Form1040Input) {
 /** Operation `computeScheduleD`. */
 export function computeScheduleD(input: Form1040Input, pack: FederalTaxPack, capGainDistCents: Cents): ScheduleDResult {
   const washed = detectWashSales(input.forms1099B, input.openSecurityLots, input.retirementSales);
-  const rows = washed.rows;
+  const rows = [...washed.rows, ...shareholderReviews(input.scheduleK1s).rows];
   const form6781 = computeForm6781(input.form6781);
   const priorSt = input.priorYearSaly?.shortTermCapitalLossCarryforwardCents ?? 0;
   const priorLt = input.priorYearSaly?.longTermCapitalLossCarryforwardCents ?? 0;

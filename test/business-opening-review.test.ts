@@ -57,11 +57,11 @@ describe('Business opening changes after corrections', () => {
   });
 
   it('carries new equipment, protecting any later-year sale or reused asset number', () => {
-    const machine = { description: 'Machine', placedInService: '2025-03-03', cost: '80', recoveryYears: '5', activity: 'business' };
+    const machine = { description: 'Machine', placedInService: '2025-03-03', acquisitionDate: '2025-03-03', cost: '80', recoveryYears: '5', activity: 'business' };
     const amended = addAsset(original, machine);
     const next = refresh(amended, later);
     assert.equal(next.assets[0]?.description, 'Machine');
-    const laterPurchase = addAsset(later, { ...machine, description: 'Second', placedInService: '2026-03-12' });
+    const laterPurchase = addAsset(later, { ...machine, description: 'Second', placedInService: '2026-03-12', acquisitionDate: '2026-03-12' });
     assert.equal(previewOpeningRefresh(amended, laterPurchase).status, 'blocked');
     const sold = { ...next, assets: next.assets.map(asset => ({ ...asset, disposed: true, dateSold: '2026-10-10' })) };
     assert.equal(previewOpeningRefresh(original, sold).status, 'blocked');

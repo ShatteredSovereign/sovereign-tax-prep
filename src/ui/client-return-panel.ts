@@ -103,10 +103,10 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
     }
     var rowsHtml = (tieOut.rows || []).map(function (r) {
       return '<tr><td>' + esc(r.section) + '</td><td class="mono">' + esc(r.line) + '</td><td>' + esc(r.label) + '</td>'
-        + '<td class="num" style="text-align:right;font-variant-numeric:tabular-nums;">' + esc(fmtAlignedUsd(r.amountCents)) + '</td></tr>';
+        + '<td class="num" style="text-align:right;font-variant-numeric:tabular-nums;">' + esc(r.pending || fmtAlignedUsd(r.amountCents)) + '</td></tr>';
     }).join('');
     var checkHtml = checks.map(function (c) {
-      var status = !c.applies ? 'Does not apply' : (c.passed ? 'Balanced' : 'Out of balance');
+      var status = !c.applies ? 'Does not apply' : (c.passed ? 'Balanced' : (c.differenceCents == null ? 'Needs review' : 'Out of balance'));
       return '<tr><td>' + esc(c.label) + '</td><td>' + esc(status) + '</td><td>' + esc(c.detail) + '</td>'
         + '<td class="num" style="text-align:right;font-variant-numeric:tabular-nums;">' + (c.differenceCents === null ? '—' : esc(fmtAlignedUsd(c.differenceCents))) + '</td></tr>';
     }).join('');
@@ -150,7 +150,7 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
   function crYears(ws) {
     var box = document.getElementById('cr-years');
     if (!ws || !box) return;
-    rwError('cr-opening-warning', ws.openingReviewWarning);
+    rwError('cr-opening-warning', rwOpeningMessage(ws));
     document.getElementById('cr-review-opening').replaceChildren();
     var scope = gfContext({workspace:ws});
     if (scope !== crScope) {

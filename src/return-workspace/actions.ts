@@ -14,7 +14,7 @@ import {
 } from './edits.ts';
 import { applyOpeningRefresh, previewOpeningRefresh } from './opening-refresh.ts';
 import { emptyReturnWorkspace } from './empty.ts';
-import { saveIndividualK1, saveInvestmentAdjustments } from './investment-tax.ts';
+import { saveCapitalReview, saveIndividualK1, saveInvestmentAdjustments, saveItemized, saveSelfEmployed } from './investment-tax.ts';
 import { saveCustodialCash } from './custodial-cash.ts';
 import { individualSummary, workspaceReview } from './workspace-review.ts';
 import {
@@ -38,8 +38,11 @@ export {
   applyPriorYearTakeover,
   applyWorkspaceField,
   emptyReturnWorkspace,
+  saveCapitalReview,
   saveIndividualK1,
   saveInvestmentAdjustments,
+  saveItemized,
+  saveSelfEmployed,
   individualSummary,
   parseActivityCsv,
   readText,

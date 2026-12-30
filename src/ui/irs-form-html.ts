@@ -2,7 +2,11 @@
  * Authentic IRS paper-sheet HTML fragments for Form 1040, schedules, and supporting views.
  */
 import { INVESTMENT_TAX_SECTIONS, renderInvestmentAdjustments } from './irs-8960.ts';
+import { renderSpecialGains } from './special-gains.ts';
 import { additionalTaxSections } from '../workpapers/additional-tax-lines.ts';
+import { itemizedSections } from '../workpapers/schedule-a-lines.ts';
+import { SE_TAX_LINES } from '../workpapers/schedule-se-lines.ts';
+import { schedule1Workpaper } from './self-employed-client.ts';
 import { escapeHtml } from './brand.ts';
 
 /** One numbered IRS line rendered with a dotted leader and fillable amount box. */
@@ -24,7 +28,7 @@ export function irsLine(spec: IrsLineSpec): string {
 }
 
 function irsLines(specs: readonly IrsLineSpec[]): string {
-  return specs.map(irsLine).join('');
+  return specs.map(spec => irsLine(spec) + (spec.boxId === 'sch1:17' ? schedule1Workpaper() : '')).join('');
 }
 
 function masthead(formNo: string, title: string, year: string, extraLeft = ''): string {
@@ -75,27 +79,43 @@ function annualTaxSheet(form: 'sch2' | 'f8959', mast: string): string {
   return sheet(form, header + current + alternate, []);
 }
 
+const PARTIAL_TOTALS = '<div class="irs-std-note">Estimates include supported entries only. Review any applicable unsupported lines separately.</div>';
+
 function renderSchedules123Html(): string {
   return [
-    sheet('sch1', scheduleMast('SCHEDULE 1', 'Additional Income and Adjustments to Income', '2025'), [
+    sheet('sch1', scheduleMast('SCHEDULE 1', 'Additional Income and Adjustments to Income', '2025') + PARTIAL_TOTALS, [
       { title: 'Part I — Additional Income', lines: [L('sch1', '1', 'Taxable refunds, credits, or offsets of state and local income taxes'), L('sch1', '2a', 'Alimony received'), L('sch1', '3', 'Business income or (loss). Attach Schedule C'), L('sch1', '4', 'Other gains or (losses). Attach Form 4797'), L('sch1', '5', 'Rental real estate, royalties, partnerships, S corporations, trusts, etc.'), L('sch1', '6', 'Farm income or (loss). Attach Schedule F'), L('sch1', '7', 'Unemployment compensation'), L('sch1', '8v', 'Ordinary income from digital assets'), L('sch1', '8z', 'Other income'), L('sch1', '9', 'Total other income'), L('sch1', '10', 'Additional income. Combine lines 1 through 7 and 9', true)] },
-      { title: 'Part II — Adjustments to Income', lines: [L('sch1', '11', 'Educator expenses'), L('sch1', '13', 'Health savings account deduction'), L('sch1', '15', 'Deductible part of self-employment tax'), L('sch1', '17', 'Self-employed health insurance deduction'), L('sch1', '20', 'IRA deduction'), L('sch1', '21', 'Student loan interest deduction'), L('sch1', '26', 'Adjustments to income', true)] },
+      { title: 'Part II — Adjustments to Income', lines: [L('sch1', '11', 'Educator expenses'), L('sch1', '13', 'Health savings account deduction'), L('sch1', '15', 'Deductible part of self-employment tax'), L('sch1', '16', 'Self-employed SEP, SIMPLE, and qualified plans'), L('sch1', '17', 'Self-employed health insurance deduction'), L('sch1', '20', 'IRA deduction'), L('sch1', '21', 'Student loan interest deduction'), L('sch1', '26', 'Adjustments to income', true)] },
     ]),
     annualTaxSheet('sch2', scheduleMast('SCHEDULE 2', 'Additional Taxes', '2025')),
-    sheet('sch3', scheduleMast('SCHEDULE 3', 'Additional Credits and Payments', '2025'), [
+    sheet('sch3', scheduleMast('SCHEDULE 3', 'Additional Credits and Payments', '2025') + PARTIAL_TOTALS, [
       { title: 'Part I — Nonrefundable Credits', lines: [L('sch3', '1', 'Foreign tax credit. Attach Form 1116 if required'), L('sch3', '2', 'Credit for child and dependent care expenses'), L('sch3', '3', 'Education credits from Form 8863'), L('sch3', '4', 'Retirement savings contributions credit'), L('sch3', '6z', 'Other nonrefundable credits'), L('sch3', '8', 'Total nonrefundable credits', true)] },
       { title: 'Part II — Other Payments and Refundable Credits', lines: [L('sch3', '9', 'Net premium tax credit. Attach Form 8962'), L('sch3', '15', 'Total other payments and refundable credits', true)] },
     ]),
   ].join('');
 }
 
+function itemizedLayout(year: number): string {
+  const note = year === 2026
+    ? '<p class="rw-review">Draft 2026 form. Review charitable gifts and Form 1040 line 12f separately. The workpaper excludes these gifts.</p>'
+    : '';
+  return note + itemizedSections(year).map(section => {
+    const rows = section.rows.map(([line, label, total]) => L('schA', line, label, total));
+    return '<div class="irs-sec">' + escapeHtml(section.title) + '</div>' + irsLines(rows);
+  }).join('');
+}
+
+function itemizedSheet(): string {
+  const header = scheduleMast('SCHEDULE A', 'Itemized Deductions', '2025');
+  const note = '<div class="irs-std-note">Estimate from entered deductions only. Blank lines are excluded. See Schedule A workpaper to enter amounts. Form 1040 uses the larger of the standard and itemized deductions.</div>';
+  const current = '<div data-tax-edition="combined">' + itemizedLayout(2025) + '</div>';
+  const alternate = '<template>' + itemizedLayout(2026) + '</template>';
+  return sheet('schA', header + note + current + alternate, []);
+}
+
 function renderSchedulesAtoCHtml(): string {
   return [
-    sheet('schA', scheduleMast('SCHEDULE A', 'Itemized Deductions', '2025'), [
-      { title: 'Medical and Dental Expenses', lines: [L('schA', '1', 'Medical and dental expenses'), L('schA', '2', 'Amount from Form 1040, line 11'), L('schA', '4', 'Subtract line 3 from line 1')] },
-      { title: 'Taxes You Paid', lines: [L('schA', '5a', 'State and local income taxes or general sales taxes'), L('schA', '5e', 'Add lines 5a through 5d'), L('schA', '7', 'Add lines 5e and 6')] },
-      { title: 'Interest You Paid / Gifts to Charity', lines: [L('schA', '8a', 'Home mortgage interest and points reported on Form 1098'), L('schA', '8e', 'Add lines 8a through 8c'), L('schA', '10', 'Add lines 8e and 9'), L('schA', '11', 'Gifts by cash or check'), L('schA', '14', 'Add lines 11 through 13'), L('schA', '17', 'Total itemized deductions', true)] },
-    ]),
+    itemizedSheet(),
     sheet('schB', scheduleMast('SCHEDULE B', 'Interest and Ordinary Dividends', '2025'), [
       { title: 'Part I — Interest', lines: [L('schB', '2', 'Add the amounts on line 1'), L('schB', '4', 'Subtract line 3 from line 2', true)] },
       { title: 'Part II — Ordinary Dividends', lines: [L('schB', '6', 'Add the amounts on line 5', true)] },
@@ -107,9 +127,10 @@ function renderSchedulesAtoCHtml(): string {
   ].join('');
 }
 
-function renderSchedulesDtoSeHtml(): string {
+function renderScheduleD(): string {
   return [
-    sheet('schD', scheduleMast('SCHEDULE D', 'Capital Gains and Losses', '2025'), [
+    renderSpecialGains(),
+    sheet('schD', scheduleMast('SCHEDULE D', 'Capital Gains and Losses', '2025') + '<div class="irs-std-note">Sales are listed on Form 8949. Review special rate gains and investment interest separately before relying on the tax estimate.</div>', [
       { title: 'Part I — Short-Term Capital Gains and Losses', lines: [
         L('schD', '1a', 'Totals for all short-term transactions reported on Form 1099-B for which basis was reported to the IRS and for which you have no adjustments'),
         L('schD', '1b', 'Totals for all transactions reported on Form 8949 with Box A or G checked'),
@@ -141,6 +162,12 @@ function renderSchedulesDtoSeHtml(): string {
         L('schD', '22', 'Qualified dividends on Form 1040 line 3a?'),
       ] },
     ]),
+  ].join('');
+}
+
+function renderSchedulesDtoSeHtml(): string {
+  return [
+    renderScheduleD(),
     sheet('schE', scheduleMast('SCHEDULE E', 'Supplemental Income and Loss', '2025'), [
       { title: 'Part I — Income or Loss From Rental Real Estate and Royalties', lines: [L('schE', '3', 'Rents received'), L('schE', '18', 'Depreciation expense or depletion'), L('schE', '20', 'Total expenses'), L('schE', '21', 'Income or loss before passive loss limits'), L('schE', '26', 'Total rental real estate and royalty income or (loss)', true)] },
       { title: 'Part II — Partnerships and S Corporations', lines: [L('schE', '32', 'Total partnership and S corporation income or (loss)', true)] },
@@ -150,8 +177,11 @@ function renderSchedulesDtoSeHtml(): string {
     sheet('schF', scheduleMast('SCHEDULE F', 'Profit or Loss From Farming', '2025'), [
       { title: 'Farm Income and Expenses', lines: [L('schF', '9', 'Gross income'), L('schF', '33', 'Total expenses'), L('schF', '34', 'Net farm profit or (loss)', true)] },
     ]),
-    sheet('schSE', scheduleMast('SCHEDULE SE', 'Self-Employment Tax', '2025'), [
-      { title: 'Self-Employment Tax', lines: [L('schSE', '1a', 'Net farm profit or loss'), L('schSE', '2', 'Net profit or (loss) from Schedule C and partnership earnings'), L('schSE', '3', 'Combine farm and nonfarm earnings'), L('schSE', '4a', 'Net earnings after the 92.35% adjustment'), L('schSE', '12', 'Self-employment tax', true), L('schSE', '13', 'Deduction for one-half of self-employment tax')] },
+    sheet('schSE', scheduleMast('SCHEDULE SE', 'Self-Employment Tax', '2025') +
+      '<div class="rw-review" data-wage-note="schSE:8a" hidden></div>' +
+      '<div class="irs-std-note">Regular method only. Review church wages, railroad compensation, Forms 4137 and 8919 separately. If line 8a reaches the wage base, skip to line 11.</div>', [
+      { title: 'Self-Employment Tax', lines: [L('schSE', '1a', 'Net farm profit or loss'), L('schSE', '2', 'Net profit or (loss) from Schedule C and partnership earnings'), L('schSE', '3', 'Combine farm and nonfarm earnings'), L('schSE', '4a', 'Net earnings after the 92.35% adjustment'),
+        ...SE_TAX_LINES.map(([line, label]) => L('schSE', line, label, line === '12'))] },
     ]),
   ].join('');
 }

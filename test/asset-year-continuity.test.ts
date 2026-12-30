@@ -90,7 +90,7 @@ describe('Form 4562 register lines', () => {
     for (const form of ['1040', '1120-S', '1065'] as const) {
       let ws = addAsset(emptyReturnWorkspace(form, 2025), { ...desk, section179: '100' });
       ws = addAsset(ws, { ...desk, cost: '500' });
-      ws = addAsset(ws, { ...desk, cost: '250', electOutOfBonus: false });
+      ws = addAsset(ws, { ...desk, cost: '250', recoveryYears: '7', acquisitionDate: desk.placedInService, electOutOfBonus: false });
       ws = addAsset(ws, { ...opening, priorAccumulated: '200' });
       const lines = ['6', '8', '12', '14', '17', '19b', '19g', '22'].map(line => 'f4562:' + line);
       assert.deepEqual(amounts(ws, ...lines), [10000, 10000, 10000, 25000, 32000, 28000, null, form === '1040' ? 95000 : 85000]);
@@ -112,7 +112,7 @@ describe('Form 4562 register lines', () => {
     for (const year of [2024, 2025, 2026] as const) {
       const building = { ...desk, placedInService: String(year) + '-01-01', cost: '100000' };
       const residential = addAsset(emptyReturnWorkspace('1120-S', year), { ...building, recoveryYears: '27.5' });
-      const ws = addAsset(residential, { ...building, recoveryYears: '39' });
+      const ws = addAsset(residential, { ...building, description: 'Office', recoveryYears: '39' });
       const rows = boxes(ws);
       const home = rows.get(year === 2024 ? 'f4562:19h' : 'f4562:19i');
       const office = rows.get(year === 2024 ? 'f4562:19i' : 'f4562:19j');

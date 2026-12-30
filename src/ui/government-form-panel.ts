@@ -5,6 +5,8 @@ import { renderIrsForm1040Html } from './irs-form-1040-html.ts';
 import { renderIrsScheduleSheetsHtml, renderIrsSupportViewsHtml } from './irs-form-html.ts';
 import { renderIrsBusinessAndInvestmentHtml } from './irs-form-business-html.ts';
 import { individualK1Workpaper } from './individual-k1.ts';
+import { yearComparisonPane, yearControls } from './comparison-client.ts';
+import { officerWorkpaper } from './officer-client.ts';
 
 function navItem(id: string, label: string, returns: string): string {
   return `<button type="button" class="gov-nav-item" data-form="${id}" data-returns="${returns}"><span class="gov-nav-dot empty" data-dot="${id}"></span>${label}</button>`;
@@ -52,6 +54,7 @@ function navForms(): string {
     navItem('f8995A', 'Form 8995-A', '1040'),
     navItem('f6781', 'Form 6781', '1040'),
     navItem('f7203', 'Form 7203', '1120-S'),
+    navItem('f1125e', 'Form 1125-E', '1120-S'),
     navItem('partnerBasis', 'Partner Outside Basis', '1065'),
     '</div>',
   ].join('');
@@ -62,6 +65,7 @@ function navSupport(): string {
     '<div class="gov-nav-group"><button type="button" class="gov-nav-label" data-group="support">Supporting Input / Statements</button>',
     navItem('wp-identity', 'Identity', '1040 1120-S 1065 1120'),
     navItem('wp-w2', 'W-2 / wages', '1040'),
+    navItem('wp-scha', 'Schedule A workpaper', '1040'),
     navItem('wp-schc', 'Schedule C workpaper', '1040'),
     navItem('wp-sche', 'Schedule E workpaper', '1040'),
     navItem('wp-k1', 'Schedule K-1 received', '1040'),
@@ -72,6 +76,7 @@ function navSupport(): string {
     navItem('wp-biz', 'Business amounts', '1120-S 1065 1120'),
     navItem('wp-schl', 'Schedule L workpaper', '1120-S 1065 1120'),
     navItem('wp-owner', 'Owners and basis', '1120-S 1065'),
+    navItem('wp-officers', 'Officer compensation', '1120-S'),
     navItem('wp-takeover', 'Prior-year takeover', '1040 1120-S 1065 1120'),
     navItem('wp-tieout', 'Internal checks', '1040 1120-S 1065 1120'),
     navItem('los', 'Oil &amp; Gas LOS', '1040'),
@@ -99,8 +104,7 @@ function toolbar(): string {
   return [
     '<div class="gov-toolbar">',
     '<div class="gov-title" id="gf-form-title">Form 1040</div>',
-    '<label class="mono" style="display:inline-flex;align-items:center;gap:5px;color:#d7deea;"><input id="gf-py-toggle" type="checkbox" checked /> PY Column</label>',
-    '<button id="gf-compare-btn" type="button" class="btn-sm">Side-by-Side PY Compare</button>',
+    yearControls(),
     '<button id="gf-split-btn" type="button" class="btn-sm">Split Pane</button>',
     '<button id="gf-popout-form" type="button" class="btn-sm">Pop-out Form</button>',
     '<button id="gf-popout-wp" type="button" class="btn-sm">Pop-out Workpaper</button>',
@@ -124,17 +128,19 @@ export function renderGovernmentFormPanelHtml(): string {
     '<div id="gf-shell" class="gov-shell gov-drawer-closed">',
     formNavigator(),
     '<div id="gf-form-pane" class="gov-desk">',
+    '<div id="gf-periods" class="gf-periods"></div>',
     '<div id="gf-boxes">',
     renderIrsForm1040Html(),
     renderIrsScheduleSheetsHtml(),
     renderIrsSupportViewsHtml(),
     individualK1Workpaper(),
+    officerWorkpaper(),
     renderIrsBusinessAndInvestmentHtml(),
     '</div></div>',
     '<aside id="gf-detail-pane" class="gov-drawer hidden"><h2 id="gf-detail-title">Glass-Box Workpaper</h2>',
     '<div id="gf-detail" class="mono">Double-click a government-form box to drill down.</div></aside>',
     '</div>',
-    '<div id="gf-compare" class="gov-compare hidden"></div>',
+    yearComparisonPane(),
     '</div></section>',
   ].join('');
 }

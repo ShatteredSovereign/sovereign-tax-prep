@@ -2,11 +2,12 @@
 import { fail } from '../core/errors.ts';
 import { assertCents, sumCents, type Cents } from '../core/money.ts';
 import { rentalsForPassiveLoss } from './rental-assets.ts';
-import type { PassiveGroup } from './passive-types.ts';
-import type { Form1040Input, ScheduleEPropertyInput, ScheduleK1Input } from './types.ts';
+import type { PassiveGroup, RentalAllocation, RentalCarryover } from './passive-types.ts';
+import type { Form1040Input, ScheduleK1Input } from './types.ts';
 
 interface Activity {
-  readonly rental?: string;
+  readonly rental?: { readonly rentalId: string; readonly propertyAddress: string; readonly activeOrigin: Cents };
+  readonly released?: Cents;
   readonly k1?: boolean;
   readonly k1Rental?: boolean;
   readonly k1Trust?: boolean;
@@ -15,15 +16,30 @@ interface Activity {
   readonly prior: Cents;
 }
 
-function rentalActivity(property: ScheduleEPropertyInput, permitted: boolean): Activity {
-  const prior = assertCents(property.priorActiveRentalLossCents ?? 0, 'Prior active rental loss');
-  if (prior < 0) fail('INVALID_INPUT', 'Enter the prior active rental loss as a positive amount.');
+function priorRental(value?: Cents): Cents {
+  const prior = assertCents(value ?? 0, 'Prior rental loss');
+  if (prior < 0) fail('INVALID_INPUT', 'Enter the prior rental loss as a positive amount.');
+  return prior;
+}
+
+function rentalActivities(property: ReturnType<typeof rentalsForPassiveLoss>[number], permitted: boolean): Activity[] {
+  const active = priorRental(property.priorActiveRentalLossCents);
+  const other = priorRental(property.priorOtherRentalLossCents);
+  const prior = sumCents([active, other]);
   const net = sumCents([property.rentsReceivedCents, -property.expensesCents]);
-  const passive = property.passiveActivity === true;
-  // A former passive activity first uses its own income against its prior suspended balance.
-  const current = passive ? net : Math.min(prior, Math.max(0, net));
-  const eligible = permitted && passive && property.activeParticipation !== false;
-  return { rental: property.propertyAddress, eligible, current, prior };
+  const rental = { rentalId: property.rentalId, propertyAddress: property.propertyAddress, activeOrigin: active };
+  if (!property.passiveActivity) {
+    if (!prior) return [];
+    // Only the same former activity can use nonpassive income before Part V.
+    const released = Math.min(prior, Math.max(0, net));
+    return [{ rental, eligible: false, current: 0, prior: prior - released, released }];
+  }
+  if (property.activeParticipation === false) return [{ rental, eligible: false, current: net, prior }];
+  // Prior losses from nonqualifying years remain in Part V independently of this year's status.
+  const activeOrigin = sumCents([active, Math.max(0, -net)]);
+  const rows: Activity[] = [{ rental: { ...rental, activeOrigin }, eligible: permitted, current: net, prior: active }];
+  if (other) rows.push({ rental: { ...rental, activeOrigin: 0 }, eligible: false, current: 0, prior: other });
+  return rows;
 }
 
 function totals(rows: readonly Activity[]): PassiveGroup {
@@ -58,14 +74,14 @@ function k1Activities(input: Form1040Input): Activity[] {
 
 /** The unassigned part of an opening PAL stays in Part V, outside the rental allowance. */
 export function passiveGroups(input: Form1040Input, prior: Cents, permitted: boolean) {
-  const rows = rentalsForPassiveLoss(input).map(property => rentalActivity(property, permitted));
+  const rows = rentalsForPassiveLoss(input).flatMap(property => rentalActivities(property, permitted));
   rows.push(...k1Activities(input));
-  const remainder = sumCents([prior, ...rows.map(row => -row.prior)]);
+  const remainder = sumCents([prior, ...rows.map(row => -row.prior - (row.released ?? 0))]);
   if (remainder < 0) fail('INVALID_INPUT', 'Prior rental and K-1 losses exceed total suspended losses. Review Form 8582.');
   if (remainder) rows.push({ eligible: false, current: 0, prior: remainder });
   const activeRentals = totals(rows.filter(row => row.eligible));
   const otherActivities = totals(rows.filter(row => !row.eligible));
-  return { rows, activeRentals, otherActivities };
+  return { rows, activeRentals, otherActivities, unassignedPriorCents: remainder };
 }
 
 /** Round cumulative shares to cents so each allocation adds back to the exact form total. */
@@ -83,11 +99,34 @@ function allocate(total: Cents, weights: readonly Cents[]): Cents[] {
   });
 }
 
-function activeOrigin(row: Activity, suspended: Cents): Cents {
-  if (row.eligible) return suspended;
-  if (!row.prior || !suspended) return 0;
-  // The current loss did not qualify. Only the loss-year portion can qualify again.
-  return allocate(suspended, [row.prior, Math.max(0, -row.current)])[0] ?? 0;
+function carryRental(carries: Map<string, RentalCarryover>, row: Activity, suspended: Cents) {
+  if (!row.rental || !suspended) return;
+  const { rentalId, propertyAddress, activeOrigin } = row.rental;
+  const original = sumCents([row.prior, row.released ?? 0, Math.max(0, -row.current)]);
+  const active = allocate(suspended, [activeOrigin, original - activeOrigin])[0] ?? 0;
+  const existing = carries.get(rentalId) ?? { activeLossCents: 0, otherLossCents: 0 };
+  carries.set(rentalId, {
+    rentalId, propertyAddress,
+    activeLossCents: sumCents([existing.activeLossCents, active]),
+    otherLossCents: sumCents([existing.otherLossCents, suspended - active]),
+  });
+}
+
+function rentalDetail(rows: readonly Activity[], held: readonly Cents[], special: readonly Cents[]) {
+  const carries = new Map<string, RentalCarryover>();
+  const rentalAllocations: RentalAllocation[] = [];
+  rows.forEach((row, i) => {
+    if (!row.rental) return;
+    const { propertyAddress } = row.rental;
+    const suspendedCents = held[i] ?? 0;
+    const formerReleaseCents = row.released ?? 0;
+    rentalAllocations.push({
+      propertyAddress, eligible: row.eligible, currentCents: row.current, priorCents: row.prior,
+      formerReleaseCents, allowanceCents: special[i] ?? 0, suspendedCents,
+    });
+    carryRental(carries, row, suspendedCents);
+  });
+  return { rentalAllocations, rentalCarryovers: [...carries.values()] };
 }
 
 /** Part VI applies the special allowance first. Part VII allocates the remaining suspension. */
@@ -95,14 +134,10 @@ export function allocateSuspension(rows: readonly Activity[], allowance: Cents, 
   const losses = rows.map(row => Math.max(0, row.prior - row.current));
   const special = allocate(allowance, losses.map((loss, i) => rows[i]?.eligible ? loss : 0));
   const held = allocate(suspended, losses.map((loss, i) => loss - (special[i] ?? 0)));
-  const adjustments = rows.map((row, i) => (held[i] ?? 0) - row.prior);
+  const adjustments = rows.map((row, i) => (held[i] ?? 0) - row.prior - (row.released ?? 0));
   const net = rows.map((row, i) => row.current + (adjustments[i] ?? 0));
-  const rentalCarryovers = rows.flatMap((row, i) => {
-    const activeLossCents = activeOrigin(row, held[i] ?? 0);
-    return row.rental && activeLossCents ? [{ propertyAddress: row.rental, activeLossCents }] : [];
-  });
   return {
-    rentalCarryovers,
+    ...rentalDetail(rows, held, special),
     rentalAllowedCents: sumCents(net.filter((_, i) => !rows[i]?.k1)),
     k1PassiveAllowedCents: sumCents(net.filter((_, i) => rows[i]?.k1)),
     rentalAdjustmentCents: sumCents(adjustments.filter((_, i) => !rows[i]?.k1)),

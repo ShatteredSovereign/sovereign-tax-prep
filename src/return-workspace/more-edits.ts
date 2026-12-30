@@ -68,12 +68,41 @@ export interface SupportDollarInput {
   readonly nondeductible?: unknown;
 }
 
-function priorAllocation(entry: unknown, address: string): number | undefined {
-  if (!entry || typeof entry !== 'object' || !('propertyAddress' in entry) || entry.propertyAddress !== address) {
+type Rental = ReturnWorkspace['individual']['scheduleEProperties'][number];
+
+function allocatedLoss(input: unknown, saved: number | undefined) {
+  if (typeof input !== 'string') fail('INVALID_INPUT', 'Enter the prior loss in dollars.');
+  return readSuspendedLoss(input, saved ?? 0) || undefined;
+}
+
+interface RentalAssignment {
+  readonly rentalId?: unknown;
+  readonly amount?: unknown;
+  readonly otherAmount?: unknown;
+  readonly savedActive?: unknown;
+  readonly savedOther?: unknown;
+}
+
+function staleAssignment(fields: RentalAssignment, p: Rental) {
+  const active = p.priorActiveRentalLossCents ?? 0;
+  const other = p.priorOtherRentalLossCents ?? 0;
+  return (fields.rentalId !== undefined && fields.rentalId !== p.rentalId) ||
+    (fields.savedActive !== undefined && fields.savedActive !== active) ||
+    (fields.savedOther !== undefined && fields.savedOther !== other);
+}
+
+function priorAllocation(entry: unknown, p: Rental): Rental {
+  if (!entry || typeof entry !== 'object' || !('propertyAddress' in entry) || entry.propertyAddress !== p.propertyAddress) {
     fail('INVALID_INPUT', 'The rentals changed. Review the property list before saving Form 8582.');
   }
-  if (!('amount' in entry) || typeof entry.amount !== 'string') fail('INVALID_INPUT', 'Enter the prior loss in dollars.');
-  return readSuspendedLoss(entry.amount, 0) || undefined;
+  const fields = entry as RentalAssignment;
+  if (staleAssignment(fields, p)) {
+    fail('INVALID_INPUT', 'The property link or prior amounts changed. Review the saved rental losses.');
+  }
+  return {
+    ...p, priorActiveRentalLossCents: allocatedLoss(fields.amount, p.priorActiveRentalLossCents),
+    priorOtherRentalLossCents: allocatedLoss(fields.otherAmount === undefined ? '' : fields.otherAmount, p.priorOtherRentalLossCents),
+  };
 }
 
 function assignedRentals(ws: ReturnWorkspace, raw: unknown, total: number) {
@@ -81,10 +110,8 @@ function assignedRentals(ws: ReturnWorkspace, raw: unknown, total: number) {
   if (raw !== undefined && (!Array.isArray(raw) || raw.length !== properties.length)) {
     fail('INVALID_INPUT', 'Review the prior losses for each saved rental property.');
   }
-  const selected = raw === undefined ? properties : properties.map((p, index) => ({
-    ...p, priorActiveRentalLossCents: priorAllocation(raw[index], p.propertyAddress),
-  }));
-  const assigned = selected.reduce((sum, p) => sum + (p.priorActiveRentalLossCents ?? 0), 0);
+  const selected = raw === undefined ? properties : properties.map((p, index) => priorAllocation(raw[index], p));
+  const assigned = selected.reduce((sum, p) => sum + (p.priorActiveRentalLossCents ?? 0) + (p.priorOtherRentalLossCents ?? 0), 0);
   if (assigned > total) fail('INVALID_INPUT', 'Prior rental and K-1 losses exceed total suspended losses. Review the amounts.');
   return selected;
 }

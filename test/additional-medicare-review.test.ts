@@ -128,7 +128,8 @@ describe('Additional Medicare Tax and Schedule 2', () => {
 
   it('switches the form layout in both directions and binds only visible amounts', () => {
     const html = renderIrsScheduleSheetsHtml();
-    const parts = [...html.matchAll(/<div data-tax-edition="combined">([\s\S]*?)<\/div><template>([\s\S]*?)<\/template>/g)];
+    const parts = [...html.matchAll(/<div data-tax-edition="combined">([\s\S]*?)<\/div><template>([\s\S]*?)<\/template>/g)]
+      .filter(match => /data-box="(?:sch2|f8959):/.test(match[1]!));
     assert.equal(parts.length, 2);
     assert.match(parts[0]![1]!, /data-box="sch2:12"/);
     assert.match(parts[0]![2]!, /data-box="sch2:17b"/);

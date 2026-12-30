@@ -7,11 +7,17 @@ import type { BusinessIncomeInput, BusinessReturnResult, GeneratedK1, OwnerShare
 import { partnerLiabilityChange } from './partner-basis.ts';
 import { negativeItems, nonnegative, positiveItems } from './separate-items.ts';
 
+/** Schedule K includes partner medical in both 4c and 13e. Only their net
+ * contribution to the income analysis belongs on M-1 and reverses on M-2. */
+export function netGuaranteedPayments(k1s: readonly GeneratedK1[]): number {
+  return sumCents(k1s.map(k1 => k1.guaranteedPaymentsCents - (k1.partnerMedicalCents ?? 0)));
+}
+
 /** Tax return side of Schedule M-1, independent of book balances and adjustments. */
 export function returnIncome(input: BusinessIncomeInput, ordinary: number, k1s: readonly GeneratedK1[]): number {
   return sumCents([
     ordinary, input.separatelyStatedInterestCents ?? 0, input.separatelyStatedDividendsCents ?? 0,
-    positiveItems(input), -negativeItems(input), ...k1s.map(k1 => k1.guaranteedPaymentsCents),
+    positiveItems(input), -negativeItems(input), netGuaranteedPayments(k1s),
   ]);
 }
 
@@ -47,6 +53,8 @@ function taxCapital(owner: OwnerShareInput, k1: GeneratedK1): TaxCapitalAccount 
 export function partnerK1(owner: OwnerShareInput, k1: GeneratedK1): GeneratedK1 {
   return {
     ...k1, taxCapital: taxCapital(owner, k1),
+    guaranteedCapitalCents: owner.guaranteedCapitalCents,
+    partnerMedicalCents: owner.partnerMedicalCents,
     deemedDistributionCents: Math.max(0, -partnerLiabilityChange(owner)),
     serviceDistributions: owner.serviceDistributions,
   };
@@ -63,12 +71,11 @@ function otherIncreases(k1s: readonly GeneratedK1[]): number {
 }
 
 function otherDecreases(k1s: readonly GeneratedK1[]): number {
-  return sumCents(k1s.map(k1 => sumCents([
-    k1.guaranteedPaymentsCents, k1.nondeductibleExpensesCents ?? 0, k1.taxCapital?.decreaseCents ?? 0,
-  ])));
+  const decreases = k1s.map(k1 => sumCents([k1.nondeductibleExpensesCents ?? 0, k1.taxCapital?.decreaseCents ?? 0]));
+  return sumCents([netGuaranteedPayments(k1s), ...decreases]);
 }
 
-/** Line 3 includes guaranteed payments. Remove them once on line 7. */
+/** Reverse the guaranteed payment income included in line 3 once on line 7. */
 export function partnerCapitalTotals(result: BusinessReturnResult): Map<string, number> {
   const { k1s, analysisIncomeCents } = result;
   const map = new Map<string, number>();

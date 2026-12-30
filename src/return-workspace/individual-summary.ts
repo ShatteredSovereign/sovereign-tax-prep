@@ -5,6 +5,8 @@ import type { FixedAssetDepreciationInput, ScheduleEPropertyInput } from '../fed
 import { fail } from '../core/errors.ts';
 import { assetDepreciationSchedule } from './business-assets.ts';
 import { allocateRentalCash } from './rental-expenses.ts';
+import { reviewSelfEmployed } from './self-employed.ts';
+export { reviewSelfEmployed };
 import type { ReturnWorkspace, WorkspaceAsset } from './types.ts';
 
 function rentalUsage(asset: WorkspaceAsset, properties: ReadonlyMap<string, ScheduleEPropertyInput>) {
@@ -32,10 +34,10 @@ export function individualAssets(workspace: ReturnWorkspace): (FixedAssetDepreci
   });
 }
 
-function registerSummary(workspace: ReturnWorkspace) {
+function registerSummary(workspace: ReturnWorkspace, entries: ReturnType<typeof individualAssets>) {
   const byAsset = new Map<string, number>();
   const byProperty = new Map<string, number>();
-  for (const item of individualAssets(workspace)) {
+  for (const item of entries) {
     const deduction = sumCents([item.macrsDepreciationCents, item.bonusDepreciationCents, item.section179Cents]);
     byAsset.set(item.assetId, deduction);
     if (item.activity !== 'schedule-e' || !item.propertyId) continue;
@@ -77,7 +79,9 @@ function cashTotals(properties: readonly ReturnType<typeof propertySummary>[]) {
 /** Return a transient summary for a computed individual workspace. Never save calculated totals. */
 export function individualSummary(workspace: ReturnWorkspace) {
   if (workspace.form !== '1040') return undefined;
-  const { byProperty, register } = registerSummary(workspace);
+  const entries = individualAssets(workspace);
+  const { byProperty, register } = registerSummary(workspace, entries);
+  const selfEmployedReview = reviewSelfEmployed(workspace, entries);
   const properties = workspace.individual.scheduleEProperties.map(p =>
     propertySummary(p, byProperty.get(p.propertyAddress) ?? 0));
   const business = workspace.individual.scheduleC[0];
@@ -85,5 +89,5 @@ export function individualSummary(workspace: ReturnWorkspace) {
     business.grossReceiptsCents, -(business.returnsAndAllowancesCents ?? 0),
     -(business.costOfGoodsSoldCents ?? 0), -business.operatingExpensesCents,
   ]) : undefined;
-  return { register, properties, cashTotals: cashTotals(properties), beforeDepreciationCents };
+  return { register, properties, cashTotals: cashTotals(properties), beforeDepreciationCents, selfEmployedReview };
 }

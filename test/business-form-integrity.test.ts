@@ -121,7 +121,8 @@ describe('Manual depreciation and business-property holding period', () => {
   });
 
   it('treats a linked sale in the acquisition year as ordinary, with no depreciation or recapture', () => {
-    const sold = addDisposition(addAsset(corp, machine), { assetId: 'asset-1', dateSold: '2025-12-01', proceeds: '620' });
+    const purchase = addAsset(corp, { ...machine, acquisitionDate: machine.placedInService });
+    const sold = addDisposition(purchase, { assetId: 'asset-1', dateSold: '2025-12-01', proceeds: '620' });
     assert.deepEqual(values(sold, 'f4797', '7', '10', '13', '17', '30', '31', '32'), [0, 12000, 0, 12000, 0, 0, 0]);
     assert.deepEqual(values(sold, 'f1120s', '4', '14', '22'), [12000, 0, 12000]);
     assert.deepEqual(values(sold, 'f1120sK', '9'), [0]);
@@ -149,6 +150,7 @@ describe('Manual depreciation and business-property holding period', () => {
     assert.throws(() => addDisposition(corp, { ...press, accumulated: '501' }), /exceeds/);
     const saved = addDisposition(corp, press);
     const old = { ...saved, dispositions: saved.dispositions.map(row => ({ ...row, acquisitionDate: undefined })) };
-    assert.equal(review(old, 'sale-period')?.passed, false);
+    // Above-cost proceeds require a holding period for both the ordinary and section 1231 totals.
+    assert.match(review(old, 'draft')?.detail ?? '', /acquisition date/);
   });
 });

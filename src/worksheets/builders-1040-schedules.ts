@@ -5,14 +5,14 @@
 import { applyRateBps, clampMinZero, roundToDollarCents, sumCents, type Cents } from '../core/money.ts';
 import { form1040SeniorDeductionLine, form1040SeniorWorksheetId, schedule1ASeniorDeductionLine } from '../federal/schedules-credits.ts';
 import { computeScheduleB, computeScheduleD } from '../federal/schedules-income.ts';
-import type { Form1040Input } from '../federal/types.ts';
+import type { Form1040Input, Form1040Result } from '../federal/types.ts';
 import { detectWashSales } from '../federal/wash-sales.ts';
 import type { FederalTaxPack, TaxYear } from '../tax-packs/types.ts';
 import type { CalculationWorksheet, GovernedOverride, WorksheetRow, WorksheetSourceRef } from './types.ts';
 
 const QBI_RATE_BPS = 2_000;
 const CENTS_PER_DOLLAR = 100;
-const MEDICAL_AGI_FLOOR_BPS = 750;
+const REVISED_SCHEDULE_A = 2026;
 const CAP_LOSS_LIMIT_MFS_CENTS = -150_000;
 const CAP_LOSS_LIMIT_OTHER_CENTS = -300_000;
 
@@ -234,35 +234,36 @@ export function buildScheduleEWorksheet(
   }, active);
 }
 
-/** Build Schedule A Itemized Deductions worksheet. */
+function itemizedRows(revised: boolean, details: Form1040Result['itemizedDetails']): WorksheetRow[] {
+  if (!details) return [];
+  const rows = [
+    makeWsRow(1, 'Medical and dental above 7.5% of AGI', { label: 'Schedule A Line 4', refType: 'worksheet', targetId: '1040:L11' }, ['MAX(0, Medical - 7.5% * AGI)', details.medicalDeductionCents]),
+    makeWsRow(2, 'State and local taxes after income limitation', { label: 'Schedule A Line 5e', refType: 'input' }, ['MIN(SALT, SALT_Cap(MAGI))', details.taxesDeductedCents]),
+    makeWsRow(3, 'Deductible mortgage interest', { label: 'Schedule A Line 8e', refType: 'input' }, ['Deductible mortgage interest', details.interestCents]),
+    makeWsRow(4, 'Eligible gifts after limits', { label: 'Schedule A Line ' + (revised ? '15' : '14'), refType: 'input' }, ['Eligible gifts less applicable floor', details.charitableDeductionCents]),
+  ];
+  if (revised) rows.push(makeWsRow(5, 'High-income reduction', { label: 'Schedule A Line 18 worksheet', refType: 'input' },
+    ['-5.4% of limited amount', 0 - details.limitationCents]));
+  return rows;
+}
+
+/** Use the same capped amounts as the return, with the governing Schedule A line for the year. */
 export function buildScheduleAWorksheet(
-  input: Form1040Input,
-  pack: FederalTaxPack,
-  agiCents: Cents,
+  year: TaxYear,
+  details: Form1040Result['itemizedDetails'],
   active: ReadonlyMap<string, GovernedOverride>,
 ): CalculationWorksheet {
-  const a = input.scheduleA ?? {};
-  const medDed = clampMinZero((a.medicalExpensesCents ?? 0) - applyRateBps(clampMinZero(agiCents), MEDICAL_AGI_FLOOR_BPS));
-  const saltCap = input.filingStatus === 'mfs' ? pack.saltCapMfsCents : pack.saltCapDefaultCents;
-  const saltDed = Math.min(a.stateAndLocalTaxesCents ?? 0, saltCap);
-  const mortgage = a.mortgageInterestCents ?? 0;
-  const charity = a.charitableContributionsCents ?? 0;
-  const rows = [
-    makeWsRow(1, 'Medical & Dental Above 7.5% AGI Floor', { label: 'Schedule A Line 4 / 1040 L11', refType: 'worksheet', targetId: '1040:L11' }, ['MAX(0, Medical - 7.5% * AGI)', medDed]),
-    makeWsRow(2, 'State & Local Taxes (SALT Cap Applied)', { label: 'Schedule A Line 5e', refType: 'input' }, ['MIN(SALT, SALT_Cap)', saltDed]),
-    makeWsRow(3, 'Home Mortgage Interest (Form 1098)', { label: 'Schedule A Line 8', refType: 'input' }, ['Form1098.Box1', mortgage]),
-    makeWsRow(4, 'Charitable Contributions', { label: 'Schedule A Line 14', refType: 'input' }, ['SUM(Charitable)', charity]),
-  ];
+  const revised = year >= REVISED_SCHEDULE_A;
+  const lineNumber = revised ? '18' : '17';
+  const rows = itemizedRows(revised, details);
   return finalizeWorksheet({
-    worksheetId: 'SchedA:L17',
-    formName: 'Schedule A',
-    lineNumber: '17',
-    lineLabel: 'Total Itemized Deductions',
-    ircCitation: 'IRC §63(d), §164(b)(6), §213 / Schedule A Line 17',
+    worksheetId: 'SchedA:L' + lineNumber, formName: 'Schedule A', lineNumber,
+    lineLabel: details ? 'Itemized deductions from entered amounts' : 'No itemized amounts entered',
+    ircCitation: 'IRC §63(d), §68, §164(b)(6), §213 / Schedule A Line ' + lineNumber,
     dependsOn: ['1040:L11'],
     rows,
-    computedTotalCents: medDed + saltDed + mortgage + charity,
-    totalExcelFormula: 'SUM(E7:E10)',
+    computedTotalCents: details?.totalCents ?? 0,
+    totalExcelFormula: rows.length === 0 ? '0' : revised ? 'SUM(E7:E11)' : 'SUM(E7:E10)',
   }, active);
 }
 

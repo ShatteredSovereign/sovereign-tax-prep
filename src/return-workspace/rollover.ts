@@ -4,11 +4,11 @@
 import { fail } from '../core/errors.ts';
 import { rollInvestments } from './roll-investments.ts';
 import { rollCash } from './custodial-cash.ts';
-import { businessOpening, rollDepreciableAssets } from './business-opening.ts';
-import { openingBaseline } from './opening-baseline.ts';
+import { businessOpening, requireOwnerBasis, rollDepreciableAssets } from './business-opening.ts';
+import { openingBaseline, rolledRentals } from './opening-baseline.ts';
 import { computeReturnWorkspace } from './compute.ts';
 import { emptyReturnWorkspace } from './empty.ts';
-import type { PriorYearTakeover, ReturnWorkspace } from './types.ts';
+import type { InternalCheck, PriorYearTakeover, ReturnWorkspace } from './types.ts';
 import type { BusinessReturnResult } from '../federal/business-types.ts';
 import type { Form1040Result } from '../federal/types.ts';
 
@@ -25,18 +25,12 @@ function nextYear(year: number): ReturnWorkspace['taxYear'] {
   return next;
 }
 
-function rolledRentals(ws: ReturnWorkspace, result: Form1040Result) {
-  const active = new Map(result.form8582?.rentalCarryovers.map(row => [row.propertyAddress, row.activeLossCents]));
-  return ws.individual.scheduleEProperties.map(p => {
-    const priorActiveRentalLossCents = active.get(p.propertyAddress);
-    return {
-      propertyAddress: p.propertyAddress, rentsReceivedCents: 0, expensesCents: 0,
-      passiveActivity: p.passiveActivity,
-      // The prior year's participation supports origin only. Confirm this year before releasing the loss.
-      activeParticipation: priorActiveRentalLossCents ? false : p.activeParticipation,
-      priorActiveRentalLossCents,
-    };
-  });
+/** A provisional gain can change capital loss carryovers. Both new openings and refreshes pass here. */
+function requireDistributionReview(year: number, checks: readonly InternalCheck[]) {
+  const pending = checks.find(c => c.checkId.startsWith('owner-distribution-') && !c.passed);
+  if (!pending) return;
+  fail('INVALID_INPUT', 'Before carrying balances forward, open the ' + String(year) +
+    ' received Schedule K-1 and review the S corporation distribution on Form 7203. ' + pending.detail);
 }
 
 function roll1040(workspace: ReturnWorkspace, result: Form1040Result): ReturnWorkspace {
@@ -49,7 +43,7 @@ function roll1040(workspace: ReturnWorkspace, result: Form1040Result): ReturnWor
       scheduleC: workspace.individual.scheduleC.map(({ businessName, principalBusinessCode }) => ({
         businessName, principalBusinessCode, grossReceiptsCents: 0, operatingExpensesCents: 0,
       })),
-      scheduleEProperties: rolledRentals(workspace, result),
+      scheduleEProperties: rolledRentals(workspace, result.form8582?.rentalCarryovers),
       forms1099B: workspace.individual.forms1099B.filter((lot) => lot.dateSold.startsWith(String(next.taxYear))),
       stakingRewards: workspace.individual.stakingRewards.filter((reward) => reward.date.startsWith(String(next.taxYear))),
       rsuVests: workspace.individual.rsuVests.filter((vest) => vest.vestDate.startsWith(String(next.taxYear))),
@@ -108,9 +102,7 @@ function rollOwner(owner: Owner, result: BusinessReturnResult): Owner {
 }
 
 function rollBusiness(workspace: ReturnWorkspace, result: BusinessReturnResult): ReturnWorkspace {
-  if (workspace.business.owners.some(owner => owner.basisPending)) {
-    fail('INVALID_INPUT', 'Complete the owner opening basis before rolling forward.');
-  }
+  requireOwnerBasis(workspace);
   const next = emptyReturnWorkspace(workspace.form, nextYear(workspace.taxYear));
   const owners = workspace.business.owners.map((owner) => rollOwner(owner, result));
   return {
@@ -140,11 +132,12 @@ export function rollForwardWorkspace(workspace: ReturnWorkspace): ReturnWorkspac
   const computed = computeReturnWorkspace(workspace);
   if (!computed.result) fail('INVALID_INPUT', 'Resolve the incomplete return before rolling forward.');
   if (workspace.form === '1040') {
+    requireDistributionReview(workspace.taxYear, computed.tieOut.checks);
     const next = roll1040(workspace, computed.result as Form1040Result);
     return { ...next, investmentOpening: openingBaseline(next) };
   }
   const next = rollBusiness(workspace, computed.result as BusinessReturnResult);
-  return { ...next, businessOpening: businessOpening(next) };
+  return { ...next, businessOpening: businessOpening(next, computed.tieOut.checks) };
 }
 
 function openingBalances(current: PriorYearTakeover['scheduleL'], edits: PriorYearTakeover['scheduleL']) {

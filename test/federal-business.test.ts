@@ -106,7 +106,7 @@ describe('Federal Form 1040 (2024 FINAL, 2025 FINAL, 2026 FINAL) & Business Retu
     });
 
     assert.equal(res.standardDeductionCents, dollars(31_500 + 3_200)); // post-OBBBA MFJ $31,500 + 2 age/blind boxes * $1,600
-    assert.equal(res.itemizedDeductionCents, dollars(10_000 + 22_000 + 8_000)); // SALT capped at 10k
+    assert.equal(res.itemizedDeductionCents, dollars(15_000 + 22_000 + 8_000)); // below the 2025 joint SALT cap and phase-down threshold
     assert.equal(res.deductionUsed, 'itemized');
     assert.equal(res.scheduleCNetProfitCents, dollars(45_000)); // 60k - 10k - 5k Form 4562
     assert.equal(res.form4562TotalDepreciationCents, dollars(5_000));

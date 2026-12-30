@@ -12,14 +12,15 @@ type AmountField = readonly [name: string, key: string, label: string, form?: st
 
 function amount(id: string, [name, key, label, form]: AmountField): string {
   const scope = form ? ` data-for-return="${form}"` : '';
-  const placeholder = name === 'dep' ? 'Use Form 4562' : '0.00';
+  const placeholder = name === 'dep' ? 'Use Form 4562' : name === 'off' ? 'Use Form 1125-E' : '0.00';
   return `<div class="field"${scope}><label for="${id}">${escapeHtml(label)} ($)</label><input id="${id}" data-dollar="${key}" name="${name}" inputmode="decimal" placeholder="${placeholder}" style="text-align:right;font-variant-numeric:tabular-nums" /></div>`;
 }
 
 function bookFields(): string {
   return [
     '<h3>Schedule M-1 · Reconcile books to the tax return</h3>',
-    '<p class="rw-help">Use the accounting close for the book figures. Enter each difference once. Include nondeductible expenses in the relevant book-only category and exempt interest only when recorded on the books. The return calculates guaranteed payments excluding medical insurance.</p>',
+    '<p class="rw-help">Use the accounting close for the book figures. Include exempt interest only when recorded on the books. Enter each difference once.</p>',
+    '<p class="rw-help">Include excess business gifts in total nondeductible expenses above. For M-1, enter that portion only in the gifts field. Move it out of travel or other book expenses if already included there.</p>',
     '<div class="form-grid">',
     BOOK_FIELDS.map(([id, key, label]) => amount('rw-b-' + id, [id, key, label])).join(''),
     '<div class="field"><label for="rw-book-detail">Explain differences and identify supporting accounts</label><textarea id="rw-book-detail" rows="3"></textarea></div></div>',
@@ -36,7 +37,11 @@ export function incomeFields(): string {
   return [
     '<p class="rw-help">Enter annual amounts in dollars. Use a minus sign for losses.</p><div class="form-grid">',
     fields(INCOME_FIELDS),
+    '<p data-for-return="1065" class="rw-help">With a blank override, enter only depreciation outside the register as claimed elsewhere. With a net override and registered deductions, the net plus depreciation elsewhere must match the register, excluding Section 179.</p>',
+    '<p role="status" class="rw-help" data-account-check="depreciation-register"></p>',
+    '<p data-for-return="1120-S" class="rw-help" data-account-check="officer-compensation"></p>',
     '</div><h3>Schedule K · Separately stated items</h3><div class="form-grid">',
+    '<p data-for-return="1065" class="rw-help">Enter partner medical insurance in Owners and basis. Schedule K line 13e includes it automatically. Exclude it from other separately stated deductions and M-1 adjustments.</p>',
     fields(SEPARATE_FIELDS),
     '</div><div data-for-return="1120-S"><h3>Schedule M-2 · Shareholder accounts</h3>',
     '<p class="rw-help">Use prior-year endings as opening balances. Verify any blank balances before relying on the calculation. Blank amounts count as zero. Exempt income flows in from Schedule K. Enter related expenses here only.</p>',
@@ -44,6 +49,12 @@ export function incomeFields(): string {
     M2_FIELDS.map(([id, key, label]) => amount('rw-b-' + id, [id, key, label])).join(''),
     '</div></div>',
     bookFields(),
+    '<div data-for-return="1120-S"><h3>Schedule L · Retained earnings</h3>',
+    '<p class="rw-help">Enter only direct book changes to line 24 outside net income and distributions. Use a minus sign for decreases. This affects only the reconciliation. Enter the actual closing balance separately on Schedule L.</p>',
+    '<div class="form-grid">',
+    amount('rw-b-equity-change', ['equityChange', 'retainedEarningsAdjustmentCents', 'Direct retained earnings adjustment']),
+    '<div class="field"><label for="rw-equity-reason">Explain the adjustment and identify the book entry</label><textarea id="rw-equity-reason" rows="3"></textarea></div></div>',
+    '<p class="rw-help" data-account-check="retained-earnings" role="status"></p></div>',
   ].join('');
 }
 
@@ -66,6 +77,9 @@ export function ownerFields(): string {
     '<div class="field" data-for-return="1065"><label for="rw-o-capital-note">Explain other capital adjustments</label><input id="rw-o-capital-note" /></div>',
     '<div class="field" data-for-return="1065"><label><input id="rw-o-service" type="checkbox"/> These distributions qualify for service-partner codes F and G (2025 onward)</label></div>',
     '<div class="field" data-for-return="1120-S"><label><input id="rw-o-open" type="checkbox"/> Open account debt (net advances and payments)</label></div></div>',
+    '<p class="rw-help" data-for-return="1120-S">Leave all shareholder distributions blank to allocate the business total by ownership. Entering any amount, including 0, uses the shareholder amounts instead. In that case blanks count as zero.</p>',
+    '<p class="rw-help" data-for-return="1120-S">Enter only loans made directly to the corporation by the shareholder. Exclude bank debt the shareholder merely guaranteed or co-signed. Item I uses principal. Form 7203 tracks adjusted debt basis separately.</p>',
+    '<p class="rw-help" data-for-return="1120-S" data-account-check="owner-draws" role="status"></p>',
     '<p class="rw-help" data-for-return="1065">Enter opening tax capital from the prior K-1 separately from outside basis. Use 0 for confirmed zero. Other capital changes exclude guaranteed payments, exempt income and nondeductible expenses. These flow in automatically. Property entries cover unencumbered property and ordinary nonliquidating distributions. Review debt transfers, marketable securities and section 737 transactions separately.</p>',
     '<div data-for-return="1120-S"><p>Enter one formal note or a single open account. Multiple formal notes need separate schedules and cannot be combined here. This workpaper uses the default basis ordering.</p>',
     '<details><summary>Prior suspended losses by Form 7203 line</summary><div class="form-grid">',

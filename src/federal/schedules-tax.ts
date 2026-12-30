@@ -195,3 +195,4 @@ export function computeForeignTaxCredit(params: {
 export { computeNiit, activeBusinessCorrection, investmentTaxLines } from './form-8960.ts';
 
 export { computeAdditionalMedicareTax, computeForm8959 } from './form-8959.ts';
+export { wageReview, withholdingReview } from './wages.ts';

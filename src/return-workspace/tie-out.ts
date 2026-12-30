@@ -3,10 +3,13 @@
  * Never hardcode a balanced pass.
  */
 import { walletReview } from '../activity/wallet-review.ts';
+import { depreciationMismatch, distributionTotals } from './business-input.ts';
+import { shareholderChecks } from './shareholder-checks.ts';
 import { reconciliationChecks } from './business-schedules.ts';
-import { workspaceToForm1040Input } from './map-input.ts';
+import { reviewSelfEmployed, workspaceToForm1040Input } from './map-input.ts';
 import { scheduleDTotals } from '../federal/dispositions.ts';
-import type { BusinessReturnResult } from '../federal/business-types.ts';
+import type { BusinessIncomeInput, BusinessReturnResult } from '../federal/business-types.ts';
+import { officerCheck } from './officer-compensation.ts';
 import type { Form1040Result } from '../federal/types.ts';
 import type { InternalCheck, InternalTieOut, ReturnWorkspace } from './types.ts';
 
@@ -69,8 +72,27 @@ function m2Check(result: BusinessReturnResult): InternalCheck {
   });
 }
 
-function investmentCheck(workspace: ReturnWorkspace, result: Form1040Result) {
-  const d = scheduleDTotals(workspaceToForm1040Input(workspace));
+function ownerTransfers(owners: ReturnType<typeof scheduleDTotals>['owners']) {
+  const ownerChecks = owners.flatMap((owner, index) => owner.issue ? [
+    needsReview('owner-distribution-' + String(index + 1), owner.payer + ' · Form 7203 distribution',
+      owner.issue + ' No distribution gain has been included for this entry.'),
+  ] : []);
+  const ownerRows = owners.flatMap(owner => owner.row ? [
+    row('Form 8949', owner.row.term === 'short' ? 'C' : 'F', owner.payer + ' · Form 7203 nondividend distribution', owner.row.gainOrLossCents),
+  ] : []);
+  return { ownerChecks, ownerRows };
+}
+
+function specialRateChecks(papers: ReturnWorkspace['individual'], net: number, long: number): InternalCheck[] {
+  if (net <= 0 || long <= papers.longTermCapitalLossCarryforwardCents) return [];
+  const rates = papers.specialGains;
+  if (rates?.gain28Cents === 0 && rates.unrecapturedCents === 0 && !papers.filing4952) return [];
+  return [needsReview('capital-rates', 'Review Schedule D tax calculation',
+    'Review lines 18 and 19 and Form 4952. Special rates are excluded from Form 1040 tax and the estimated balance.')];
+}
+
+function investmentCheck(workspace: ReturnWorkspace, result: Form1040Result, input: ReturnType<typeof workspaceToForm1040Input>) {
+  const d = scheduleDTotals(input);
   const short = d.shortCovered + d.shortNoncovered + d.shortOther + d.shortK1 + result.form6781ShortTermCents;
   const long = d.longCovered + d.longNoncovered + d.longOther + d.longK1 + d.distributions + result.form6781LongTermCents;
   const papers = workspace.individual;
@@ -84,7 +106,7 @@ function investmentCheck(workspace: ReturnWorkspace, result: Form1040Result) {
     detail: 'Net dispositions, distributions, K-1 gains or losses and contracts less prior losses compared with the amount on Form 1040 less losses carried forward.',
     leftCents: net, rightCents: accounted, differenceCents: net - accounted,
   });
-  return { net, reconciliation };
+  return { net, reconciliation, rates: specialRateChecks(papers, net, long), ...ownerTransfers(d.owners) };
 }
 
 function incomeCheck(result: Form1040Result): InternalCheck {
@@ -99,12 +121,54 @@ function incomeCheck(result: Form1040Result): InternalCheck {
   });
 }
 
+function rentalChecks(workspace: ReturnWorkspace, result: Form1040Result): InternalCheck[] {
+  const pending = workspace.individual.scheduleEProperties.filter(p => p.participationReviewPending);
+  const checks: InternalCheck[] = [];
+  if (pending.length) {
+    checks.push(needsReview('rental-participation', 'Review annual participation on Schedule E',
+      'Check and save participation, days of use and supporting details for each rolled property. Remaining properties · ' + String(pending.length)));
+  }
+  if (result.form8582?.unassignedPriorCents) {
+    checks.push(needsReview('rental-opening', 'Review prior suspended losses on Form 8582',
+      'Assign the remaining Part V balance to its property or K-1 before relying on the activity results.'));
+  }
+  return checks;
+}
+
+function withholdingRows(result: Form1040Result): InternalTieOut['rows'] {
+  const review = result.wageReview;
+  const label = review?.incomplete ? 'Federal income tax withheld · provisional' : 'Federal income tax withheld';
+  const total = row('Form 1040', '25d', label, result.federalWithholdingCents);
+  const rows: InternalTieOut['rows'][number][] = [review?.pendingTotal ? { ...total, pending: review.pendingTotal } : total];
+  if (review?.box2Note) {
+    const wages = row('Form 1040', '25a', 'W-2 withholding · confirm Box 2', review.reportedBox2Cents);
+    rows.unshift({ ...wages, pending: review.pendingBox2 });
+  }
+  return rows;
+}
+
+function wageChecks(result: Form1040Result): InternalCheck[] {
+  const review = result.wageReview;
+  if (!review) return [];
+  const checks: InternalCheck[] = [];
+  if (review.box2Note) checks.push(needsReview('w2-box2', 'Confirm W-2 withholding', review.box2Note));
+  if (review.socialSecurityNote) checks.push(needsReview('w2-social-security', 'Check Social Security wages', review.socialSecurityNote));
+  if (result.form8959?.credit === undefined && review.incomplete) {
+    checks.push(needsReview('w2-medicare', 'Check Medicare withholding',
+      'Confirm Boxes 5 and 6 on each W-2. Lines 25c and 25d exclude unconfirmed Additional Medicare withholding.'));
+  }
+  return checks;
+}
+
 /** Build the 1040 internal tie-out. Schedule L does not apply. */
 export function build1040InternalTieOut(workspace: ReturnWorkspace, result: Form1040Result): InternalTieOut {
   const wallet = walletReview(workspace);
-  const capital = investmentCheck(workspace, result);
+  const input = workspaceToForm1040Input(workspace);
+  const capital = investmentCheck(workspace, result, input);
+  const adjustments = reviewSelfEmployed(workspace, input.fixedAssets ?? []);
   return {
     wallet,
+    rentalAllocations: result.form8582?.rentalAllocations,
     form: '1040',
     taxYear: result.taxYear,
     entityName: `${workspace.individual.taxpayer.firstName} ${workspace.individual.taxpayer.lastName}`.trim() || 'Individual return',
@@ -118,13 +182,14 @@ export function build1040InternalTieOut(workspace: ReturnWorkspace, result: Form
       row('Form 1040', '14', 'Total deductions', result.deductionAmountCents + result.seniorDeductionCents + result.qbiDeductionCents),
       row('Form 1040', '15', 'Taxable income', result.taxableIncomeCents),
       row('Form 1040', result.taxYear === SPLIT_TAX_YEAR ? '24a' : '24', 'Total tax on entered items', result.totalTaxCents),
-      row('Form 1040', '25d', 'Federal income tax withheld', result.federalWithholdingCents),
+      ...withholdingRows(result),
       row('Form 1040', '33', 'Payments on entered items', result.totalPaymentsCents),
       row('Form 1040', '34', 'Estimated overpayment', result.refundCents),
       row('Form 1040', '37', 'Estimated amount due', result.amountOwedCents),
       row('Schedule C', '31', 'Net profit or (loss)', result.scheduleCNetProfitCents),
-      row('Schedule E', '26', 'Rental income or (loss)', result.scheduleENetIncomeCents),
+      row('Schedule E', '41', 'Total supplemental income or loss', result.scheduleENetIncomeCents),
       row('Schedule D', '16', 'Net capital gain or (loss)', capital.net),
+      ...capital.ownerRows,
       row('Next year', '6', 'Short-term loss carryforward', result.salyCarryforwards.shortTermCapitalLossCents),
       row('Next year', '14', 'Long-term loss carryforward', result.salyCarryforwards.longTermCapitalLossCents),
       row('Form 8582', 'CF', 'Disallowed passive loss carryforward', result.form8582DisallowedLossCents),
@@ -134,7 +199,12 @@ export function build1040InternalTieOut(workspace: ReturnWorkspace, result: Form
     checks: [
       notApplicable('schedule-l', 'Schedule L balance sheet', 'Schedule L does not apply to Form 1040.'),
       capital.reconciliation,
+      ...capital.rates,
+      ...capital.ownerChecks,
+      ...wageChecks(result),
       incomeCheck(result),
+      ...adjustments.issues.map((issue, index) => needsReview('self-employed-' + String(index), 'Schedule 1 self-employed deductions', issue)),
+      ...rentalChecks(workspace, result),
     ],
   };
 }
@@ -166,54 +236,52 @@ function partnerDebtChecks(result: BusinessReturnResult, total: number): Interna
   }];
 }
 
-function ownerDebtChecks(ws: ReturnWorkspace, result: BusinessReturnResult): InternalCheck[] {
+function ownerChecks(ws: ReturnWorkspace, result: BusinessReturnResult): InternalCheck[] {
+  if (result.form === '1120-S') return shareholderChecks(ws, result);
   const end = result.scheduleL?.ending;
   if (!end || !result.k1s.length) return [];
-  if (result.form === '1065') return partnerDebtChecks(result, end.totalLiabilitiesCents);
-  return shareholderDebtChecks(ws, result);
-}
-
-function shareholderDebtChecks(ws: ReturnWorkspace, result: BusinessReturnResult): InternalCheck[] {
-  if (result.form7203.length !== result.k1s.length) return [];
-  const reported = ws.business.scheduleLEnding?.loansFromOwnersCents ?? 0;
-  const outstanding = result.form7203.reduce((sum, owner) => sum + owner.endingLoanBalanceCents, 0);
-  if (reported === outstanding) return [];
-  return [{
-    ...needsReview('shareholder-loans', 'Shareholder loans', 'Compare Schedule L line 19 with total ending principal on Form 7203 line 20.'),
-    leftCents: reported, rightCents: outstanding, differenceCents: reported - outstanding,
-  }];
+  return result.form === '1065' ? partnerDebtChecks(result, end.totalLiabilitiesCents) : [];
 }
 
 function missingAcquisition(ws: ReturnWorkspace): boolean {
   const year = String(ws.taxYear);
-  return ws.dispositions.some(sale => !sale.assetId && !sale.acquisitionDate && sale.dateSold.startsWith(year));
+  const dated = new Set(ws.assets.filter(a => a.acquisitionDate).map(a => a.assetId));
+  return ws.dispositions.some(sale => sale.dateSold.startsWith(year) && !sale.acquisitionDate && !dated.has(sale.assetId ?? ''));
 }
 
-function businessReview(ws: ReturnWorkspace, result: BusinessReturnResult): InternalCheck[] {
-  const checks = ownerDebtChecks(ws, result);
-  if (ws.business.owners.some(owner => owner.basisPending)) {
+function businessReview(ws: ReturnWorkspace, result: BusinessReturnResult, input: BusinessIncomeInput): InternalCheck[] {
+  const checks = ownerChecks(ws, result);
+  const mismatch = depreciationMismatch(ws);
+  if (mismatch) checks.push({ ...needsReview('depreciation-register', 'Form 4562 and asset register', mismatch.detail), ...mismatch });
+  if (input.owners?.some(owner => owner.basisPending)) {
     checks.push(needsReview('missing-basis', 'Owner opening basis', 'Enter opening basis on the owner workpaper. Use zero only when verified.'));
   }
   const fallback = ws.business.distributionsCents;
-  const actual = ws.business.owners.reduce((sum, owner) => sum + (owner.distributionsCents ?? 0), 0);
-  if (fallback && actual && fallback !== actual) {
+  const { actual } = distributionTotals(ws);
+  if (fallback && actual !== undefined && fallback !== actual) {
     checks.push({
-      ...needsReview('owner-draws', 'Owner distributions', 'The return uses owner amounts. Review the different total entered on the business workpaper.'),
+      ...needsReview('owner-draws', 'Owner distributions', 'The return uses owner amounts. Check each entry, including zeros. Clear all owner amounts to use the business total.'),
       leftCents: fallback, rightCents: actual, differenceCents: fallback - actual,
     });
   }
   if (missingAcquisition(ws)) {
-    checks.push(needsReview('sale-period', 'Form 4797 holding period', 'An earlier unlinked sale has no acquisition date. Verify the prior gain or loss classification.'));
+    checks.push(needsReview('sale-period', 'Form 4797 holding period', 'Missing acquisition date. Verify sale records. Ordinary totals are provisional and the holding-period split may be unavailable.'));
   }
   return checks;
 }
 
 /** Build the business-return internal tie-out. */
-export function buildBusinessInternalTieOut(workspace: ReturnWorkspace, result: BusinessReturnResult): InternalTieOut {
+export function buildBusinessInternalTieOut(
+  workspace: ReturnWorkspace, result: BusinessReturnResult, input: BusinessIncomeInput,
+): InternalTieOut {
   const rows = businessRows(result);
+  const officers = result.form === '1120-S' ? [officerCheck(workspace.business, input)] : [];
   for (const owner of result.form7203) {
     rows.push(row('Form 7203', '15', `Ending stock basis (${owner.ownerName})`, owner.endingStockBasisCents));
     rows.push(row('Form 7203', '31', `Ending debt basis (${owner.ownerName})`, owner.endingDebtBasisCents));
+    if (owner.excessDistributionGainCents > 0) {
+      rows.push(row('Form 7203', '6 less 5', `Excess distribution gain (${owner.ownerName})`, owner.excessDistributionGainCents));
+    }
   }
   for (const partner of result.partnerBasis) {
     rows.push(row('Partner basis', 'END', `Ending outside basis (${partner.ownerName})`, partner.endingOutsideBasisCents));
@@ -224,6 +292,6 @@ export function buildBusinessInternalTieOut(workspace: ReturnWorkspace, result: 
     entityName: result.entityName || workspace.business.entityName || 'Entity return',
     rows,
     checks: [scheduleLCheck(result, 'beginning'), scheduleLCheck(result, 'ending'), m2Check(result),
-      ...businessReview(workspace, result), ...reconciliationChecks(workspace.business, result)],
+      ...businessReview(workspace, result, input), ...officers, ...reconciliationChecks(workspace.business, result, input.ordinaryDispositionCents)],
   };
 }
