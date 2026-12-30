@@ -25,7 +25,8 @@ describe('Client Return & Tax Packet UI workstation', () => {
     const html = renderWebUiHtml();
     assert.ok(html.includes('data-tab="clientreturn"'));
     assert.ok(html.includes('id="cr-handoff-file"'));
-    assert.ok(html.includes('id="cr-compute-btn"'));
+    assert.ok(html.includes('id="cr-start-btn"'));
+    assert.equal(html.includes('id="cr-payload"'), false);
   });
 
   it('computes 1120-S with Schedule L $0.00 balance proof, M-2, Form 7203, and reloads via GET', async () => {
@@ -120,8 +121,8 @@ describe('Client Return & Tax Packet UI workstation', () => {
   it('uses fetch via crApiPost with no undefined apiPost reference in browser script', () => {
     const html = renderWebUiHtml();
     assert.ok(html.includes('function crApiPost(url, body)'), 'crApiPost helper must be present');
-    assert.ok(html.includes("crApiPost('/api/client-return/compute'"), 'compute uses crApiPost');
-    assert.ok(html.includes("crApiPost('/api/import-handoff'"), 'handoff uses crApiPost');
+    assert.ok(html.includes("crApiPost('/api/return-workspace/start'"), 'start uses crApiPost');
+    assert.ok(html.includes("crApiPost('/api/return-workspace/import-handoff'"), 'handoff uses crApiPost');
     assert.ok(!/\bapiPost\s*\(/.test(html), 'must not reference undefined apiPost()');
   });
 });

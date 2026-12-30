@@ -57,7 +57,7 @@ export function dismissWhatsNew(dataDir: string, version: string): boolean {
 export function renderWhatsNewBanner(view: WhatsNewView): string {
   if (!view.show) return '';
   return [
-    '<div id="whats-new-banner" class="banner" role="dialog" aria-label="What\'s New">',
+    '<div id="whats-new-banner" class="banner" role="dialog" aria-label="What\'s New" data-cpa-preserve>',
     `<div><strong>What's New (v${escapeHtml(view.version)})</strong>`,
     `<pre class="out" style="margin:8px 0 0;white-space:pre-wrap;">${escapeHtml(view.text)}</pre></div>`,
     '<button id="whats-new-dismiss" class="btn-accent btn-sm" type="button">Dismiss</button>',

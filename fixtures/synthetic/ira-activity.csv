@@ -1,0 +1,2 @@
+txn_id,date,account,action,symbol,quantity,price_usd,commission_fees_usd,net_cash_change_usd,notes
+syn_i_001,2025-02-20,*2002,BUY,ACME,10,24.50,0.00,-245.00,IRA replacement purchase

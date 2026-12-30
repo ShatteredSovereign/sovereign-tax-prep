@@ -22,6 +22,8 @@ import {
   type PayerTemplate,
 } from '../workpapers/index.ts';
 import type { CoreRouteDeps } from './compute-routes.ts';
+import { loadReturnWorkspace } from '../return-workspace/store.ts';
+import { buildLiveGovernmentFormWorkstation } from '../return-workspace/live-workstation.ts';
 
 const HTTP_OK = 200;
 
@@ -34,8 +36,12 @@ function readStr(body: Record<string, unknown>, key: string, fallback = ''): str
 
 function workstationPayload(dataDir: string): Record<string, unknown> {
   const state = loadGovernmentFormState(dataDir);
-  const built = applyPersistedWorkstationState(buildSampleGovernmentFormWorkstation(), state);
-  return { ...built, sampleStatement: SAMPLE_TALENT_STATEMENT };
+  const live = loadReturnWorkspace(dataDir);
+  const source = live !== null && live.live
+    ? buildLiveGovernmentFormWorkstation(live)
+    : buildSampleGovernmentFormWorkstation();
+  const built = applyPersistedWorkstationState(source, state);
+  return { ...built, sampleStatement: SAMPLE_TALENT_STATEMENT, liveReturn: live !== null && live.live, workspace: live };
 }
 
 function handleWorkstation(_req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
@@ -51,7 +57,11 @@ async function handleOverride(req: IncomingMessage, res: ServerResponse, dataDir
   const overrideCents = typeof body['overrideCents'] === 'number'
     ? Math.round(body['overrideCents'])
     : dollars(Number(body['overrideDollars'] ?? 0));
-  const current = applyPersistedWorkstationState(buildSampleGovernmentFormWorkstation(), state);
+  const live = loadReturnWorkspace(dataDir);
+  const source = live !== null && live.live
+    ? buildLiveGovernmentFormWorkstation(live)
+    : buildSampleGovernmentFormWorkstation();
+  const current = applyPersistedWorkstationState(source, state);
   const wp = current.workpapers.find((item) => item.workpaperId === workpaperId);
   if (!wp) fail('INVALID_INPUT', `Unknown workpaperId "${workpaperId}".`);
   const row = wp.rows.find((item) => item.rowId === rowId);
@@ -143,7 +153,11 @@ async function handleTemplate(req: IncomingMessage, res: ServerResponse, dataDir
 
 function handleExport(_req: IncomingMessage, res: ServerResponse, dataDir: string): Promise<void> {
   const state = loadGovernmentFormState(dataDir);
-  const workstation = applyPersistedWorkstationState(buildSampleGovernmentFormWorkstation(), state);
+  const live = loadReturnWorkspace(dataDir);
+  const source = live !== null && live.live
+    ? buildLiveGovernmentFormWorkstation(live)
+    : buildSampleGovernmentFormWorkstation();
+  const workstation = applyPersistedWorkstationState(source, state);
   const bytes = exportWorkpapersToXlsx(workstation);
   res.writeHead(HTTP_OK, {
     'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

@@ -1,0 +1,220 @@
+/**
+ * Persisted working-return model for ordinary dollar-input preparation.
+ * Money is integer cents internally; the UI always shows dollars.
+ */
+import type { Cents } from '../core/money.ts';
+import type { OwnerShareInput, ScheduleLColumnInput, ScheduleM2Input } from '../federal/business-types.ts';
+import type { FilingStatus, TaxYear } from '../tax-packs/types.ts';
+import type {
+  FilingMode,
+  Form1099B,
+  Form1099Div,
+  Form1099Int,
+  Form1099Nec,
+  Form6781Input,
+  Form8582Input,
+  OpenSecurityLotInput,
+  ScheduleCInput,
+  ScheduleEPropertyInput,
+  TaxpayerIdentity,
+  W2Input,
+} from '../federal/types.ts';
+
+export const RETURN_WORKSPACE_SCHEMA = 'sovereign.return-workspace.v1' as const;
+
+export type ReturnFormKind = '1040' | '1120-S' | '1065' | '1120';
+
+/** MACRS / §179 / bonus asset entered on the Form 4562 workpaper. */
+export interface WorkspaceAsset {
+  readonly assetId: string;
+  readonly description: string;
+  readonly placedInService: string;
+  readonly costCents: Cents;
+  readonly recoveryYears: 3 | 5 | 7 | 10 | 15 | 20 | 27.5 | 39;
+  readonly section179Cents: Cents;
+  readonly electOutOfBonus: boolean;
+  readonly activity: 'schedule-c' | 'schedule-e' | 'business';
+  readonly propertyId: string;
+  readonly priorAccumulatedCents: Cents;
+  readonly disposed: boolean;
+}
+
+/** Form 4797 disposition of business property. */
+export interface WorkspaceDisposition {
+  readonly dispositionId: string;
+  readonly description: string;
+  readonly dateSold: string;
+  readonly proceedsCents: Cents;
+  readonly costCents: Cents;
+  readonly accumulatedDepreciationCents: Cents;
+}
+
+/** One custodial account or wallet used for FIFO lot accounting. */
+export interface WorkspaceAccount {
+  readonly accountId: string;
+  readonly label: string;
+  readonly kind: 'taxable' | 'ira' | 'crypto' | 'wallet';
+}
+
+/** Opening or remaining tax lot. Quantity is a decimal string to preserve crypto units. */
+export interface WorkspaceLot {
+  readonly lotId: string;
+  readonly accountId: string;
+  readonly symbol: string;
+  readonly quantity: string;
+  readonly dateAcquired: string;
+  readonly costCents: Cents;
+  readonly ira: boolean;
+}
+
+/** Normalized activity row imported from a source CSV or typed by the preparer. */
+export interface WorkspaceActivity {
+  readonly txnId: string;
+  readonly date: string;
+  readonly accountId: string;
+  readonly action: string;
+  readonly symbol: string;
+  readonly quantity: string;
+  readonly proceedsCents: Cents;
+  readonly costCents: Cents;
+  readonly feeCents: Cents;
+  readonly ira: boolean;
+  readonly sourceFile: string;
+}
+
+/** RSU vest used to correct broker basis on a later sale. */
+export interface WorkspaceRsuVest {
+  readonly vestId: string;
+  readonly symbol: string;
+  readonly vestDate: string;
+  readonly shares: string;
+  readonly fmvPerShareCents: Cents;
+  readonly wagesIncludedInW2: boolean;
+}
+
+/** Staking or other ordinary digital-asset income. */
+export interface WorkspaceStakingReward {
+  readonly rewardId: string;
+  readonly date: string;
+  readonly symbol: string;
+  readonly quantity: string;
+  readonly fmvCents: Cents;
+  readonly accountId: string;
+}
+
+/** Individual Form 1040 working papers. */
+export interface IndividualReturnPapers {
+  readonly filingStatus: FilingStatus;
+  readonly filingMode: FilingMode;
+  readonly taxpayer: TaxpayerIdentity;
+  readonly spouse?: TaxpayerIdentity;
+  readonly w2s: readonly W2Input[];
+  readonly forms1099Int: readonly Form1099Int[];
+  readonly forms1099Div: readonly Form1099Div[];
+  readonly forms1099Nec: readonly Form1099Nec[];
+  readonly forms1099B: readonly Form1099B[];
+  readonly openSecurityLots: readonly OpenSecurityLotInput[];
+  readonly scheduleC: readonly ScheduleCInput[];
+  readonly scheduleEProperties: readonly ScheduleEPropertyInput[];
+  readonly form8582?: Form8582Input;
+  readonly form6781?: Form6781Input;
+  readonly otherIncomeCents: Cents;
+  readonly estimatedTaxPaymentsCents: Cents;
+  readonly shortTermCapitalLossCarryforwardCents: Cents;
+  readonly longTermCapitalLossCarryforwardCents: Cents;
+  readonly passiveActivityLossCarryforwardCents: Cents;
+  readonly rsuVests: readonly WorkspaceRsuVest[];
+  readonly stakingRewards: readonly WorkspaceStakingReward[];
+  readonly applyCryptoWashSales: boolean;
+}
+
+/** Entity Form 1120-S / 1065 / 1120 working papers. */
+export interface BusinessReturnPapers {
+  readonly entityName: string;
+  readonly ein: string;
+  readonly grossReceiptsCents: Cents;
+  readonly returnsAndAllowancesCents: Cents;
+  readonly costOfGoodsSoldCents: Cents;
+  readonly officerCompensationCents: Cents;
+  readonly salariesAndWagesCents: Cents;
+  readonly rentExpenseCents: Cents;
+  readonly repairsCents?: Cents;
+  readonly badDebtsCents?: Cents;
+  readonly taxesAndLicensesCents?: Cents;
+  readonly interestExpenseCents?: Cents;
+  readonly advertisingCents?: Cents;
+  readonly pensionCents?: Cents;
+  readonly employeeBenefitsCents?: Cents;
+  readonly mealsCents?: Cents;
+  readonly depreciationForm4562Cents: Cents;
+  readonly otherDeductionsCents: Cents;
+  readonly separatelyStatedInterestCents: Cents;
+  readonly separatelyStatedDividendsCents: Cents;
+  readonly distributionsCents: Cents;
+  readonly bookIncomeCents: Cents;
+  readonly nondeductibleExpensesCents: Cents;
+  readonly owners: readonly OwnerShareInput[];
+  readonly scheduleLBeginning?: ScheduleLColumnInput;
+  readonly scheduleLEnding?: ScheduleLColumnInput;
+  readonly scheduleM2?: ScheduleM2Input;
+}
+
+/** Prior-year takeover balances keyed in dollars from a retiring preparer's return. */
+export interface PriorYearTakeover {
+  readonly sourceYear: number;
+  readonly notes: string;
+  readonly scheduleL?: ScheduleLColumnInput;
+  readonly scheduleM2?: ScheduleM2Input;
+  readonly owners: readonly OwnerShareInput[];
+  readonly assets: readonly WorkspaceAsset[];
+  readonly shortTermCapitalLossCarryforwardCents: Cents;
+  readonly longTermCapitalLossCarryforwardCents: Cents;
+  readonly passiveActivityLossCarryforwardCents: Cents;
+}
+
+/** One append-only workspace audit event. */
+export interface WorkspaceAuditEvent {
+  readonly at: string;
+  readonly actor: string;
+  readonly action: string;
+  readonly detail: string;
+}
+
+/** Complete persisted working return. */
+export interface ReturnWorkspace {
+  readonly schemaVersion: typeof RETURN_WORKSPACE_SCHEMA;
+  readonly form: ReturnFormKind;
+  readonly taxYear: TaxYear;
+  readonly live: boolean;
+  readonly individual: IndividualReturnPapers;
+  readonly business: BusinessReturnPapers;
+  readonly assets: readonly WorkspaceAsset[];
+  readonly dispositions: readonly WorkspaceDisposition[];
+  readonly accounts: readonly WorkspaceAccount[];
+  readonly lots: readonly WorkspaceLot[];
+  readonly activity: readonly WorkspaceActivity[];
+  readonly takeover: PriorYearTakeover | null;
+  readonly handoffSealSha256: string | null;
+  readonly audit: readonly WorkspaceAuditEvent[];
+}
+
+/** Honest internal check. Never a hardcoded pass. */
+export interface InternalTieOut {
+  readonly form: ReturnFormKind;
+  readonly taxYear: number;
+  readonly entityName: string;
+  readonly rows: readonly { readonly section: string; readonly line: string; readonly label: string; readonly amountCents: Cents }[];
+  readonly checks: readonly InternalCheck[];
+}
+
+/** One labeled internal check. `applies` is false when the form has no such schedule. */
+export interface InternalCheck {
+  readonly checkId: string;
+  readonly label: string;
+  readonly applies: boolean;
+  readonly passed: boolean | null;
+  readonly detail: string;
+  readonly leftCents: Cents | null;
+  readonly rightCents: Cents | null;
+  readonly differenceCents: Cents | null;
+}

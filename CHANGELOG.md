@@ -8,6 +8,15 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Rebuilt Government Form sheets for Forms 1120-S, 1065, Schedules K, L, M-1, M-2, K-1, Schedule D, and Forms 7203, 4562, 4797, 8582, 6781, and 8949 as full official numbered line grids. Schedule L shows beginning and end of tax year. Lines the engine cannot fill stay on the form and are marked Unsupported.
+- Scoped the form navigator to the open return and stopped the 1120-S masthead from wrapping.
+- Stopped the What's New banner from rewriting changelog text as a JSON read error. Import and save errors now appear next to the control that failed.
+- Brokerage and crypto CSV import now lists imported rows, counts, proceeds, basis, gain or loss, and rejected rows.
+- Added ordinary dollar-input Government Form screens for Form 1120-S (Schedules K, L, M-2, Form 7203), Form 1065 (partner capital, §752 liabilities, outside basis), and Form 1040 workpapers for W-2, Schedule C/E, Forms 4562/4797/8582/6781, brokerage/crypto CSV import, wash-sale lots, RSUs, and staking.
+- Replaced the raw JSON / cents return-entry path with a persisted working return. Accounting tax-handoff import now lands on that same return through one adapter.
+- Added prior-year takeover and roll-forward of Schedule L, AAA, basis, and capital-loss / passive-loss carryovers.
+- Replaced the hardcoded Form 1040 `$0.00` balanced plug with labeled internal checks. Schedule L is reported as not applying to Form 1040.
+
 - Added the Phase 4 Obscene Master Return benchmark (`npm run benchmark:phase4`): a deterministic synthetic pack with 100 Schedule K-1s, 100 consolidated 1099s, Oil & Gas LOS, talent/NIL/IP payer templates, Form 1040 schedules, Form 1116/6251/8582/8995-A, multi-state apportionment, and a 2024 prior-year companion, with zero-cent tie-outs and JSON/Markdown artifacts.
 - Added Schedule F farm-income mapping onto Form 1040 Schedule 1, optional Form 6251 AMT on Schedule 2, and a Form 8995-A W-2/UBIA/SSTB calculator used by the Phase 4 pack.
 - Added a Government Form workstation so preparers work directly on Form 1040, Schedules A–F/SE/1–3, and Forms 1116/4562/4797/6251/8582/8949/8959/8960/8995-A, with 3-tier adaptive drill-down, split-pane and pop-out multi-monitor sync, PY | Auto-Flow | Override | Delta | Final workpapers, prior-year compare, unified Form 1116 reconciliation, click-to-map payer templates, and Oil & Gas LOS mapping.

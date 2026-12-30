@@ -13,6 +13,7 @@ import { computeForm1040 } from '../federal/form1040.ts';
 import type { Form1040Input, Form1040Result } from '../federal/types.ts';
 import { readJsonFileOrNull, writeJsonAtomic } from '../storage/fs-atomic.ts';
 import type { CoreRouteDeps } from './compute-routes.ts';
+import { returnWorkspaceRoutes } from './return-workspace-routes.ts';
 
 const HTTP_OK = 200;
 
@@ -104,7 +105,7 @@ function build1040TieOut(input: Form1040Input, res: Form1040Result): ClientRetur
     taxYear: res.taxYear,
     entityName: name,
     rows,
-    balanceProof: { hasScheduleL: false, assetsCents: 0, liabilitiesAndEquityCents: 0, plugCents: 0, balanced: true },
+    balanceProof: { hasScheduleL: false, assetsCents: 0, liabilitiesAndEquityCents: 0, plugCents: 0, balanced: false },
     diagnosticCount: res.diagnostics.length,
   };
 }
@@ -147,7 +148,7 @@ function buildBusinessTieOut(res: BusinessReturnResult): ClientReturnTieOut {
     assetsCents: 0,
     liabilitiesAndEquityCents: 0,
     plugCents: 0,
-    balanced: true,
+    balanced: false,
   };
   const end = res.scheduleL?.ending ?? null;
   if (end !== null) {
@@ -185,7 +186,7 @@ function computeClientReturn(form: string, rawInput: unknown): { readonly tieOut
     const result = computeForm1040(input, { allowIncompleteIdentity: true });
     return { tieOut: build1040TieOut(input, result), result };
   }
-  const bizInput = rawInput as BusinessIncomeInput;
+  const bizInput = businessInputFromPayload(rawInput);
   if (form === '1120-S') {
     const result = computeForm1120S(bizInput);
     return { tieOut: buildBusinessTieOut(result), result };
@@ -199,6 +200,15 @@ function computeClientReturn(form: string, rawInput: unknown): { readonly tieOut
     return { tieOut: buildBusinessTieOut(result), result };
   }
   fail('INVALID_INPUT', `Unsupported return form: ${form}`);
+}
+
+function businessInputFromPayload(rawInput: object): BusinessIncomeInput {
+  const rec = rawInput as BusinessIncomeInput & { readonly scheduleL?: { readonly beginning?: BusinessIncomeInput['scheduleLBeginning']; readonly ending?: BusinessIncomeInput['scheduleLEnding'] } };
+  return {
+    ...rec,
+    ...(rec.scheduleL?.beginning !== undefined ? { scheduleLBeginning: rec.scheduleL.beginning } : {}),
+    ...(rec.scheduleL?.ending !== undefined ? { scheduleLEnding: rec.scheduleL.ending } : {}),
+  };
 }
 
 async function handleComputeClientReturn(
@@ -234,5 +244,6 @@ export function clientReturnRoutes(deps: CoreRouteDeps): readonly (readonly [str
   return [
     ['POST /api/client-return/compute', (req, res, dir) => handleComputeClientReturn(req, res, dir, deps)],
     ['GET /api/client-return', (req, res, dir) => handleGetClientReturn(req, res, dir, deps)],
+    ...returnWorkspaceRoutes(deps),
   ];
 }

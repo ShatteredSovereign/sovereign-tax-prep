@@ -1,43 +1,45 @@
 /**
- * Client Return & Tax Packet Import workstation panel (Form 1040 Sch C/D/E, 1120-S, 1065, 1120)
- * with strictly aligned fixed-column tabular numeric tie-out and explicit Balance Proof Plug.
+ * Return Setup & Tax Packet panel. Preparers start a return, import an Accounting
+ * tax packet, and open the Government Form screens. Raw engine JSON is not a user path.
  */
 
-/** Render the Client Return & Tax Packet HTML tab panel. */
+/** Render the Return Setup & Tax Packet HTML tab panel. */
 export function renderClientReturnPanelHtml(): string {
   return [
     '<section id="panel-clientreturn" class="hidden">',
     '<div class="card" style="margin-bottom:14px;">',
-    '<div class="item-head"><div><h2 style="margin:0;">Import Tax Packet from Sovereign Accounting (.json)</h2>',
-    '<div class="mono">Choose a sealed tax-handoff.json exported from Sovereign Accounting to compute Form 1040, 1120-S, 1065, or 1120.</div></div></div>',
+    '<div class="item-head"><div><h2 style="margin:0;">Start a return</h2>',
+    '<div class="mono">Choose the form and tax year, then work on the IRS form screens. Amounts are entered in dollars.</div></div></div>',
+    '<div class="grid" style="grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;margin-top:10px;">',
+    '<div><label>Return form<select id="cr-form-select"><option value="1040">Form 1040</option><option value="1120-S">Form 1120-S</option><option value="1065">Form 1065</option><option value="1120">Form 1120</option></select></label></div>',
+    '<div><label>Tax year<select id="cr-year-select"><option value="2025">2025</option><option value="2026">2026</option><option value="2024">2024</option></select></label></div>',
+    '<div><button id="cr-start-btn" type="button" class="btn-accent">Start return</button></div>',
+    '</div>',
+    '<div id="cr-status" class="mono" style="margin-top:8px;"></div>',
+    '</div>',
+    '<div class="card" style="margin-bottom:14px;">',
+    '<div class="item-head"><div><h2 style="margin:0;">Import Tax Packet from Sovereign Accounting</h2>',
+    '<div class="mono">Choose a sealed tax-handoff.json exported from Sovereign Accounting. The figures stay on the same return and can be edited in dollars.</div></div></div>',
     '<div class="grid" style="grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end;margin-top:10px;">',
     '<div><label>Tax Packet File (.json)<input id="cr-handoff-file" type="file" accept=".json,application/json" /></label></div>',
-    '<div><label>Target Form<select id="cr-handoff-form"><option value="">Auto-detect</option><option value="1040">Form 1040 (Schedule C)</option><option value="1120-S">Form 1120-S</option><option value="1065">Form 1065</option><option value="1120">Form 1120</option></select></label></div>',
+    '<div><label>Target Form<select id="cr-handoff-form"><option value="">Auto-detect</option><option value="1040">Form 1040</option><option value="1120-S">Form 1120-S</option><option value="1065">Form 1065</option><option value="1120">Form 1120</option></select></label></div>',
     '<div><label>State<input id="cr-handoff-state" value="LA" maxlength="2" /></label></div>',
-    '<div><button id="cr-handoff-btn" type="button" class="btn-accent">Import Tax Packet &amp; Compute</button></div>',
+    '<div><button id="cr-handoff-btn" type="button" class="btn-accent">Import Tax Packet</button></div>',
     '</div>',
     '<div id="cr-handoff-status" class="mono" style="margin-top:8px;"></div>',
     '</div>',
-    '<div class="card" style="margin-bottom:14px;">',
-    '<div class="item-head"><div><h2 style="margin:0;">Full Federal Return Workstation (1040 / 1120-S / 1065 / 1120)</h2>',
-    '<div class="mono">Load a return workpaper (.json) or enter structured return figures to compute Federal lines, Schedule L Balance Proof, M-2, Form 7203, Partner Basis, Form 8582, and Form 6781.</div></div></div>',
-    '<div class="grid" style="grid-template-columns:1fr 2fr auto;gap:10px;align-items:end;margin-top:10px;">',
-    '<div><label>Return Form<select id="cr-form-select"><option value="1040">Form 1040 (Schedules C / D / E / 8582 / 6781)</option><option value="1120-S">Form 1120-S (Sch L / M-2 / Form 7203)</option><option value="1065">Form 1065 (Sch L / Partner Outside Basis)</option><option value="1120">Form 1120 (C-Corporation)</option></select></label></div>',
-    '<div><label>Load Return Workpaper (.json)<input id="cr-return-file" type="file" accept=".json,application/json" /></label></div>',
-    '<div><button id="cr-compute-btn" type="button" class="btn-accent">Compute Federal Return</button></div>',
-    '</div>',
-    '<label style="display:block;margin-top:10px;">Return Input Workpaper (JSON)<textarea id="cr-payload" rows="7" style="width:100%;font-family:monospace;font-size:12px;" placeholder="Load a .json workpaper above or paste structured return input JSON here."></textarea></label>',
-    '<div id="cr-status" class="mono" style="margin-top:8px;"></div>',
-    '</div>',
     '<div class="card" id="cr-result-card">',
-    '<div class="item-head"><h2 id="cr-result-title" style="margin:0;">Federal Return Tie-Out &amp; Balance Proof</h2><span id="cr-plug-badge" class="pill pill-ok">Ready</span></div>',
-    '<div id="cr-tieout-table" style="margin-top:10px;"><div class="mono">Import a Tax Packet or compute a Federal return above to view strictly aligned tie-out lines and balance proof.</div></div>',
+    '<div class="item-head"><h2 id="cr-result-title" style="margin:0;">Internal checks</h2><span id="cr-plug-badge" class="pill">Ready</span></div>',
+    '<p class="mono">Internal checks test the return against itself. They are not an external grader result. Open Government Form Workstation to continue.</p>',
+    '<div id="cr-tieout-table" style="margin-top:10px;"><div class="mono">Start a return or import a tax packet to view internal checks.</div></div>',
+    '<div class="actions" style="margin-top:10px;"><button id="cr-open-forms" type="button" class="btn-accent">Open Government Form Workstation</button>',
+    '<button id="cr-roll-btn" type="button" class="btn-sm">Roll forward to next tax year</button></div>',
     '</div>',
     '</section>',
   ].join('');
 }
 
-/** Browser script for Client Return & Tax Packet Import tab. */
+/** Browser script for Return Setup & Tax Packet. */
 export const CLIENT_RETURN_CLIENT_SCRIPT = `
   function crApiPost(url, body) {
     return fetch(url, {
@@ -48,168 +50,88 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
       return res.json().catch(function () { return { error: 'HTTP ' + res.status }; });
     });
   }
-
   function fmtAlignedUsd(cents) {
     var n = Number(cents || 0);
     var neg = n < 0;
     var abs = Math.abs(Math.round(n));
     var dollars = Math.floor(abs / 100);
     var rem = String(abs % 100).padStart(2, '0');
-    var withCommas = dollars.toLocaleString('en-US');
-    return (neg ? '-$' : '$') + withCommas + '.' + rem;
+    return (neg ? '-$' : '$') + dollars.toLocaleString('en-US') + '.' + rem;
   }
-
   function renderTieOutTable(tieOut) {
     var box = document.getElementById('cr-tieout-table');
     var titleEl = document.getElementById('cr-result-title');
     var badgeEl = document.getElementById('cr-plug-badge');
     if (!box || !tieOut) return;
-    if (titleEl) {
-      titleEl.textContent = 'Form ' + tieOut.form + ' — ' + tieOut.entityName + ' (TY ' + tieOut.taxYear + ')';
-    }
-    if (badgeEl && tieOut.balanceProof) {
-      var plugText = fmtAlignedUsd(tieOut.balanceProof.plugCents);
-      badgeEl.textContent = tieOut.balanceProof.balanced ? ('Balance Proof Plug: ' + plugText + ' (Balanced)') : ('Balance Proof Plug: ' + plugText + ' (Out of Balance)');
-      badgeEl.className = tieOut.balanceProof.balanced ? 'pill pill-ok' : 'pill pill-warn';
+    if (titleEl) titleEl.textContent = 'Form ' + tieOut.form + ' — ' + tieOut.entityName + ' (TY ' + tieOut.taxYear + ')';
+    var checks = tieOut.checks || [];
+    var failed = checks.filter(function (c) { return c.applies && c.passed === false; });
+    if (badgeEl) {
+      badgeEl.textContent = failed.length ? (failed.length + ' internal check(s) out of balance') : 'Internal checks reviewed';
+      badgeEl.className = failed.length ? 'pill pill-warn' : 'pill pill-ok';
     }
     var rowsHtml = (tieOut.rows || []).map(function (r) {
-      return '<tr>'
-        + '<td style="width:20%;">' + esc(r.section) + '</td>'
-        + '<td class="mono" style="width:12%;">' + esc(r.line) + '</td>'
-        + '<td style="width:46%;">' + esc(r.label) + '</td>'
-        + '<td class="num" style="width:22%;text-align:right;font-variant-numeric:tabular-nums;">' + esc(fmtAlignedUsd(r.amountCents)) + '</td>'
-        + '</tr>';
+      return '<tr><td>' + esc(r.section) + '</td><td class="mono">' + esc(r.line) + '</td><td>' + esc(r.label) + '</td>'
+        + '<td class="num" style="text-align:right;font-variant-numeric:tabular-nums;">' + esc(fmtAlignedUsd(r.amountCents)) + '</td></tr>';
     }).join('');
-    box.innerHTML = '<table style="width:100%;table-layout:fixed;border-collapse:collapse;">'
-      + '<thead><tr>'
-      + '<th style="width:20%;text-align:left;">Schedule / Form</th>'
-      + '<th style="width:12%;text-align:left;">Line</th>'
-      + '<th style="width:46%;text-align:left;">Description</th>'
-      + '<th style="width:22%;text-align:right;">Amount</th>'
-      + '</tr></thead><tbody>' + rowsHtml + '</tbody></table>';
+    var checkHtml = checks.map(function (c) {
+      var status = !c.applies ? 'Does not apply' : (c.passed ? 'Balanced' : 'Out of balance');
+      return '<tr><td>' + esc(c.label) + '</td><td>' + esc(status) + '</td><td>' + esc(c.detail) + '</td>'
+        + '<td class="num" style="text-align:right;font-variant-numeric:tabular-nums;">' + (c.differenceCents === null ? '—' : esc(fmtAlignedUsd(c.differenceCents))) + '</td></tr>';
+    }).join('');
+    box.innerHTML = '<table style="width:100%;table-layout:fixed;border-collapse:collapse;"><thead><tr>'
+      + '<th>Schedule / Form</th><th>Line</th><th>Description</th><th style="text-align:right;">Amount</th></tr></thead><tbody>'
+      + rowsHtml + '</tbody></table><h3 style="margin-top:12px;">Internal checks</h3>'
+      + '<table style="width:100%;table-layout:fixed;border-collapse:collapse;"><thead><tr><th>Check</th><th>Result</th><th>Detail</th><th style="text-align:right;">Difference</th></tr></thead><tbody>'
+      + checkHtml + '</tbody></table>';
   }
-
-  function tieOutFromHandoffBundle(bundle) {
-    if (!bundle) return null;
-    if (bundle.form === '1040' && bundle.federal) {
-      return {
-        form: '1040',
-        taxYear: bundle.federal.taxYear,
-        entityName: (bundle.handoff && bundle.handoff.entityName) || 'Imported 1040 Client',
-        rows: [
-          { section: 'Schedule C', line: '31', label: 'Net Profit or (Loss)', amountCents: bundle.federal.scheduleCNetProfitCents },
-          { section: 'Schedule SE', line: '12', label: 'Self-Employment Tax', amountCents: bundle.federal.selfEmploymentTaxCents },
-          { section: 'Form 1040', line: '11', label: 'Adjusted Gross Income (AGI)', amountCents: bundle.federal.agiCents },
-          { section: 'Form 1040', line: '24', label: 'Total Federal Tax', amountCents: bundle.federal.totalTaxCents }
-        ],
-        balanceProof: { hasScheduleL: false, assetsCents: 0, liabilitiesAndEquityCents: 0, plugCents: 0, balanced: true }
-      };
-    }
-    if (bundle.federal) {
-      var sl = bundle.scheduleL && bundle.scheduleL.ending ? bundle.scheduleL.ending : null;
-      var plug = sl ? (sl.totalAssetsCents - sl.totalLiabilitiesAndEquityCents) : 0;
-      var rows = [
-        { section: 'Form ' + bundle.form, line: '3', label: 'Gross Profit / Total Income', amountCents: bundle.federal.grossProfitCents },
-        { section: 'Form ' + bundle.form, line: '20', label: 'Total Deductions', amountCents: bundle.federal.totalDeductionsCents },
-        { section: 'Form ' + bundle.form, line: '21', label: 'Ordinary Business Income / (Loss)', amountCents: bundle.federal.ordinaryBusinessIncomeCents }
-      ];
-      if (sl) {
-        rows.push(
-          { section: 'Schedule L', line: '15', label: 'Total Assets (12/31)', amountCents: sl.totalAssetsCents },
-          { section: 'Schedule L', line: '27', label: 'Total Liabilities & Equity (12/31)', amountCents: sl.totalLiabilitiesAndEquityCents },
-          { section: 'Schedule L', line: 'PLUG', label: 'Balance Sheet Plug (Assets - L&E)', amountCents: plug }
-        );
-      }
-      return {
-        form: bundle.form,
-        taxYear: bundle.federal.taxYear,
-        entityName: bundle.federal.entityName || 'Imported Entity',
-        rows: rows,
-        balanceProof: { hasScheduleL: !!sl, assetsCents: sl ? sl.totalAssetsCents : 0, liabilitiesAndEquityCents: sl ? sl.totalLiabilitiesAndEquityCents : 0, plugCents: plug, balanced: plug === 0 }
-      };
-    }
-    return null;
+  function crShow(data, statusEl, okText) {
+    if (data && data.tieOut) {
+      renderTieOutTable(data.tieOut);
+      if (statusEl) statusEl.textContent = okText;
+    } else if (statusEl) statusEl.textContent = (data && data.error) ? data.error : 'Request failed.';
   }
-
-  var crReturnFile = document.getElementById('cr-return-file');
-  if (crReturnFile) {
-    crReturnFile.addEventListener('change', function () {
-      var f = crReturnFile.files && crReturnFile.files[0];
-      if (!f) return;
-      f.text().then(function (txt) {
-        var area = document.getElementById('cr-payload');
-        if (area) area.value = txt;
-        try {
-          var parsed = JSON.parse(txt);
-          var sel = document.getElementById('cr-form-select');
-          if (sel && parsed && parsed.form) sel.value = parsed.form;
-        } catch (_e) { /* keep manual form select */ }
-      });
-    });
-  }
-
-  var crComputeBtn = document.getElementById('cr-compute-btn');
-  if (crComputeBtn) {
-    crComputeBtn.addEventListener('click', function () {
-      var statusEl = document.getElementById('cr-status');
-      var area = document.getElementById('cr-payload');
-      var sel = document.getElementById('cr-form-select');
-      if (!area || !area.value.trim()) {
-        if (statusEl) statusEl.textContent = 'Load a .json workpaper or paste return JSON first.';
-        return;
-      }
-      var parsed;
-      try { parsed = JSON.parse(area.value); } catch (e) {
-        if (statusEl) statusEl.textContent = 'Invalid JSON: ' + e.message;
-        return;
-      }
-      var form = (parsed && parsed.form) ? parsed.form : (sel ? sel.value : '1040');
-      var payload = (parsed && parsed.input) ? { form: form, input: parsed.input } : { form: form, input: parsed };
-      if (statusEl) statusEl.textContent = 'Computing Form ' + form + '...';
-      crApiPost('/api/client-return/compute', payload).then(function (data) {
-        if (data && data.tieOut) {
-          renderTieOutTable(data.tieOut);
-          if (statusEl) statusEl.textContent = 'Computed Form ' + data.tieOut.form + ' (' + data.tieOut.entityName + ') — Plug ' + fmtAlignedUsd(data.tieOut.balanceProof.plugCents);
-        } else if (statusEl) {
-          statusEl.textContent = (data && data.error) ? data.error : 'Compute failed.';
-        }
-      }).catch(function (err) {
-        if (statusEl) statusEl.textContent = 'Error: ' + err.message;
-      });
-    });
-  }
-
+  var crStart = document.getElementById('cr-start-btn');
+  if (crStart) crStart.addEventListener('click', function () {
+    var statusEl = document.getElementById('cr-status');
+    crApiPost('/api/return-workspace/start', {
+      form: (document.getElementById('cr-form-select') || {}).value,
+      taxYear: Number((document.getElementById('cr-year-select') || {}).value)
+    }).then(function (data) { crShow(data, statusEl, 'Return started. Open the Government Form Workstation to enter dollars.'); });
+  });
   var crHandoffBtn = document.getElementById('cr-handoff-btn');
-  if (crHandoffBtn) {
-    crHandoffBtn.addEventListener('click', function () {
-      var fileEl = document.getElementById('cr-handoff-file');
-      var statusEl = document.getElementById('cr-handoff-status');
-      var f = fileEl && fileEl.files && fileEl.files[0];
-      if (!f) {
-        if (statusEl) statusEl.textContent = 'Choose a tax-handoff.json file first.';
-        return;
-      }
-      f.text().then(function (txt) {
-        var handoff = JSON.parse(txt);
-        var formEl = document.getElementById('cr-handoff-form');
-        var stateEl = document.getElementById('cr-handoff-state');
-        if (statusEl) statusEl.textContent = 'Importing Tax Packet...';
-        return crApiPost('/api/import-handoff', {
-          handoff: handoff,
-          form: formEl ? formEl.value : '',
-          stateCode: stateEl ? stateEl.value : 'LA'
-        });
-      }).then(function (data) {
-        var t = tieOutFromHandoffBundle(data);
-        if (t) {
-          renderTieOutTable(t);
-          if (statusEl) statusEl.textContent = 'Imported Tax Packet -> Form ' + t.form + ' (TY ' + t.taxYear + ')';
-        } else if (statusEl) {
-          statusEl.textContent = (data && data.error) ? data.error : 'Tax Packet import failed.';
-        }
-      }).catch(function (err) {
-        if (statusEl) statusEl.textContent = 'Error: ' + err.message;
+  if (crHandoffBtn) crHandoffBtn.addEventListener('click', function () {
+    var fileEl = document.getElementById('cr-handoff-file');
+    var statusEl = document.getElementById('cr-handoff-status');
+    var f = fileEl && fileEl.files && fileEl.files[0];
+    if (!f) { if (statusEl) statusEl.textContent = 'Choose a tax-handoff.json file first.'; return; }
+    f.text().then(function (txt) {
+      return crApiPost('/api/return-workspace/import-handoff', {
+        handoff: JSON.parse(txt),
+        form: (document.getElementById('cr-handoff-form') || {}).value,
+        stateCode: (document.getElementById('cr-handoff-state') || {}).value
       });
+    }).then(function (data) { crShow(data, statusEl, 'Tax packet imported onto the working return.'); })
+      .catch(function (err) { if (statusEl) statusEl.textContent = 'Error: ' + err.message; });
+  });
+  var crOpen = document.getElementById('cr-open-forms');
+  if (crOpen) crOpen.addEventListener('click', function () {
+    var tab = document.querySelector('.tab[data-tab="govform"]');
+    if (tab) tab.click();
+  });
+  var crRoll = document.getElementById('cr-roll-btn');
+  if (crRoll) crRoll.addEventListener('click', function () {
+    crApiPost('/api/return-workspace/roll-forward', {}).then(function (data) {
+      crShow(data, document.getElementById('cr-status'), 'Rolled forward. Beginning balances were carried from the prior year.');
     });
+  });
+  function crReload() {
+    fetch('/api/return-workspace').then(function (r) { return r.json(); }).then(function (data) {
+      if (data && data.tieOut) renderTieOutTable(data.tieOut);
+    }).catch(function () { /* first visit has no return yet */ });
   }
+  document.querySelectorAll('.tab[data-tab="clientreturn"]').forEach(function (t) {
+    t.addEventListener('click', crReload);
+  });
+  crReload();
 `;
