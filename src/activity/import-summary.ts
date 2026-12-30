@@ -5,6 +5,7 @@ import { formatCentsAsDollars } from '../core/dollars-parse.ts';
 import type { Form1099B } from '../federal/types.ts';
 import type { WorkspaceActivity } from '../return-workspace/types.ts';
 import type { ParsedActivityFile } from './parse.ts';
+export { parseActivityCsv } from './parse.ts';
 import { isSale, saleProceeds } from './import-validation.ts';
 
 /** One imported or rejected source row shown after a CSV import. */

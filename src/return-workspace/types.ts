@@ -128,6 +128,8 @@ export interface IndividualK1 extends ScheduleK1Input {
 
 /** Individual Form 1040 working papers. */
 export interface IndividualReturnPapers {
+  readonly scheduleEQuestions?: NonNullable<Form1040Input['scheduleEQuestions']>;
+  readonly personalHeader?: NonNullable<Form1040Input['personalHeader']>;
   /** Unused net Section 1231 losses at the start of this year. Blank years remain unknown. */
   readonly section1231Losses?: readonly { readonly year: number; readonly amountCents: Cents }[];
   readonly selfEmployed?: import('./self-employed-types.ts').SelfEmployedPaper;
@@ -153,7 +155,7 @@ export interface IndividualReturnPapers {
   readonly form8582?: Form8582Input;
   readonly specialGains?: Form1040Input['specialGains'];
   readonly form6781?: Form6781Input;
-  readonly investmentAdjustments?: import('../federal/investment-adjustments.ts').InvestmentAdjustments;
+  readonly investmentAdjustments?: NonNullable<Form1040Input['investmentAdjustments']>;
   readonly otherIncomeCents: Cents;
   readonly estimatedTaxPaymentsCents: Cents;
   readonly shortTermCapitalLossCarryforwardCents: Cents;

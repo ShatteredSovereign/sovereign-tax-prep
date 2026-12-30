@@ -2,6 +2,7 @@
  * Form 1040 government-form box catalog covering every official page 1 and page 2 line.
  */
 import { form1040QbiDeductionLine, form1040SeniorDeductionLine } from '../federal/schedules-credits.ts';
+import { pendingDependentCredits } from '../federal/form1040-diagnostics.ts';
 import { sumCents } from '../core/money.ts';
 import type { Form1040Input, Form1040Result } from '../federal/types.ts';
 import {
@@ -93,6 +94,14 @@ function markIncomplete(box: GovernmentFormBox, result: Form1040Result): Governm
   const reason = result.wageReview?.box2Note;
   if (reason && ['25a', '25d', '33', '34', '35a', '37'].includes(box.line)) return { ...box, provisionalReason: reason };
   return unsupportedLine(box.line, result) ? { ...box, unsupported: true } : box;
+}
+
+function withoutDependentCredits(box: GovernmentFormBox): GovernmentFormBox {
+  if (['19', '27', '28'].includes(box.line)) return { ...box, unsupported: true, pyFlags: [] };
+  if (['20', '21', '22', '24', '24c', '32', '32c', '33', '34', '35a', '37'].includes(box.line)) {
+    return { ...box, estimate: true };
+  }
+  return box;
 }
 
 function page1IncomeSpecs(result: Form1040Result, input: Form1040Input): LineBoxSpec[] {
@@ -198,5 +207,6 @@ export function build1040Boxes(
     ...page2PaymentSpecs(result),
     ...newLines(result),
   ].map(lineBox);
-  return catalogBoxes(prior, adjustments, specs).map(box => markIncomplete(box, result));
+  const boxes = catalogBoxes(prior, adjustments, specs).map(box => markIncomplete(box, result));
+  return pendingDependentCredits(input) ? boxes.map(withoutDependentCredits) : boxes;
 }

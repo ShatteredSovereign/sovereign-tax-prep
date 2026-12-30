@@ -214,7 +214,13 @@ describe('Changelog delta and What\'s New state', () => {
       const html = await (await fetch(`${started.url}/`)).text();
       assert.ok(html.includes('id="whats-new-banner"'));
       assert.ok(html.includes("What's New"));
-      assert.ok(html.includes("['deadlines', 'esign', 'entity', 'govform', 'clientreturn', 'compute', 'package', 'whatif', 'estimates', 'worksheets', 'compliance', 'license']"));
+      const panels = ['deadlines', 'esign', 'entity', 'govform', 'clientreturn', 'compute', 'package', 'whatif', 'estimates', 'worksheets', 'compliance', 'license'];
+      const rendered = Array.from(html.matchAll(/<button [^>]*data-tab="([a-z]+)"/g), m => m[1]);
+      assert.deepEqual(rendered, panels);
+      for (const id of panels) {
+        assert.ok(html.includes(`aria-controls="panel-${id}"`));
+        assert.ok(html.includes(`id="panel-${id}"`));
+      }
       const status = await (await fetch(`${started.url}/api/whats-new`)).json() as { show: boolean };
       assert.equal(status.show, true);
       const dismissed = await fetch(`${started.url}/api/whats-new/dismiss`, { method: 'POST' });

@@ -7,6 +7,7 @@ import { additionalTaxSections } from '../workpapers/additional-tax-lines.ts';
 import { itemizedSections } from '../workpapers/schedule-a-lines.ts';
 import { SE_TAX_LINES } from '../workpapers/schedule-se-lines.ts';
 import { schedule1Workpaper } from './self-employed-client.ts';
+import { scheduleEFrame } from './schedule-e-client.ts';
 import { escapeHtml } from './brand.ts';
 
 /** One numbered IRS line rendered with a dotted leader and fillable amount box. */
@@ -168,12 +169,7 @@ function renderScheduleD(): string {
 function renderSchedulesDtoSeHtml(): string {
   return [
     renderScheduleD(),
-    sheet('schE', scheduleMast('SCHEDULE E', 'Supplemental Income and Loss', '2025'), [
-      { title: 'Part I — Income or Loss From Rental Real Estate and Royalties', lines: [L('schE', '3', 'Rents received'), L('schE', '18', 'Depreciation expense or depletion'), L('schE', '20', 'Total expenses'), L('schE', '21', 'Income or loss before passive loss limits'), L('schE', '26', 'Total rental real estate and royalty income or (loss)', true)] },
-      { title: 'Part II — Partnerships and S Corporations', lines: [L('schE', '32', 'Total partnership and S corporation income or (loss)', true)] },
-      { title: 'Part III — Estates and Trusts', lines: [L('schE', '37', 'Total estate and trust income or (loss)', true)] },
-      { title: 'Part V — Summary', lines: [L('schE', '41', 'Total income or (loss) to Schedule 1, line 5', true)] },
-    ]),
+    sheet('schE', scheduleMast('SCHEDULE E', 'Supplemental Income and Loss', '2025') + scheduleEFrame(), []),
     sheet('schF', scheduleMast('SCHEDULE F', 'Profit or Loss From Farming', '2025'), [
       { title: 'Farm Income and Expenses', lines: [L('schF', '9', 'Gross income'), L('schF', '33', 'Total expenses'), L('schF', '34', 'Net farm profit or (loss)', true)] },
     ]),

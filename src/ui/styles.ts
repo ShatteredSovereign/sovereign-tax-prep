@@ -3,6 +3,7 @@
  * Uses tabular-nums for all dollar, date, and count columns.
  */
 import { SOVEREIGN_DARK_TOKENS, SOVEREIGN_LIGHT_TOKENS } from './brand.ts';
+import { SCHEDULE_E_STYLES } from './schedule-e-client.ts';
 
 function themeVars(t: typeof SOVEREIGN_DARK_TOKENS | typeof SOVEREIGN_LIGHT_TOKENS): string {
   return [
@@ -326,5 +327,5 @@ body.govform-open .stats{display:none}
 
 /** Render the full stylesheet with Dark Obsidian default and Paper-Light toggle. */
 export function renderStylesheet(): string {
-  return `:root,[data-theme="dark"]{${themeVars(SOVEREIGN_DARK_TOKENS)}}[data-theme="light"]{${themeVars(SOVEREIGN_LIGHT_TOKENS)}}${LAYOUT_CSS}${GOVERNMENT_FORM_CSS}`;
+  return `:root,[data-theme="dark"]{${themeVars(SOVEREIGN_DARK_TOKENS)}}[data-theme="light"]{${themeVars(SOVEREIGN_LIGHT_TOKENS)}}${LAYOUT_CSS}${GOVERNMENT_FORM_CSS}${SCHEDULE_E_STYLES}`;
 }

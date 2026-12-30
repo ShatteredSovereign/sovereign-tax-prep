@@ -1,5 +1,6 @@
 /** Schedule C, Schedule E and the individual asset register share one saved workpaper view. */
 import { PASSIVE_CLIENT } from './passive-client.ts';
+import { RENTAL_FIELDS_CLIENT, rentalDetailFields, rentalIdentityFields, rentalQuestionFields } from './rental-fields.ts';
 
 type Field = (id: string, label: string) => string;
 
@@ -17,10 +18,11 @@ export function incomeSchedules(dollarField: Field, textField: Field): string {
     dollarField('rw-c-est', 'Estimated income tax payments ($)'),
     '</div><button id="rw-save-c" type="button" class="btn-accent">Save Schedule C</button><div id="rw-c-error" class="rw-error" role="alert"></div><div id="rw-c-summary"></div></article>',
     '<article class="support-sheet" data-form-sheet="wp-sche" style="display:none"><h2>Schedule E property workpaper</h2>',
+    rentalQuestionFields(), '<h3>Rental property</h3>',
     '<div class="field"><label for="rw-e-edit">Edit a property</label><select id="rw-e-edit"><option value="">New property</option></select></div>',
     '<p class="rw-help" id="rw-e-note"></p><input type="hidden" id="rw-e-id" /><div class="form-grid">',
-    textField('rw-e-addr', 'Property address'), dollarField('rw-e-rents', 'Rents received ($)'),
-    dollarField('rw-e-mort', 'Mortgage interest ($)'), dollarField('rw-e-tax', 'Taxes and insurance ($)'),
+    textField('rw-e-addr', 'Full property address'), rentalIdentityFields(textField), dollarField('rw-e-rents', 'Rents received ($)'),
+    dollarField('rw-e-mort', 'Shared bank mortgage interest ($)'), dollarField('rw-e-tax', 'Shared taxes and insurance ($)'),
     dollarField('rw-e-exp', 'Other shared expenses ($)'), dollarField('rw-e-dep', 'Depreciation already computed ($)'),
     dollarField('rw-e-direct', 'Rental-only expenses ($)'),
     dollarField('rw-e-draws', 'Owner draws and personal charges for this property ($)'),
@@ -31,7 +33,8 @@ export function incomeSchedules(dollarField: Field, textField: Field): string {
     '<div class="field"><label><input id="rw-e-passive" type="checkbox" checked /> Passive activity</label></div>',
     '<p class="rw-help">Clear Passive activity for a nonpassive year. Stays and days alone do not determine participation. Review the saved classification each year.</p>',
     '<label id="rw-e-confirm" hidden><input id="rw-e-reviewed" type="checkbox" /> I reviewed participation for this year</label>',
-    '</div><button id="rw-add-e" type="button" class="btn-accent">Save property</button><div role="alert" class="rw-error" id="rw-e-error"></div><div id="rw-e-list" class="mono"></div>',
+    '</div>', rentalDetailFields(),
+    '<button id="rw-add-e" type="button" class="btn-accent">Save property</button><div role="alert" class="rw-error" id="rw-e-error"></div><div id="rw-e-list" class="mono"></div>',
     '<h3>Portfolio draws and personal charges</h3><p>Enter the statement total for the year, including amounts assigned above. Leave it blank if unknown. Use zero to confirm none. These amounts do not reduce rental income.</p>',
     '<div class="form-grid">', dollarField('rw-e-total', 'Total across all properties ($)'),
     '<button id="rw-e-save-total" type="button">Save portfolio total</button></div>',
@@ -40,7 +43,7 @@ export function incomeSchedules(dollarField: Field, textField: Field): string {
 }
 
 /** Reopen the actual dollar workpapers. Summary rows always reflect the last saved inputs. */
-export const RENTAL_CLIENT = PASSIVE_CLIENT + `
+export const RENTAL_CLIENT = PASSIVE_CLIENT + RENTAL_FIELDS_CLIENT + `
   function rwFillDollars(prefix, fields) {
     Object.entries(fields).forEach(function (pair) {
       var el = document.getElementById('rw-' + prefix + pair[0]);
@@ -63,6 +66,7 @@ export const RENTAL_CLIENT = PASSIVE_CLIENT + `
     var pal = document.getElementById('rw-pal');
     if (pal) pal.dataset.saved = String(data.passiveActivityLossCarryforwardCents);
     rwPassiveRows(ws, true);
+    rwRentalQuestions(ws);
     rwFillDollars('e-', { total: data.rentalDrawsTotalCents });
     rwError('rw-e-total-error', '');
     var picker = document.getElementById('rw-e-edit');
@@ -78,6 +82,9 @@ export const RENTAL_CLIENT = PASSIVE_CLIENT + `
     var summary = ws.individualSummary;
     var row = summary && summary.properties.find(function (p) { return p.address === address; });
     var legacy = !property.cashExpenses && row && row.cashDeductionCents;
+    var paper = property.cashExpenses && property.rentalPaper && property.rentalPaper.year === ws.taxYear ? property.rentalPaper : null;
+    var totals = paper && paper.totals || costs;
+    rwERentalFields(ws.taxYear, paper || {});
     document.getElementById('rw-e-note').textContent = legacy
       ? 'Only a deductible total was saved. The rental-only field holds this amount. Replace it with the original costs before changing use.' : '';
     document.getElementById('rw-e-addr').value = property.propertyAddress || '';
@@ -86,8 +93,9 @@ export const RENTAL_CLIENT = PASSIVE_CLIENT + `
     document.getElementById('rw-e-evidence').value = property.participationEvidence || '';
     document.getElementById('rw-e-confirm').hidden = !property.participationReviewPending;
     document.getElementById('rw-e-reviewed').checked = false;
-    document.getElementById('rw-e-days').value = property.rentalDays == null ? '' : String(property.rentalDays);
-    document.getElementById('rw-e-personal').value = property.personalDays == null ? '' : String(property.personalDays);
+    function annual(value) { return paper || value ? value : undefined; }
+    document.getElementById('rw-e-days').value = String(annual(property.rentalDays) ?? '');
+    document.getElementById('rw-e-personal').value = String(annual(property.personalDays) ?? '');
     var passive = document.getElementById('rw-e-passive');
     var active = document.getElementById('rw-e-active');
     passive.checked = property.passiveActivity !== false;
@@ -98,8 +106,10 @@ export const RENTAL_CLIENT = PASSIVE_CLIENT + `
     };
     passive.onchange();
     rwFillDollars('e-', {
-      rents: property.rentsReceivedCents, mort: costs.mortgageInterestCents, tax: costs.taxesInsuranceCents,
-      exp: costs.sharedCents, direct: legacy || costs.directCents, draws: rwAssignedDraws(costs), dep: property.manualDepreciationCents
+      rents: paper ? paper.rentsCents : annual(property.rentsReceivedCents),
+      mort: annual(totals.mortgageInterestCents), tax: annual(totals.taxesInsuranceCents),
+      exp: annual(totals.sharedCents), direct: legacy || annual(totals.directCents),
+      draws: rwAssignedDraws(costs), dep: annual(property.manualDepreciationCents)
     });
   }
   function rwPropertyOptions(ws) {
@@ -158,9 +168,9 @@ export const RENTAL_CLIENT = PASSIVE_CLIENT + `
   function rwRentalCash(cash) {
     if (!cash) return '<p>Separate cash expense categories are unavailable for this saved total.</p>';
     return [
-      rwSavedAmount('Deductible mortgage interest', cash.mortgageInterestCents),
-      rwSavedAmount('Deductible taxes and insurance', cash.taxesInsuranceCents),
-      rwSavedAmount('Other deductible operating expenses', cash.otherCents),
+      rwSavedAmount('Rental share of mortgage interest', cash.mortgageInterestCents),
+      rwSavedAmount('Rental share of taxes and insurance', cash.taxesInsuranceCents),
+      rwSavedAmount('Other shared deductions and all rental-only costs', cash.otherCents),
       rwSavedAmount('Personal share of cash expenses', cash.personalUseCents)
     ].join('');
   }
@@ -172,12 +182,15 @@ export const RENTAL_CLIENT = PASSIVE_CLIENT + `
       var usage = (p.passiveActivity ? 'Passive' : 'Nonpassive') +
         (p.activeParticipation ? ' · Active participation' : '') +
         (p.stayCount != null ? ' · ' + p.stayCount + ' stays' : '') +
-        (p.rentalDays ? ' · ' + p.rentalDays + ' rental days · ' + (p.personalDays || 0) + ' personal days' : '');
+        (p.rentalDays != null ? ' · ' + p.rentalDays + ' rental days' : ' · Rental days unconfirmed') +
+        (p.personalDays != null ? ' · ' + p.personalDays + ' personal days' : ' · Personal days unconfirmed');
       var cash = row.cash || row.cashDeductionCents ? rwRentalCash(row.cash) : '<p>Review annual rents, expenses and participation.</p>';
+      var provisional = !p.rentalPaper || !p.rentalPaper.reviewed || p.rentalPaper.rentsCents == null || p.rentalDays == null || p.personalDays == null;
       return '<h3>' + esc(row.address) + '</h3><p>' + esc(usage) + '</p>' +
+        (provisional ? '<p>Provisional totals include only saved amounts. Review blank entries, days of use and the expense lines.</p>' : '') +
         (p.participationReviewPending ? '<p class="rw-error">Select this property, confirm this year’s participation and save.</p>' : '') +
         (p.participationEvidence ? '<p>Participation evidence · ' + esc(p.participationEvidence) + '</p>' : '') +
-        rwSavedAmount('Rents received', row.rentsCents) + cash +
+        rwDrawRow('Rents received', p.rentalPaper ? p.rentalPaper.rentsCents : row.rentsCents || undefined) + cash +
         rwDrawRow('Owner draws and personal charges', rwAssignedDraws(p.cashExpenses)) +
         rwSavedAmount('Deductible cash expenses', row.cashDeductionCents) +
         rwSavedAmount('Deductible depreciation', row.depreciationCents) +

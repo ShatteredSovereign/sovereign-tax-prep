@@ -38,6 +38,8 @@ import {
   summarizeActivityImport,
   upsertScheduleC,
   saveRentalDraws,
+  saveRentalQuestions,
+  saveIndividualIdentity,
   upsertScheduleEProperty,
 } from '../return-workspace/actions.ts';
 import { changeReturnYear, checkedReturn, loadReturnWorkspace, openSavedYear, readSavedYear, reopenReturn, saveReturnWorkspace, startSavedReturn } from '../return-workspace/store.ts';
@@ -82,9 +84,8 @@ function persist(dataDir: string, workspace: ReturnWorkspace, deps: CoreRouteDep
 }
 
 function saveIdentity(ws: ReturnWorkspace, body: Record<string, unknown>): ReturnWorkspace {
-  const fields = ws.form === '1040'
-    ? ['firstName', 'lastName', 'ssn', 'streetAddress', 'city', 'state', 'zip'].map((key) => 'individual.taxpayer.' + key).concat('individual.filingStatus')
-    : ['business.entityName', 'business.ein', ...BUSINESS_ADDRESS_FIELDS.filter((key) => Object.hasOwn(body, key))];
+  if (ws.form === '1040') return saveIndividualIdentity(ws, body);
+  const fields = ['business.entityName', 'business.ein', ...BUSINESS_ADDRESS_FIELDS.filter((key) => Object.hasOwn(body, key))];
   return fields.reduce((next, field) => {
     if (typeof body[field] !== 'string') fail('INVALID_INPUT', 'Complete the identity workpaper before saving.');
     return applyWorkspaceField(next, field, body[field]);
@@ -111,16 +112,18 @@ const ACTIONS: ReadonlyMap<string, ActionFn> = new Map<string, ActionFn>([
     nondeductible: body['nondeductible'], draws: body['draws'],
   })],
   ['rental-draws', saveRentalDraws],
+  ['rental-questions', saveRentalQuestions],
   ['schedule-e', (ws, body) => upsertScheduleEProperty(ws, {
+    rentalPaper: body['rentalPaper'],
     rentalId: body['rentalId'], stayCount: body['stayCount'], participationEvidence: body['participationEvidence'],
     participationReviewed: body['participationReviewed'],
     propertyAddress: readText(body['propertyAddress']),
     originalAddress: readText(body['originalAddress']), draws: body['draws'],
     rents: body['rents'],
     expenses: body['expenses'],
-    mortgageInterest: body['mortgageInterest'] ?? '0',
-    taxesInsurance: body['taxesInsurance'] ?? '0',
-    depreciation: body['depreciation'] ?? '0',
+    mortgageInterest: body['mortgageInterest'],
+    taxesInsurance: body['taxesInsurance'],
+    depreciation: body['depreciation'],
     passive: body['passive'] !== false,
     activeParticipation: body['activeParticipation'] !== false,
     rentalDays: body['rentalDays'], personalDays: body['personalDays'], directExpenses: body['directExpenses'],

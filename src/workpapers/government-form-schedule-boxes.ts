@@ -7,7 +7,7 @@ import { reviewSeLine, seTaxSpecs } from './schedule-se-lines.ts';
 import { additionalTaxSpecs, alignedTaxPrior, equipmentLine } from './additional-tax-lines.ts';
 import { schASpecs } from './schedule-a-lines.ts';
 import { scheduleDTotals } from '../federal/dispositions.ts';
-import { rentalShare } from '../federal/rental-assets.ts';
+import { reviewScheduleELine, scheduleESpecs } from './schedule-e-specs.ts';
 import type { Form1040Input, Form1040Result } from '../federal/types.ts';
 import {
   BOX_COMPUTED,
@@ -182,35 +182,10 @@ function employmentSpecs(result: Form1040Result, input: Form1040Input): LineBoxS
   ];
 }
 
-function supplementalK1Specs(result: Form1040Result, input: Form1040Input): LineBoxSpec[] {
-  const businesses = k1Sources(input, 'business');
-  const trusts = k1Sources(input, 'trust');
-  const trustAdjustment = result.form8582?.k1TrustAdjustmentCents ?? 0;
-  const businessAdjustment = (result.form8582?.k1AdjustmentCents ?? 0) - trustAdjustment;
-  const line32 = businesses.reduce((n, s) => n + (s.contributionCents ?? 0), businessAdjustment);
-  const line37 = trusts.reduce((n, s) => n + (s.contributionCents ?? 0), trustAdjustment);
-  return [
-    [['schE', '32'], ['Partnerships and S corporations', 'Schedule E Line 32'], line32, businesses, BOX_COMPUTED],
-    [['schE', '37'], ['Estates and trusts', 'Schedule E Line 37'], line37, trusts, BOX_COMPUTED],
-    [['schE', '41'], ['Total supplemental income or loss', 'Schedule E Line 41'], result.scheduleENetIncomeCents, rollupSource('schE-41', 'Schedule E', 'Line 41'), BOX_COMPUTED],
-  ];
-}
-
 function remainingScheduleSpecs(result: Form1040Result, input: Form1040Input): LineBoxSpec[] {
-  const rentals = input.scheduleEProperties ?? [];
-  const rent = rentals.reduce((n, p) => n + p.rentsReceivedCents, 0);
-  const register = sumDepreciation(input.fixedAssets, 'schedule-e');
-  const depreciation = rentals.reduce((n, p) => n + rentalShare(p.manualDepreciationCents ?? 0, p), register);
-  const expenses = rentals.reduce((n, p) => n + p.expensesCents, register);
-  const line26 = rent - expenses + (result.form8582?.rentalAdjustmentCents ?? 0);
   return [
     ...scheduleDSpecs(result, input),
-    [['schE', '3'], ['Rents received', 'Schedule E Line 3'], rent, rollupSource('schE-3', 'Rents', 'Line 3'), BOX_ROLLUP],
-    [['schE', '18'], ['Depreciation expense or depletion', 'Schedule E Line 18'], depreciation, rollupSource('schE-18', 'Rental depreciation', 'Line 18'), BOX_ROLLUP],
-    [['schE', '20'], ['Total expenses. Add lines 5 through 19', 'Schedule E Line 20'], expenses, rollupSource('schE-20', 'Rental expenses', 'Line 20'), BOX_ROLLUP],
-    [['schE', '21'], ['Income or loss before passive loss limits', 'Schedule E Line 21'], rent - expenses, rollupSource('schE-21', 'Rental income less expenses', 'Line 21'), BOX_ROLLUP],
-    [['schE', '26'], ['Total rental real estate and royalty income or (loss)', 'Schedule E Line 26'], line26, [src('schE-0', 'manual', 'Schedule E properties', 'Part I')], BOX_COMPUTED],
-    ...supplementalK1Specs(result, input),
+    ...scheduleESpecs(input, result),
     [['schF', '9'], ['Gross income', 'Schedule F Line 9'], input.scheduleF?.grossFarmIncomeCents ?? 0, rollupSource('schF-9', 'Farm gross', 'Line 9'), BOX_EDGE_ROLLUP],
     [['schF', '33'], ['Total expenses', 'Schedule F Line 33'], input.scheduleF?.totalFarmExpensesCents ?? 0, rollupSource('schF-33', 'Farm expenses', 'Line 33'), BOX_EDGE_ROLLUP],
     [['schF', '34'], ['Net farm profit or (loss)', 'Schedule F Line 34'], result.scheduleFNetProfitCents, [src('schF', 'manual', 'Schedule F', 'Line 34')], BOX_EDGE_ROLLUP],
@@ -235,5 +210,6 @@ export function buildScheduleBoxes(
     ...schCSpecs(result, input),
     ...remainingScheduleSpecs(result, input),
   ].map(lineBox);
-  return catalogBoxes(alignedTaxPrior(prior, result.taxYear), adjustments, specs).map(box => reviewSeLine(box, result));
+  return catalogBoxes(alignedTaxPrior(prior, result.taxYear), adjustments, specs)
+    .map(box => box.formId === 'schE' ? reviewScheduleELine(box) : reviewSeLine(box, result));
 }

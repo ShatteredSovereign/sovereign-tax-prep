@@ -11,6 +11,7 @@ import type { ReturnWorkspace } from './types.ts';
 export { mergedLots, hasDigitalAssetActivity } from './investment-income.ts';
 export { workspaceToBusinessInput } from './business-input.ts';
 export { reviewSelfEmployed };
+export { scheduleEChecks } from './schedule-e-checks.ts';
 
 /** Build Form 1040 engine input from the working return. */
 export function workspaceToForm1040Input(workspace: ReturnWorkspace): Form1040Input {
@@ -21,6 +22,8 @@ export function workspaceToForm1040Input(workspace: ReturnWorkspace): Form1040In
     filingStatus: papers.filingStatus,
     filingMode: papers.filingMode,
     taxpayer: papers.taxpayer,
+    ...(papers.scheduleEQuestions ? { scheduleEQuestions: papers.scheduleEQuestions } : {}),
+    ...(papers.personalHeader ? { personalHeader: papers.personalHeader } : {}),
     ...(papers.spouse !== undefined ? { spouse: papers.spouse } : {}),
     w2s: papers.w2s.map(wageInput),
     ...investmentIncome(workspace),

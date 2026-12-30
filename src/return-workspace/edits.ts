@@ -2,9 +2,9 @@
  * Apply ordinary dollar and identity edits from the form screens onto the working return.
  */
 import { editSale, type DispositionDollarInput } from './sale-edits.ts';
-import { rentalKey, rentalShare, validateRentalUse } from '../federal/rental-assets.ts';
+import { rentalKey } from '../federal/rental-assets.ts';
 import { sumCents } from '../core/money.ts';
-import { allocateRentalCash } from './rental-expenses.ts';
+import { propertyAmounts, rentalDollars, rentalQuestions, type PropertyInput } from './rental-entry.ts';
 import { editRegister, type AssetDollarInput } from './asset-edits.ts';
 import { fail } from '../core/errors.ts';
 import { parseDollarAmountToCents } from '../core/dollars-parse.ts';
@@ -144,70 +144,22 @@ export function upsertScheduleC(workspace: ReturnWorkspace, input: {
 
 type ScheduleEPropertyInput = ReturnWorkspace['individual']['scheduleEProperties'][number];
 
-interface PropertyInput {
-  readonly originalAddress?: unknown;
-  readonly rentalId?: unknown;
-  readonly stayCount?: unknown;
-  readonly participationEvidence?: unknown;
-  readonly participationReviewed?: unknown;
-  readonly propertyAddress: string;
-  readonly rents: unknown;
-  readonly expenses: unknown;
-  readonly mortgageInterest?: unknown;
-  readonly taxesInsurance?: unknown;
-  readonly depreciation?: unknown;
-  readonly passive: boolean;
-  readonly activeParticipation?: boolean;
-  readonly rentalDays?: unknown;
-  readonly personalDays?: unknown;
-  readonly directExpenses?: unknown;
-  readonly draws?: unknown;
-}
-
-function dayCount(value: unknown) {
-  if (value === undefined || (typeof value === 'string' && !value.trim())) return undefined;
-  if (typeof value === 'number') return value;
-  if (typeof value === 'string' && /^\d+$/.test(value.trim())) return Number(value);
-  fail('INVALID_INPUT', 'Enter days and stays as whole numbers.');
-}
-
-/** Net owner transfers are memo amounts. Personal-use costs are reconciled independently. */
-function rentalDraws(value: unknown) {
-  if (value === undefined || (typeof value === 'string' && !value.trim())) return undefined;
-  if (value === null || (typeof value === 'string' && !/\d/.test(value))) fail('INVALID_INPUT', 'Enter a draw amount, zero, or leave it blank.');
-  return parseDollarAmountToCents(value, 'owner draws and personal charges');
+/** Save A and B once for the entire return, without editing the selected property. */
+export function saveRentalQuestions(workspace: ReturnWorkspace, body: { readonly required1099?: unknown; readonly filed1099?: unknown }): ReturnWorkspace {
+  if (workspace.form !== '1040' || typeof body.required1099 !== 'string' || typeof body.filed1099 !== 'string') {
+    fail('INVALID_INPUT', 'Review questions A and B on Schedule E.');
+  }
+  const scheduleEQuestions = rentalQuestions(body.required1099, body.filed1099);
+  const individual = { ...workspace.individual, scheduleEQuestions };
+  return stamp({ ...workspace, individual }, 'edit', 'Schedule E questions A and B');
 }
 
 /** Save the inclusive annual statement amount without applying it to rental expenses. */
 export function saveRentalDraws(workspace: ReturnWorkspace, body: { readonly total?: unknown }): ReturnWorkspace {
   if (workspace.form !== '1040' || typeof body['total'] !== 'string') fail('INVALID_INPUT', 'Enter the total on Schedule E.');
-  const rentalDrawsTotalCents = rentalDraws(body['total']);
+  const rentalDrawsTotalCents = rentalDollars(body['total'], 'owner draws and personal charges');
   const individual = { ...workspace.individual, rentalDrawsTotalCents };
   return stamp({ ...workspace, individual }, 'edit', 'Schedule E portfolio draws');
-}
-
-function propertyAmounts(input: PropertyInput, year: number): ScheduleEPropertyInput {
-  const draws = rentalDraws(input.draws);
-  const usage = { rentalDays: dayCount(input.rentalDays) ?? 0, personalDays: dayCount(input.personalDays) ?? 0, stayCount: dayCount(input.stayCount) };
-  validateRentalUse(usage, year);
-  const manualDepreciationCents = parseDollarAmountToCents(input.depreciation, 'depreciation');
-  const cashExpenses = {
-    sharedCents: parseDollarAmountToCents(input.expenses, 'shared expenses'),
-    mortgageInterestCents: parseDollarAmountToCents(input.mortgageInterest, 'mortgage interest'),
-    taxesInsuranceCents: parseDollarAmountToCents(input.taxesInsurance, 'taxes and insurance'),
-    directCents: parseDollarAmountToCents(input.directExpenses, 'rental-only expenses'),
-    drawsCents: draws ?? 0, drawsEntered: draws !== undefined,
-  };
-  const cash = allocateRentalCash(cashExpenses, usage);
-  return {
-    propertyAddress: sanitizeText(input.propertyAddress),
-    rentsReceivedCents: parseDollarAmountToCents(input.rents, 'rents'),
-    expensesCents: sumCents([cash.deductibleCents, rentalShare(manualDepreciationCents, usage)]),
-    ...usage, manualDepreciationCents, cashExpenses,
-    participationEvidence: sanitizeText(readText(input.participationEvidence)) || undefined,
-    passiveActivity: input.passive,
-    activeParticipation: input.passive && (input.activeParticipation ?? true),
-  };
 }
 
 function priorRentalFields(previous: ScheduleEPropertyInput | undefined, reviewed: unknown) {
@@ -243,20 +195,35 @@ function propertyIndex(rows: readonly ScheduleEPropertyInput[], original: unknow
   return index;
 }
 
-/** Keep the property order and its linked register entries when correcting an address. */
-export function upsertScheduleEProperty(workspace: ReturnWorkspace, input: PropertyInput): ReturnWorkspace {
-  const next = propertyAmounts(input, workspace.taxYear);
-  const rows = [...workspace.individual.scheduleEProperties];
-  const index = propertyIndex(rows, input.originalAddress, next.propertyAddress);
-  const old = rows[index]?.propertyAddress;
-  rows[index < 0 ? rows.length : index] = linkProperty(workspace, next, input, index);
-  const assets = workspace.assets.map(asset => {
+function requirePriorPaper(saved: ScheduleEPropertyInput | undefined, input: PropertyInput) {
+  const prior = saved?.rentalPaper;
+  if (!prior || input.rentalPaper !== undefined) return;
+  if (prior.qjv !== undefined || [prior.address, prior.propertyType, prior.reviewed, prior.items.length].some(Boolean)) {
+    fail('INVALID_INPUT', 'Reopen the saved property and include its annual details.');
+  }
+}
+
+function linkedPropertyAssets(workspace: ReturnWorkspace, old: string | undefined, next: ScheduleEPropertyInput) {
+  return workspace.assets.map(asset => {
     if (asset.activity !== 'schedule-e' || asset.propertyId !== old) return asset;
     if (next.manualDepreciationCents && !asset.deferDepreciation) {
       fail('INVALID_INPUT', 'Leave depreciation blank for a property with registered depreciation.');
     }
     return { ...asset, propertyId: next.propertyAddress };
   });
+}
+
+/** Keep the property order and its linked register entries when correcting an address. */
+export function upsertScheduleEProperty(workspace: ReturnWorkspace, input: PropertyInput): ReturnWorkspace {
+  // Legacy callers can store aggregate rental figures alongside an entity's working papers.
+  if (workspace.form !== '1040' && input.rentalPaper !== undefined) fail('INVALID_INPUT', 'Open a 1040 to edit annual Schedule E details.');
+  const next = propertyAmounts(input, workspace.taxYear);
+  const rows = [...workspace.individual.scheduleEProperties];
+  const index = propertyIndex(rows, input.originalAddress, next.propertyAddress);
+  requirePriorPaper(rows[index], input);
+  const old = rows[index]?.propertyAddress;
+  rows[index < 0 ? rows.length : index] = linkProperty(workspace, next, input, index);
+  const assets = linkedPropertyAssets(workspace, old, next);
   return stamp({
     ...workspace, assets,
     individual: { ...workspace.individual, scheduleEProperties: rows },

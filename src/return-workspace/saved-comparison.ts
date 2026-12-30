@@ -6,6 +6,7 @@ import { withPriorRows } from '../workpapers/prior-rows.ts';
 import type { GovernmentFormBox as Box } from '../workpapers/types.ts';
 import { buildLiveGovernmentFormWorkstation } from './live-workstation.ts';
 import { readSavedYear } from './store.ts';
+import { priorScheduleE } from './schedule-e-prior.ts';
 import type { ReturnWorkspace } from './types.ts';
 
 type Sheet = ReturnType<typeof buildLiveGovernmentFormWorkstation>;
@@ -36,11 +37,17 @@ function concept(box: Box, year: ReturnWorkspace['taxYear']): string {
   return box.boxId + '|' + box.label;
 }
 
+function comparisonFlags(box: Box, prior: Box) {
+  if (box.unsupported || box.notApplicable) return [];
+  if (box.formId === 'schE' && (box.estimate || prior.estimate)) return [];
+  return pyVarianceFlags(prior.columns.finalCents, box.columns.finalCents);
+}
+
 function matchedBox(box: Box, prior: Box | undefined): Box {
   // Schedule L's left column is its own opening balance, even when the prior closing differs.
   if (!prior || prior.unsupported || prior.notApplicable || BALANCES.has(box.formId)) return box;
   const pyCents = prior.columns.finalCents;
-  return { ...box, priorEstimate: prior.estimate, columns: { ...box.columns, pyCents }, pyFlags: box.unsupported || box.notApplicable ? [] : pyVarianceFlags(pyCents, box.columns.finalCents) };
+  return { ...box, priorEstimate: prior.estimate, columns: { ...box.columns, pyCents }, pyFlags: comparisonFlags(box, prior) };
 }
 
 function priorStatus(row: Box | undefined) {
@@ -49,13 +56,17 @@ function priorStatus(row: Box | undefined) {
   return { line: row.line, amount, skipped: row.notApplicable, unsupported: row.unsupported, pending: row.pending, estimate: row.estimate };
 }
 
-function compareSheets(now: Sheet, before: Sheet, current: ReturnWorkspace, link: { ownerLinked: boolean; priorYear: ReturnWorkspace['taxYear'] }) {
-  const { priorYear, ownerLinked } = link;
+function compareSheets(now: Sheet, before: Sheet, current: ReturnWorkspace, link: { ownerLinked: boolean; saved: ReturnWorkspace }) {
+  const { saved, ownerLinked } = link;
+  const priorYear = saved.taxYear;
+  const scheduleE = priorScheduleE(current.individual, saved.individual, before.boxes);
   const prior = new Map(before.boxes.filter(b => ownerLinked || !OWNER_FORMS.has(b.formId))
     .map(b => [concept(b, priorYear), b]));
   const aligned = alignedTaxPrior(Object.fromEntries(before.boxes.map(b => [b.boxId, b])), current.taxYear);
-  const lines = now.boxes.map(b => ['sch2', 'f8959', 'schA', 'f4797'].includes(b.formId)
-    ? aligned[b.boxId] : prior.get(concept(b, current.taxYear)));
+  const lines = now.boxes.map(b => {
+    if (b.formId === 'schE') return scheduleE(b.line);
+    return ['sch2', 'f8959', 'schA', 'f4797'].includes(b.formId) ? aligned[b.boxId] : prior.get(concept(b, current.taxYear));
+  });
   const boxes = now.boxes.map((box, index) => matchedBox(box, lines[index]));
   // Prior totals belong to the line, not to the first of several current payers.
   const comparison = Object.fromEntries(boxes.map((box, index) => [box.boxId, priorStatus(lines[index])]));
@@ -81,7 +92,7 @@ export function savedYearWorkstation(dataDir: string, current: ReturnWorkspace) 
     const saved = readSavedYear(dataDir, current, year);
     const { before, ownerLinked } = selectedPrior(current, saved);
     if (!before.boxes.length || !saved.live) return unavailable('The prior return needs review before comparison.');
-    return compareSheets(now, before, current, { priorYear: saved.taxYear, ownerLinked });
+    return compareSheets(now, before, current, { saved, ownerLinked });
   } catch (error: unknown) {
     if (!(error instanceof Error)) throw error;
     return unavailable('Cannot verify the saved ' + String(year) + ' return. Check the saved year before comparing.');

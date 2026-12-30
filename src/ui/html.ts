@@ -9,7 +9,7 @@ import {
   escapeHtml,
   renderSovereignEmblemSvg,
 } from './brand.ts';
-import { renderClientScript } from './client-script.ts';
+import { renderClientScript, renderWorkstationTabs } from './client-script.ts';
 import { renderStylesheet } from './styles.ts';
 import { renderClientReturnPanelHtml, renderGovernmentFormPanelHtml, renderPlanningPanelsHtml, renderWorksheetsPanelHtml } from './worksheet-panel.ts';
 import { workspaceDate, type WorkspaceSnapshot } from './workspace-store.ts';
@@ -115,20 +115,7 @@ export function renderWebUiHtml(
     renderWhatsNewBanner(whatsNew),
     termsBanner(terms),
     workspace.stats,
-    '<nav class="tabs" role="tablist">',
-    '<button type="button" class="tab active" data-tab="deadlines">Busy-Season Deadline Board</button>',
-    '<button type="button" class="tab" data-tab="esign">Form 8879 &amp; E-Sign Packets</button>',
-    '<button type="button" class="tab" data-tab="entity">Entity Profile</button>',
-    '<button type="button" class="tab" data-tab="govform">Government Form Workstation</button>',
-    '<button type="button" class="tab" data-tab="clientreturn">Return Setup &amp; Tax Packet</button>',
-    '<button type="button" class="tab" data-tab="compute">Quick Compute (1040 + State)</button>',
-    '<button type="button" class="tab" data-tab="package">Delivery Package</button>',
-    '<button type="button" class="tab" data-tab="whatif">What-If Tax Planning</button>',
-    '<button type="button" class="tab" data-tab="estimates">Quarterly Estimates</button>',
-    '<button type="button" class="tab" data-tab="worksheets">Glass-Box Worksheets &amp; Overrides</button>',
-    '<button type="button" class="tab" data-tab="compliance">Compliance &amp; §7216</button>',
-    '<button type="button" class="tab" data-tab="license">License &amp; Updates</button>',
-    '</nav>',
+    renderWorkstationTabs(),
     workspace.deadlines,
     workspace.packets,
     renderEntityProfilePanelHtml(),

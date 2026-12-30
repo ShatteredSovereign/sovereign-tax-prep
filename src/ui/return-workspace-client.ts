@@ -216,7 +216,7 @@ export const RETURN_WORKSPACE_CLIENT_SCRIPT = IDENTITY_CLIENT + ASSET_CLIENT + B
       .then(function (data) { rwRefresh(data, 'rw-e-total-error'); });
   });
   rwBind('rw-add-e', function () {
-    rwPost('/api/return-workspace/action', { action: 'schedule-e', originalAddress: rwVal('rw-e-edit'), draws: rwVal('rw-e-draws'), propertyAddress: rwVal('rw-e-addr'), rents: rwVal('rw-e-rents'), expenses: rwVal('rw-e-exp'), mortgageInterest: rwVal('rw-e-mort'), taxesInsurance: rwVal('rw-e-tax'), depreciation: rwVal('rw-e-dep'), passive: rwChecked('rw-e-passive'), activeParticipation: rwChecked('rw-e-active'),
+    rwPost('/api/return-workspace/action', { action: 'schedule-e', rentalPaper: rwRentalPaper(), originalAddress: rwVal('rw-e-edit'), draws: rwVal('rw-e-draws'), propertyAddress: rwVal('rw-e-addr'), rents: rwVal('rw-e-rents'), expenses: rwVal('rw-e-exp'), mortgageInterest: rwVal('rw-e-mort'), taxesInsurance: rwVal('rw-e-tax'), depreciation: rwVal('rw-e-dep'), passive: rwChecked('rw-e-passive'), activeParticipation: rwChecked('rw-e-active'),
           rentalId: rwVal('rw-e-id'), stayCount: rwVal('rw-e-stays'), participationEvidence: rwVal('rw-e-evidence'),
           participationReviewed: rwChecked('rw-e-reviewed'),
           rentalDays: rwVal('rw-e-days'), personalDays: rwVal('rw-e-personal'), directExpenses: rwVal('rw-e-direct') }).then(function (data) { rwRefresh(data, 'rw-e-error'); });

@@ -18,6 +18,9 @@ export interface ScheduleK1Input {
   readonly entityEin: string;
   readonly entityType: '1120-S' | '1065' | '1041';
   readonly shareholderDistribution?: ShareholderDistribution;
+  /** Older records mapped blank fields to zero. Only an explicit entry confirms zero. */
+  readonly ordinaryReported?: boolean;
+  readonly rentalReported?: boolean;
   readonly ordinaryBusinessIncomeCents: Cents;
   readonly netRentalIncomeCents?: Cents;
   readonly shortTermGainCents?: Cents;
@@ -93,3 +96,5 @@ export interface SecurityPositions {
   readonly openSecurityLots?: readonly OpenSecurityLotInput[];
   readonly retirementSales?: readonly RetirementSale[];
 }
+
+export type { InvestmentAdjustments } from './investment-adjustments.ts';

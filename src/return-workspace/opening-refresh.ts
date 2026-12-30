@@ -54,6 +54,7 @@ function identityCorrection(saved: ReturnWorkspace, fresh: ReturnWorkspace, old:
   };
   const fields = Object.keys(labels) as (keyof typeof labels)[];
   const changes = fields.filter(field => taxpayer[field] !== revised[field]).map(field => labels[field]);
+  if (openingDigest(taxpayer.mailing ?? {}) !== openingDigest(revised.mailing ?? {})) changes.push('apartment or foreign address');
   if (!changes.length) fail('INVALID_INPUT', 'Review unrecognized changes to the taxpayer record.');
   return { taxpayer: revised, description: 'Update taxpayer ' + changes.join(', ') + ' from the prior year.' };
 }

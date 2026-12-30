@@ -28,6 +28,13 @@ export interface RentalAllocation {
   readonly suspendedCents: Cents;
 }
 
+/** A current K-1 activity keeps its share of the actual Part VII suspension. */
+export interface K1Allocation {
+  readonly issuerIndex: number;
+  readonly rental: boolean;
+  readonly suspendedCents: Cents;
+}
+
 /** Prepared Form 8582 including losses eligible for review as active rentals next year. */
 export interface Form8582Result {
   readonly activeRentals: PassiveGroup;
@@ -51,7 +58,55 @@ export interface Form8582Result {
   readonly k1RentalAdjustmentCents: Cents;
   readonly k1TrustAdjustmentCents: Cents;
   readonly k1CarryforwardCents: Cents;
+  readonly k1Allocations: readonly K1Allocation[];
+  /** Prior amounts released without enough information to select a property or issuer. */
+  readonly unlinkedAdjustmentCents: Cents;
   readonly rentalCarryovers: readonly RentalCarryover[];
   readonly rentalAllocations: readonly RentalAllocation[];
   readonly unassignedPriorCents: Cents;
 }
+
+/** Type `ScheduleEPropertyInput`. */
+export interface ScheduleEPropertyInput {
+  readonly rentalPaper?: import('./rental-paper.ts').RentalPaper;
+  /** Stable across address corrections and annual rollover. */
+  readonly rentalId?: string;
+  readonly participationReviewPending?: boolean;
+  readonly stayCount?: number;
+  readonly participationEvidence?: string;
+  readonly rentalDays?: number;
+  readonly personalDays?: number;
+  readonly manualDepreciationCents?: Cents;
+  /** Full cash amounts before personal-use allocation, excluding depreciation. */
+  readonly cashExpenses?: {
+    readonly mortgageInterestCents: Cents;
+    readonly taxesInsuranceCents: Cents;
+    readonly sharedCents: Cents;
+    readonly directCents: Cents;
+    /** Older zeroes may have come from a blank input. Only explicit entries confirm zero. */
+    readonly drawsEntered?: boolean;
+    readonly drawsCents: Cents;
+  };
+  readonly propertyAddress: string;
+  readonly rentsReceivedCents: Cents;
+  readonly expensesCents: Cents;
+  /** When true, the rental is a passive activity subject to Form 8582. */
+  readonly passiveActivity?: boolean;
+  /** Active participation in rental real estate; defaults to true when the rental is passive. */
+  readonly activeParticipation?: boolean;
+  /** Included in total prior suspended losses. Participation in the loss year must be supported. */
+  readonly priorActiveRentalLossCents?: Cents;
+  /** Suspended losses incurred without qualifying active participation. */
+  readonly priorOtherRentalLossCents?: Cents;
+}
+
+/** Form 8582 optional overrides. */
+export interface Form8582Input {
+  readonly priorYearSuspendedLossCents?: Cents;
+  /** Part II K-1 portion of the prior total. The rest belongs to directly held rentals. */
+  readonly priorK1LossCents?: Cents;
+  readonly magiCents?: Cents;
+  readonly marriedFilingSeparatelyLivedApart?: boolean;
+}
+
+export type { RentalQuestions } from './rental-paper.ts';

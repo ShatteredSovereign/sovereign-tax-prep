@@ -6,6 +6,7 @@ import { computeForm1040 } from '../federal/form1040.ts';
 import type { Form1040Input } from '../federal/types.ts';
 import { buildForm1116Reconciliation } from './form-1116-table.ts';
 import { buildWorkstationBoxes } from './government-form-boxes.ts';
+import { scheduleEDisplay } from './schedule-e-activity.ts';
 import { sourceViews, workpaperForBox } from './government-form-views.ts';
 import { computeOilGasLos } from './oil-gas.ts';
 import { buildReturnFace } from './return-face.ts';
@@ -70,6 +71,7 @@ export function buildGovernmentFormWorkstation(input: WorkstationBuildInput): Go
     taxYear: input.current.taxYear,
     priorTaxYear: input.current.taxYear - 1,
     forms: FORM_ORDER,
+    scheduleE: scheduleEDisplay(input.current, result),
     boxes,
     workpapers,
     sources: sourceViews(input.current, input.oilGas, input.form1116Lines),

@@ -1,8 +1,7 @@
 /**
  * Working-return actions used by the local UI routes.
  */
-import { parseActivityCsv } from '../activity/parse.ts';
-import { summarizeActivityImport } from '../activity/import-summary.ts';
+import { parseActivityCsv, summarizeActivityImport } from '../activity/import-summary.ts';
 import {
   addAsset,
   addDisposition,
@@ -13,6 +12,7 @@ import {
   readText,
   upsertScheduleC,
   saveRentalDraws,
+  saveRentalQuestions,
   upsertScheduleEProperty,
 } from './edits.ts';
 import { applyOpeningRefresh, previewOpeningRefresh } from './opening-refresh.ts';
@@ -28,6 +28,8 @@ import {
   saveSupportAmounts,
 } from './more-edits.ts';
 import { applyPriorYearTakeover, rollForwardWorkspace } from './rollover.ts';
+
+export { saveIndividualIdentity } from './individual-identity.ts';
 
 export {
   addAsset,
@@ -59,6 +61,7 @@ export {
   summarizeActivityImport,
   upsertScheduleC,
   saveRentalDraws,
+  saveRentalQuestions,
   upsertScheduleEProperty,
   workspaceReview,
 };

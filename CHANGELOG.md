@@ -8,6 +8,9 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Keep unreviewed Form 1040 declarations blank. Record joint mailing details and dependent rows, with separate credit review.
+- Enter rental costs by Schedule E line, keep direct costs separate and compare matching prior properties and issuers. Identify partial totals and unresolved releases.
+- Open the selected work area from Return Setup or Quick Jump. Show counts for automatic checks and scope the navigator to the active return.
 - Manage local deadline engagements, document requests and estimated extension balances. Track historical extensions separately from saved drafts.
 - Compare local packets to their saved text. Show signer status separately from filing authorization and withhold sensitive fields from the board.
 - Preview disclosure and use documents, record existing paper consent evidence, check recipient and purpose, and revoke by client.

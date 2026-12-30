@@ -113,6 +113,8 @@ function k1Record(body: Entry, entryId: string, prior?: IndividualK1): Individua
     shareholderDistribution: distribution(body, prior),
     passiveActivity: classification(body['businessActivity']),
     rentalPassiveActivity: classification(body['rentalActivity']),
+    ordinaryReported: read(body, 'ordinary').length > 0,
+    rentalReported: read(body, 'rents').length > 0,
     ordinaryBusinessIncomeCents: amount(body, 'ordinary', 'Ordinary business income', true),
     netRentalIncomeCents: amount(body, 'rents', 'Net rental income', true),
     qbiEligibleCents: amount(body, 'qbi', 'Qualified business income', true),

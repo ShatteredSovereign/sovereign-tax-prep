@@ -1,6 +1,8 @@
 /**
  * Government Form workstation load, paint, and chrome bindings.
  */
+import { yearControls } from './comparison-client.ts';
+
 const GF_MAP_JS = `
   var gfStatementVersion = 0;
   function gfClearMappings() {
@@ -62,8 +64,9 @@ export const GF_LOAD_JS = GF_MAP_JS + `
   function gfPaint() {
     if (!gfState.data) return;
     gfFillIdentity();
+    gfScheduleE();
     gfFillAmounts();
-    gfShowForm(gfState.formId);
+    gfShowForm(gfState.formId, true);
     gfRender1116();
     gfRenderLos();
     gfRenderQueue();
@@ -74,9 +77,6 @@ export const GF_LOAD_JS = GF_MAP_JS + `
     if (gfState.data.tieOut && typeof rwPaintTieOut === 'function') rwPaintTieOut(gfState.data.tieOut);
     if (gfState.data.workspace && typeof rwPaintLists === 'function') rwPaintLists(gfState.data.workspace);
     if (typeof gfPaint8949 === 'function') gfPaint8949();
-    var openForm = gfState.data.returnForm === '1120-S' ? 'f1120s' : gfState.data.returnForm === '1065' ? 'f1065' : gfState.formId;
-    if (gfState.data.returnForm && gfState.formId === '1040' && gfState.data.returnForm !== '1040') gfShowForm(openForm);
-    else if (typeof gfPaintNav === 'function') gfPaintNav();
     var comparison = document.getElementById('gf-compare');
     if (comparison && !comparison.classList.contains('hidden')) gfRenderCompare();
   }
@@ -142,7 +142,7 @@ export const GF_LOAD_JS = GF_MAP_JS + `
     gfPauseDetached(true);
     gfPendingReturn = '';
     gfClearReturnViews({ liveReturn: true });
-    gfState.data = null;
+    gfState.data = null; gfLookup = null;
     gfWorkstationStatus('Unable to verify the return. Reopen it from Client Return.');
   }
   function gfLoad(expectedWorkspace) {
@@ -154,7 +154,7 @@ export const GF_LOAD_JS = GF_MAP_JS + `
     var previous = gfState.data;
     if (expected && expected !== gfContext(gfState.data)) {
       gfClearReturnViews({ liveReturn: true });
-      gfState.data = null;
+      gfState.data = null; gfLookup = null;
       gfWorkstationStatus('Opening return…');
     }
     return gfPost('/api/govform/workstation', {}).then(function (data) {
@@ -166,7 +166,7 @@ export const GF_LOAD_JS = GF_MAP_JS + `
       if (gfContext(previous) !== gfContext(data)) {
         if (data.workspace && (!previous || !previous.workspace ||
             previous.workspace.returnId !== data.workspace.returnId || previous.returnForm !== data.returnForm)) {
-          gfState.formId = data.returnForm === '1120-S' ? 'f1120s' : data.returnForm === '1065' ? 'f1065' : '1040';
+          gfState.formId = gfOpening(data.returnForm || data.workspace.form);
         }
         gfClearReturnViews(data);
       }
@@ -244,15 +244,10 @@ export const GF_LOAD_JS = GF_MAP_JS + `
     var tok = document.getElementById('gf-tokenize'); if (tok) tok.addEventListener('click', gfTokenize);
     var sav = document.getElementById('gf-save-template'); if (sav) sav.addEventListener('click', gfSaveTemplate);
     document.querySelectorAll('.tab[data-tab="govform"]').forEach(function (t) {
-      t.addEventListener('click', function () { document.body.classList.add('govform-open'); gfLoad(); });
-    });
-    document.querySelectorAll('.tab[data-tab]').forEach(function (t) {
-      t.addEventListener('click', function () {
-        if (t.getAttribute('data-tab') !== 'govform') document.body.classList.remove('govform-open');
-      });
+      t.addEventListener('click', function () { gfLoad(); });
     });
     gfBindAmountBoxes();
-    gfShowForm('1040');
+    gfShowForm('1040', true);
     if (typeof window !== 'undefined' && window.addEventListener) {
       window.addEventListener('message', gfDetachedReady);
       window.addEventListener('pagehide', function () { gfPauseDetached(true); });
@@ -271,26 +266,21 @@ export function governmentFormLoadScript(): string {
   return GF_LOAD_JS;
 }
 
-const SHARED_FORMS = new Set(['f4562', 'f4797', 'wp-identity', 'wp-4562', 'wp-4797', 'wp-takeover', 'wp-tieout', 'cpa-queue']);
+export { formBelongsToReturn, defaultFormForReturn } from './form-navigation.ts';
 
-function businessFormOwner(formId: string): string | null {
-  if (formId.startsWith('f1120s') || formId === 'f7203' || formId === 'f1125e') return '1120-S';
-  if (formId.startsWith('f1065') || formId === 'partnerBasis') return '1065';
-  return null;
-}
-
-/** True when a form id belongs on the open return. */
-export function formBelongsToReturn(formId: string, returnForm: string): boolean {
-  if (formId === 'wp-officers') return returnForm === '1120-S';
-  if (SHARED_FORMS.has(formId) || formId.startsWith('wp-')) return true;
-  const owner = businessFormOwner(formId);
-  if (owner !== null) return owner === returnForm;
-  return returnForm === '1040';
-}
-
-/** Default form opened for a return type. */
-export function defaultFormForReturn(returnForm: string): string {
-  if (returnForm === '1120-S') return 'f1120s';
-  if (returnForm === '1065') return 'f1065';
-  return '1040';
+/** Keep the controls together with their workstation event bindings. */
+export function toolbar(): string {
+  return [
+    '<div class="gov-toolbar">',
+    '<div class="gov-title" id="gf-form-title">Form 1040</div>',
+    yearControls(),
+    '<button id="gf-split-btn" type="button" class="btn-sm">Split Pane</button>',
+    '<button id="gf-popout-form" type="button" class="btn-sm">Pop-out Form</button>',
+    '<button id="gf-popout-wp" type="button" class="btn-sm">Pop-out Workpaper</button>',
+    '<button id="gf-popout-src" type="button" class="btn-sm">Pop-out Source</button>',
+    '<button id="gf-export-xlsx" type="button" class="btn-accent btn-sm">Export Workpaper Binder (.xlsx)</button>',
+    '<span id="gf-action-status" role="alert"></span><span id="gf-review-badge" class="pill">Override review: clear</span>',
+    '<select id="gf-form" class="hidden" aria-label="Government form"></select>',
+    '</div>',
+  ].join('');
 }

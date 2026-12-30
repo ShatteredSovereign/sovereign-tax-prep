@@ -2,8 +2,12 @@
  * Browser script for the Government Form workstation, split-pane drill-down,
  * linked detached views, PY compare, Form 1116, mapping, and LOS.
  */
+import { GF_SIDE_JS } from './government-form-panel.ts';
+import { FORM_NAV_CLIENT } from './form-navigation.ts';
+import { SCHEDULE_E_CLIENT } from './schedule-e-client.ts';
 import { COMPARISON_CLIENT } from './comparison-client.ts';
 import { FORM_YEAR_CLIENT } from './irs-form-1040-html.ts';
+import { PERSONAL_FACE_CLIENT } from './irs-personal-header.ts';
 import { DETACHED_CLIENT } from './government-form-pages.ts';
 import { WORKPAPER_CLIENT } from './government-workpaper-client.ts';
 
@@ -55,66 +59,12 @@ const GF_IRS_JS = `
   function gfShowPy() {
     return !!(document.getElementById('gf-py-toggle') || {}).checked;
   }
-  function gfFindBox(boxId) {
-    return ((gfState.data && gfState.data.boxes) || []).filter(function (b) { return b.boxId === boxId; })[0];
-  }
   function gfSetText(id, value) {
     var el = document.getElementById(id);
     if (el) el.textContent = value == null ? '' : String(value);
   }
   function gfCheckHtml(on, label) {
     return '<span class="irs-check"><span class="irs-box' + (on ? ' on' : '') + '">' + (on ? 'X' : '') + '</span>' + esc(label) + '</span>';
-  }
-  function gfFillNames(face) {
-    var t = face.taxpayer || {};
-    var s = face.spouse || {};
-    gfSetText('irs-first-name', t.firstName);
-    gfSetText('irs-last-name', t.lastName);
-    gfSetText('irs-ssn', t.ssn);
-    gfSetText('irs-spouse-first', s.firstName || '');
-    gfSetText('irs-spouse-last', s.lastName || '');
-    gfSetText('irs-spouse-ssn', s.ssn || '');
-    gfSetText('irs-street', t.streetAddress);
-    gfSetText('irs-city', t.city);
-    gfSetText('irs-state', t.state);
-    gfSetText('irs-zip', t.zip);
-  }
-  function gfFillStatus(face) {
-    var fs = face.filingStatus;
-    var map = { single: 'irs-fs-single', mfj: 'irs-fs-mfj', mfs: 'irs-fs-mfs', hoh: 'irs-fs-hoh', qss: 'irs-fs-qss' };
-    var labels = { single: 'Single', mfj: 'Married filing jointly', mfs: 'Married filing separately (MFS)', hoh: 'Head of household (HOH)', qss: 'Qualifying surviving spouse (QSS)' };
-    Object.keys(map).forEach(function (k) {
-      var el = document.getElementById(map[k]);
-      if (el) el.innerHTML = gfCheckHtml(fs === k, labels[k]);
-    });
-    var dy = document.getElementById('irs-digital-yes');
-    var dn = document.getElementById('irs-digital-no');
-    if (dy) dy.innerHTML = gfCheckHtml(!!face.digitalAssetsYes, 'Yes');
-    if (dn) dn.innerHTML = gfCheckHtml(!face.digitalAssetsYes, 'No');
-    var pecYou = document.getElementById('irs-pec-you');
-    var pecSpouse = document.getElementById('irs-pec-spouse');
-    if (pecYou) pecYou.innerHTML = gfCheckHtml(!!face.presidentialCampaignYou, 'You');
-    if (pecSpouse) pecSpouse.innerHTML = gfCheckHtml(!!face.presidentialCampaignSpouse, 'Spouse');
-  }
-  function gfFillChecksAndDeps(face) {
-    var t = face.taxpayer || {};
-    var std = document.getElementById('irs-std-checks');
-    if (std) std.innerHTML = '<strong>Standard Deduction</strong> Someone can claim: '
-      + gfCheckHtml(!!face.claimedAsDependent, 'You as a dependent') + ' '
-      + gfCheckHtml(!!face.spouseClaimedAsDependent, 'Your spouse as a dependent')
-      + '. Age/Blindness: ' + gfCheckHtml(!!t.bornBeforeJan2Cutoff, 'You were born before January 2, ' + face.seniorCutoff)
-      + ' ' + gfCheckHtml(!!t.blind, 'Are blind')
-      + (!face.spouse ? '' : ' ' + gfCheckHtml(face.spouse.bornBeforeJan2Cutoff, 'Spouse was born before January 2, ' + face.seniorCutoff)
-        + ' ' + gfCheckHtml(face.spouse.blind, 'Spouse is blind'));
-    var body = document.getElementById('irs-deps-body');
-    if (!body) return;
-    var rows = (face.dependents || []).slice(0, 4);
-    while (rows.length < 4) rows.push(null);
-    body.innerHTML = rows.map(function (d) {
-      if (!d) return '<tr><td>&nbsp;</td><td></td><td></td><td></td></tr>';
-      var cred = (d.childTaxCredit ? 'Child tax credit' : '') + (d.otherDependentCredit ? ' Credit for other dependents' : '');
-      return '<tr><td>' + esc(d.firstName + ' ' + d.lastName) + '</td><td>' + esc(d.ssn) + '</td><td>' + esc(d.relationship) + '</td><td>' + esc(cred) + '</td></tr>';
-    }).join('');
   }
   function gfFillPreparer(face) {
     var prep = face.paidPreparer;
@@ -195,49 +145,6 @@ const GF_IRS_JS = `
       el.textContent = gfBoxText(gfFindBox(el.getAttribute('data-py')), true, el);
     });
   }
-  function gfFormHasValues(formId) {
-    return ((gfState.data && gfState.data.boxes) || []).some(function (b) {
-      return b.formId === formId && ((b.columns.finalCents || 0) !== 0 || b.reviewBadge);
-    });
-  }
-  function gfFormHasOverride(formId) {
-    return ((gfState.data && gfState.data.boxes) || []).some(function (b) { return b.formId === formId && b.reviewBadge; });
-  }
-  function gfReturnForm() {
-    return (gfState.data && (gfState.data.returnForm || (gfState.data.workspace && gfState.data.workspace.form))) || '1040';
-  }
-  function gfNavAllowed(btn) {
-    var allowed = (btn.getAttribute('data-returns') || '1040').split(' ');
-    return allowed.indexOf(gfReturnForm()) >= 0;
-  }
-  function gfPaintNav() {
-    document.querySelectorAll('.gov-nav-item').forEach(function (btn) {
-      var id = btn.getAttribute('data-form');
-      var show = gfNavAllowed(btn);
-      btn.style.display = show ? '' : 'none';
-      btn.classList.toggle('active', id === gfState.formId);
-      var dot = btn.querySelector('.gov-nav-dot');
-      if (!dot) return;
-      var support = id === 'los' || id === 'statements' || id === 'cpa-queue' || (id && id.indexOf('wp-') === 0);
-      var on = support || gfFormHasValues(id);
-      dot.classList.toggle('empty', !on);
-      dot.classList.toggle('override', gfFormHasOverride(id));
-    });
-  }
-  function gfShowForm(formId) {
-    if (formId !== gfState.formId) {
-      gfCloseComparison();
-      gfClearSelection();
-    }
-    gfState.formId = formId;
-    var title = document.getElementById('gf-form-title');
-    if (title) title.textContent = GF_TITLES[formId] || formId;
-    document.querySelectorAll('[data-form-sheet]').forEach(function (el) {
-      el.style.display = el.getAttribute('data-form-sheet') === formId ? '' : 'none';
-    });
-    gfPaintNav();
-    gfSyncDetached();
-  }
   function gfBindAmountBoxes(scope) {
     (scope || document).querySelectorAll('.irs-amt[data-box]').forEach(function (el) {
       if (el.gfBound) return;
@@ -305,10 +212,12 @@ const GF_DRILL_JS = `
       if (title) title.textContent = (GF_TITLES[b.formId] || 'Form') + ' · ' + b.line;
       if (b.notApplicable) { if (detail) detail.textContent = b.irsCitation; return; }
       if (detail && b.pending) {
-        var nextStep = {
-          schD: 'Open Review lines 18 and 19 above Schedule D.',
-          sch1: 'Open Review lines 16 and 17 below line 17.',
-        }[b.formId] || 'Review the W-2 workpaper.';
+        var nextStep = new Map([
+          ['schD', 'Open Review lines 18 and 19 above Schedule D.'],
+          ['sch1', 'Open Review lines 16 and 17 below line 17.'],
+          ['schE', 'Review the property workpaper and any received K-1s.'],
+          ['f8959', 'Review Medicare wages and withholding in the W-2 workpaper.']
+        ]).get(b.formId) || 'Review the supporting entries for this line.';
         detail.textContent = b.provisionalReason || b.pending + '. ' + b.label + '. ' + nextStep;
         return;
       }
@@ -363,61 +272,14 @@ const GF_ACTIONS_JS = `
   }
 `;
 
-const GF_SIDE_JS = `
-  function gfRender1116() {
-    var box = document.getElementById('gf-1116'); if (!box || !gfState.data) return;
-    var rec = gfState.data.form1116 || { rows: [] };
-    if (gfState.data.liveReturn && !rec.rows.length) {
-      box.textContent = 'No foreign tax credit workpaper for this return.';
-      return;
-    }
-    box.innerHTML = '<table class="f1116-table"><thead><tr><th>BASKET</th><th>COUNTRY</th><th>SOURCE</th><th class="num">GROSS</th><th class="num">DED</th><th class="num">TAX PAID</th><th class="num">PY</th><th class="num">AUTO-FLOW</th><th class="num">OVERRIDE</th><th class="num">DELTA</th><th class="num">FINAL</th><th class="num">CF</th></tr></thead><tbody>'
-      + (rec.rows || []).map(function (r) {
-        return '<tr><td>' + esc(r.basket) + '</td><td>' + esc(r.countryCode) + '</td><td><button type="button" class="btn-sm gf-jump" data-src="' + esc(r.jumpSourceId) + '">' + esc(r.sourceLabel) + '</button></td>'
-          + '<td class="num">' + gfMoney(r.foreignGrossIncomeCents) + '</td><td class="num">' + gfMoney(r.apportionedDeductionsCents) + '</td><td class="num">' + gfMoney(r.foreignTaxPaidCents + r.foreignTaxAccruedCents) + '</td>'
-          + '<td class="num py-col">' + gfMoney(r.columns.pyCents) + '</td><td class="num">' + gfMoney(r.columns.autoFlowCents) + '</td><td class="num">' + (r.columns.overrideCents === null ? '' : gfMoney(r.columns.overrideCents)) + '</td>'
-          + '<td class="num">' + gfMoney(r.columns.deltaCents) + '</td><td class="num">' + gfMoney(r.columns.finalCents) + '</td><td class="num">' + gfMoney(r.carryforwardCents) + '</td></tr>';
-      }).join('') + '</tbody></table><div class="mono">Credit allowed: ' + gfMoney(rec.creditAllowedCents) + '</div>';
-    box.querySelectorAll('.gf-jump').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        gfState.sourceId = btn.getAttribute('data-src');
-        gfOpenDrawer();
-        var detail = document.getElementById('gf-detail');
-        if (detail) detail.innerHTML = gfRenderSource(gfState.sourceId);
-      });
-    });
-  }
-  function gfRenderLos() {
-    var box = document.getElementById('gf-los'); if (!box || !gfState.data) return;
-    box.innerHTML = '<table><thead><tr><th>PROPERTY</th><th>INTEREST</th><th>DEST</th><th class="num">GROSS</th><th class="num">DEPLETION</th><th class="num">NET</th><th class="num">PY</th></tr></thead><tbody>'
-      + (gfState.data.oilGas || []).map(function (r) {
-        return '<tr><td>' + esc(r.propertyName) + '</td><td>' + esc(r.interestKind) + '</td><td>' + esc(r.destination) + '</td>'
-          + '<td class="num">' + gfMoney(r.grossCents) + '</td><td class="num">' + gfMoney(r.depletionCents) + '</td><td class="num">' + gfMoney(r.netCents) + '</td><td class="num py-col">' + gfMoney(r.columns.pyCents) + '</td></tr>';
-      }).join('') + '</tbody></table>';
-  }
-  function gfRenderQueue() {
-    var q = document.getElementById('gf-review-queue');
-    var badge = document.getElementById('gf-review-badge');
-    var audit = document.getElementById('gf-audit');
-    var items = (gfState.data && gfState.data.reviewQueue) || [];
-    if (badge) badge.textContent = items.length ? ('Override review: ' + items.length + ' pending') : 'Override review: clear';
-    if (q) q.innerHTML = items.length ? items.map(function (a) {
-      return '<div class="item"><strong>' + esc(a.formId + ' ' + a.line) + '</strong> ' + gfMoney(a.originalCents) + ' → ' + gfMoney(a.newCents)
-        + '<div class="mono">' + esc(a.actor + ' / ' + a.seat + ' · ' + a.timestamp) + '</div><div>' + esc(a.reasonMemo) + '</div></div>';
-    }).join('') : 'No override adjustments.';
-    if (audit) audit.innerHTML = ((gfState.data && gfState.data.audit) || []).map(function (e) {
-      var paper = gfState.data.workpapers.find(function (p) { return p.workpaperId === e.workpaperId; });
-      var line = paper ? (GF_TITLES[paper.formId] || paper.formId) + ' line ' + paper.line : 'Previous workpaper';
-      return '<div>' + esc(e.timestamp + ' · ' + e.actor + ' · ' + line + ' · ' + e.action + ' — ' + e.detail) + '</div>';
-    }).join('') || 'No workpaper audit events.';
-  }
-`;
-
 /** Inline client script for the Government Form workstation. */
 export const GOVERNMENT_FORM_CLIENT_SCRIPT = [
   GF_CORE_JS,
   DETACHED_CLIENT,
+  PERSONAL_FACE_CLIENT,
   FORM_YEAR_CLIENT,
+  FORM_NAV_CLIENT,
+  SCHEDULE_E_CLIENT,
   GF_IRS_JS,
   COMPARISON_CLIENT,
   WORKPAPER_CLIENT,

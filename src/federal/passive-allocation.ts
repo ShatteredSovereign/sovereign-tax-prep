@@ -9,6 +9,7 @@ interface Activity {
   readonly rental?: { readonly rentalId: string; readonly propertyAddress: string; readonly activeOrigin: Cents };
   readonly released?: Cents;
   readonly k1?: boolean;
+  readonly issuerIndex?: number;
   readonly k1Rental?: boolean;
   readonly k1Trust?: boolean;
   readonly eligible: boolean;
@@ -63,8 +64,8 @@ function k1Activities(input: Form1040Input): Activity[] {
   const prior = priorK1(input);
   const other = { eligible: false, k1: true, prior: 0 };
   const rows: Activity[] = prior ? [{ ...other, current: 0, prior }] : [];
-  for (const k1 of input.scheduleK1s ?? []) {
-    const activity = { ...other, k1Trust: k1.entityType === '1041' };
+  for (const [issuerIndex, k1] of (input.scheduleK1s ?? []).entries()) {
+    const activity = { ...other, issuerIndex, k1Trust: k1.entityType === '1041' };
     if (k1.passiveActivity) rows.push({ ...activity, current: k1.ordinaryBusinessIncomeCents });
     const rent = rentalK1(k1);
     if (rent) rows.push({ ...activity, current: rent, k1Rental: true });
@@ -129,6 +130,17 @@ function rentalDetail(rows: readonly Activity[], held: readonly Cents[], special
   return { rentalAllocations, rentalCarryovers: [...carries.values()] };
 }
 
+function issuerDetail(rows: readonly Activity[], held: readonly Cents[]) {
+  return rows.flatMap(({ issuerIndex, k1Rental }, index) => {
+    if (issuerIndex === undefined) return [];
+    return [{ issuerIndex, rental: k1Rental === true, suspendedCents: held[index] ?? 0 }];
+  });
+}
+
+function unlinkedRelease(rows: readonly Activity[], adjustments: readonly Cents[]) {
+  return sumCents(adjustments.filter((_, i) => !rows[i]?.rental && rows[i]?.issuerIndex === undefined));
+}
+
 /** Part VI applies the special allowance first. Part VII allocates the remaining suspension. */
 export function allocateSuspension(rows: readonly Activity[], allowance: Cents, suspended: Cents) {
   const losses = rows.map(row => Math.max(0, row.prior - row.current));
@@ -138,6 +150,8 @@ export function allocateSuspension(rows: readonly Activity[], allowance: Cents, 
   const net = rows.map((row, i) => row.current + (adjustments[i] ?? 0));
   return {
     ...rentalDetail(rows, held, special),
+    k1Allocations: issuerDetail(rows, held),
+    unlinkedAdjustmentCents: unlinkedRelease(rows, adjustments),
     rentalAllowedCents: sumCents(net.filter((_, i) => !rows[i]?.k1)),
     k1PassiveAllowedCents: sumCents(net.filter((_, i) => rows[i]?.k1)),
     rentalAdjustmentCents: sumCents(adjustments.filter((_, i) => !rows[i]?.k1)),

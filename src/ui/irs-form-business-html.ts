@@ -12,7 +12,7 @@ import { balanceFields, incomeFields, ownerFields } from './business-workpapers.
 import { renderFullBusinessFormsHtml, renderFullInvestmentFormsHtml } from './irs-full-forms-html.ts';
 
 function dollarField(id: string, label: string): string {
-  const placeholder = id.startsWith('rw-w2-') ? '' : '0.00';
+  const placeholder = id.startsWith('rw-w2-') || id.startsWith('rw-e-') ? '' : '0.00';
   return `<div class="field"><label for="${id}">${label}</label><input id="${id}" inputmode="decimal" placeholder="${placeholder}" /></div>`;
 }
 

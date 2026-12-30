@@ -33,7 +33,7 @@ export function renderClientReturnPanelHtml(): string {
     '<div id="cr-handoff-status" class="mono" style="margin-top:8px;"></div>',
     '</div>',
     '<div class="card" id="cr-result-card">',
-    '<div class="item-head"><h2 id="cr-result-title" style="margin:0;">Internal checks</h2><span id="cr-plug-badge" class="pill">Ready</span></div>',
+    '<div class="item-head"><h2 id="cr-result-title" style="margin:0;">Internal checks</h2><span id="cr-check-status" class="pill" role="status">No return loaded</span></div>',
     '<p class="mono">These checks compare entries within the return. Totals are estimates based on supported entries. Review any unsupported lines in Government Form Workstation before relying on a total.</p>',
     '<div id="cr-tieout-table" style="margin-top:10px;"><div class="mono">Start a return or import a tax packet to view internal checks.</div></div>',
     '<div class="actions" style="margin-top:10px;"><button id="cr-open-forms" type="button" class="btn-accent">Open Government Form Workstation</button>',
@@ -72,12 +72,13 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
   function renderTieOutTable(tieOut) {
     var box = document.getElementById('cr-tieout-table');
     var titleEl = document.getElementById('cr-result-title');
-    var badgeEl = document.getElementById('cr-plug-badge');
+    var badgeEl = document.getElementById('cr-check-status');
     if (!box || !tieOut) return;
     if (titleEl) titleEl.textContent = 'Form ' + tieOut.form + ' — ' + tieOut.entityName + ' (TY ' + tieOut.taxYear + ')';
     var checks = tieOut.checks || [];
     var questions = tieOut.wallet && tieOut.wallet.questions.length;
-    var failed = checks.filter(function (c) { return c.applies && c.passed === false; });
+    var active = checks.filter(function (c) { return c.applies; });
+    var failed = active.filter(function (c) { return c.passed !== true; });
     var draft = failed.find(function (c) { return c.checkId === 'draft'; });
     var roll = document.getElementById('cr-roll-btn');
     if (roll) roll.disabled = !!draft;
@@ -94,8 +95,9 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
       return;
     }
     if (badgeEl) {
-      badgeEl.textContent = failed.length ? (failed.length + (failed.length === 1 ? ' check needs review' : ' checks need review')) : 'Internal checks reviewed';
-      badgeEl.className = failed.length ? 'pill pill-warn' : 'pill pill-ok';
+      badgeEl.textContent = failed.length ? (failed.length + (failed.length === 1 ? ' check needs review' : ' checks need review')) :
+        (active.length ? active.length + (active.length === 1 ? ' automatic check matched' : ' automatic checks matched') : 'No automatic checks apply');
+      badgeEl.className = failed.length ? 'pill pill-warn' : 'pill';
     }
     if (badgeEl && questions && !failed.length) {
       badgeEl.textContent = 'Client questions pending';
@@ -106,7 +108,7 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
         + '<td class="num" style="text-align:right;font-variant-numeric:tabular-nums;">' + esc(r.pending || fmtAlignedUsd(r.amountCents)) + '</td></tr>';
     }).join('');
     var checkHtml = checks.map(function (c) {
-      var status = !c.applies ? 'Does not apply' : (c.passed ? 'Balanced' : (c.differenceCents == null ? 'Needs review' : 'Out of balance'));
+      var status = !c.applies ? 'Does not apply' : (c.passed === true ? 'Matched' : (c.differenceCents == null ? 'Needs review' : 'Out of balance'));
       return '<tr><td>' + esc(c.label) + '</td><td>' + esc(status) + '</td><td>' + esc(c.detail) + '</td>'
         + '<td class="num" style="text-align:right;font-variant-numeric:tabular-nums;">' + (c.differenceCents === null ? '—' : esc(fmtAlignedUsd(c.differenceCents))) + '</td></tr>';
     }).join('');

@@ -2,6 +2,7 @@
  * Authentic IRS Form 1040 (2025) page 1 and page 2 paper-sheet facsimile.
  */
 import { irsLine, type IrsLineSpec } from './irs-form-html.ts';
+import { personalHeaderGrid } from './irs-personal-header.ts';
 
 function irsPair(inner: IrsLineSpec, outer: IrsLineSpec): string {
   return `<div class="irs-pair">${irsLine(inner)}${irsLine(outer)}</div>`;
@@ -16,42 +17,6 @@ function masthead(): string {
     '<div class="irs-dept">Department of the Treasury—Internal Revenue Service<strong>U.S. Individual Income Tax Return</strong></div>',
     '<div><div class="irs-year">2025</div><div class="irs-omb">OMB No. 1545-0074</div><div class="irs-use-only">IRS Use Only—Do not write or staple in this space.</div></div>',
     '</div>',
-  ].join('');
-}
-
-function identityGrid(): string {
-  return [
-    '<table class="irs-id"><tbody>',
-    '<tr><td style="width:42%"><span class="cap">Your first name and middle initial</span><span class="val" id="irs-first-name"></span></td>',
-    '<td style="width:32%"><span class="cap">Last name</span><span class="val" id="irs-last-name"></span></td>',
-    '<td><span class="cap">Your social security number</span><span class="val" id="irs-ssn"></span></td></tr>',
-    '<tr><td><span class="cap">If joint return, spouse\'s first name and middle initial</span><span class="val" id="irs-spouse-first"></span></td>',
-    '<td><span class="cap">Last name</span><span class="val" id="irs-spouse-last"></span></td>',
-    '<td><span class="cap">Spouse\'s social security number</span><span class="val" id="irs-spouse-ssn"></span></td></tr>',
-    '<tr><td><span class="cap">Home address (number and street). If you have a P.O. box, see instructions.</span><span class="val" id="irs-street"></span></td>',
-    '<td><span class="cap">Apt. no.</span><span class="val" id="irs-apt"></span></td>',
-    `<td><span class="cap">Presidential Election Campaign. Check here if you, or your spouse if filing jointly, want $3 to go to this fund. Checking a box below will not change your tax or refund.</span><span class="val" id="irs-pec-you"></span> <span class="val" id="irs-pec-spouse"></span></td></tr>`,
-    '<tr><td><span class="cap">City, town, or post office. If you have a foreign address, also complete spaces below.</span><span class="val" id="irs-city"></span></td>',
-    '<td><span class="cap">State</span><span class="val" id="irs-state"></span></td>',
-    '<td><span class="cap">ZIP code</span><span class="val" id="irs-zip"></span></td></tr>',
-    '</tbody></table>',
-  ].join('');
-}
-
-function filingStatusBar(): string {
-  return [
-    '<div class="irs-status"><strong>Filing Status</strong> Check only one box.',
-    '<span id="irs-fs-single"></span><span id="irs-fs-mfj"></span><span id="irs-fs-mfs"></span><span id="irs-fs-hoh"></span><span id="irs-fs-qss"></span>',
-    '</div>',
-  ].join('');
-}
-
-function dependentsGrid(): string {
-  const blank = '<tr><td>&nbsp;</td><td></td><td></td><td></td></tr>';
-  return [
-    '<div class="irs-q"><strong>Dependents</strong> (see instructions)</div>',
-    '<table class="irs-deps"><thead><tr><th>(1) First name / Last name</th><th>(2) Social security number</th><th>(3) Relationship to you</th><th>(4) Qualifies for: Child tax credit / Credit for other dependents</th></tr></thead>',
-    `<tbody id="irs-deps-body">${blank}${blank}${blank}${blank}</tbody></table>`,
   ].join('');
 }
 
@@ -107,10 +72,7 @@ function page1Html(): string {
     '<article class="irs-sheet" id="irs-1040-page1" data-form-sheet="1040">',
     masthead(),
     '<div class="irs-q"><strong>Draft estimates</strong> Totals include supported entries only. Review all applicable lines marked Unsupported before relying on these amounts.</div>',
-    identityGrid(),
-    filingStatusBar(),
-    '<div class="irs-q"><strong>Digital Assets.</strong> At any time during 2025, did you: (a) receive (as a reward, award, or payment for property or services); or (b) sell, exchange, or otherwise dispose of a digital asset (or a financial interest in a digital asset)? <span id="irs-digital-yes"></span> <span id="irs-digital-no"></span></div>',
-    dependentsGrid(),
+    personalHeaderGrid(),
     '<div class="irs-income"><div class="irs-vert">Income</div><div>',
     page1Income(),
     '</div></div>',
@@ -175,6 +137,7 @@ function page2Html(): string {
     '<article class="irs-sheet" id="irs-1040-page2" data-form-sheet="1040">',
     '<div class="irs-page2-head"><span>Form 1040 (2025)</span><span>Page 2</span></div>',
     '<div class="irs-sec">Tax and Credits</div>',
+    '<div class="irs-q" id="irs-credit-review" hidden></div>',
     irsLine(PAGE2_AGI),
     '<div class="irs-q" id="irs-std-checks"><strong>Standard Deduction</strong> See the instructions for dependents, age and blindness.</div>',
     '<div class="irs-std-note" id="irs-standard-amounts"></div>',

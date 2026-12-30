@@ -137,8 +137,9 @@ export const INDIVIDUAL_K1_CLIENT = `
     rwK1Element('business').value = row ? (row.passiveActivity ? 'passive' : 'active') : '';
     rwK1Element('rental').value = entry.rentalPassiveActivity === false ? 'active' : 'passive';
     document.querySelectorAll('[id^="rw-k1-"][data-k1-key]').forEach(function (el) {
-      var cents = entry[el.dataset.k1Value];
-      el.value = cents ? (cents / 100).toFixed(2) : '';
+      var cents = Object.hasOwn(entry, el.dataset.k1Value) ? entry[el.dataset.k1Value] : undefined;
+      var entered = el.dataset.k1Key === 'ordinary' ? entry.ordinaryReported : el.dataset.k1Key === 'rents' && entry.rentalReported;
+      el.value = cents || (cents === 0 && entered === true) ? (cents / 100).toFixed(2) : '';
     });
     document.getElementById('rw-save-k1').textContent = row ? 'Save K-1' : 'Add K-1';
     rwError('rw-k1-error', '');

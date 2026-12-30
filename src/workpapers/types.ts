@@ -6,6 +6,7 @@
 import type { Cents } from '../core/money.ts';
 import type { PreparerRole } from '../worksheets/types.ts';
 import type { ReturnFace } from './return-face.ts';
+import type { scheduleEDisplay } from './schedule-e-activity.ts';
 
 /** Left-to-right workpaper columns: PY | Auto-Flow | Override | Delta | Final. */
 export interface CrossFootColumns {
@@ -294,6 +295,7 @@ export interface OilGasLosResult {
 
 /** Workstation snapshot served to the Government Form UI. */
 export interface GovernmentFormWorkstation {
+  readonly scheduleE?: ReturnType<typeof scheduleEDisplay>;
   readonly taxYear: number;
   readonly priorTaxYear: number;
   readonly forms: readonly GovernmentFormId[];

@@ -143,14 +143,18 @@ function incomeField(label: string, cents?: number) {
   return { label, value: formatUsd(cents ?? 0) };
 }
 
+function activityField(label: string, cents?: number, entered?: boolean) {
+  return { label, value: reported(cents || entered ? cents : undefined) };
+}
+
 function k1Views(input: Form1040Input): SourceDocumentView[] {
   return (input.scheduleK1s ?? []).map((k, index) => ({
     sourceId: 'schedule-k1-' + String(index),
     kind: 'k1' as const,
     title: 'Schedule K-1 · Form ' + k.entityType + ' · ' + k.entityName,
     fields: [
-      incomeField('Ordinary business income or loss', k.ordinaryBusinessIncomeCents),
-      incomeField('Net rental income or loss', k.netRentalIncomeCents),
+      activityField('Ordinary business income or loss', k.ordinaryBusinessIncomeCents, k.ordinaryReported),
+      activityField('Net rental income or loss', k.netRentalIncomeCents, k.rentalReported),
       incomeField('Taxable interest', k.interestIncomeCents),
       incomeField('Tax-exempt interest and exempt-interest dividends', k.taxExemptInterestCents),
       incomeField('Ordinary dividends', k.ordinaryDividendsCents ?? k.qualifiedDividendsCents),

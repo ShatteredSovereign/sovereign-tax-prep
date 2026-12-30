@@ -1,10 +1,12 @@
 /**
  * Form 1040 return-face identity used by the authentic IRS paper workstation.
- * Synthetic sample identity only — never real taxpayer PII.
+ * Project the active year without treating a missing answer as negative.
  */
 import { getFederalTaxPack } from '../tax-packs/registry.ts';
 import type { FilingStatus } from '../tax-packs/types.ts';
 import type { DependentInput, Form1040Input, TaxpayerIdentity } from '../federal/types.ts';
+import type { PersonalHeader, PersonalMailing } from '../federal/personal-header.ts';
+import { pendingDependentCredits } from '../federal/form1040-diagnostics.ts';
 
 /** One dependent row on the Form 1040 dependents grid. */
 export interface ReturnFaceDependent {
@@ -14,6 +16,10 @@ export interface ReturnFaceDependent {
   readonly relationship: string;
   readonly childTaxCredit: boolean;
   readonly otherDependentCredit: boolean;
+  readonly livedWith?: boolean;
+  readonly inUS?: boolean;
+  readonly student?: boolean;
+  readonly disabled?: boolean;
 }
 
 /** Taxpayer or spouse identity printed on Form 1040. */
@@ -22,6 +28,7 @@ export interface ReturnFacePerson {
   readonly lastName: string;
   readonly ssn: string;
   readonly streetAddress: string;
+  readonly mailing?: PersonalMailing;
   readonly city: string;
   readonly state: string;
   readonly zip: string;
@@ -49,7 +56,12 @@ export interface ReturnFace {
   readonly taxpayer: ReturnFacePerson;
   readonly spouse: ReturnFacePerson | null;
   readonly dependents: readonly ReturnFaceDependent[];
+  readonly dependentCreditsPending: boolean;
+  readonly annual?: Omit<PersonalHeader, 'dependents'>;
   readonly digitalAssetsYes: boolean;
+  readonly digitalAssetsNo: boolean;
+  readonly digitalActivityRecorded: boolean;
+  readonly digitalAssetNote: string;
   readonly presidentialCampaignYou: boolean;
   readonly presidentialCampaignSpouse: boolean;
   readonly claimedAsDependent: boolean;
@@ -89,6 +101,7 @@ function personFromIdentity(person: TaxpayerIdentity, taxYear: number): ReturnFa
     lastName: person.lastName,
     ssn: formatSsn(person.ssn),
     streetAddress: person.streetAddress,
+    mailing: person.mailing,
     city: person.city,
     state: person.state,
     zip: person.zip,
@@ -122,11 +135,43 @@ function preparerFromInput(input: Form1040Input): ReturnFacePreparer | null {
   };
 }
 
-function digitalAssetsYes(input: Form1040Input): boolean {
+function digitalEvidence(input: Form1040Input): boolean {
   if (input.reportableDigitalAssetActivity || (input.digitalAssetIncomeCents ?? 0) > 0) return true;
   const prefix = String(input.taxYear) + '-';
   return input.forms1099B?.some((lot) =>
     lot.dateSold.startsWith(prefix) && (lot.digitalAsset === true || lot.statement === '1099-DA')) ?? false;
+}
+
+function digitalDecision(evidence: boolean, review?: PersonalHeader['digitalAssets']) {
+  if (evidence && review === 'no') {
+    return { digitalAssetsYes: false, digitalAssetsNo: false, digitalAssetNote: 'Review required. The saved No conflicts with recorded activity. Check Brokerage and digital assets, then update Identity.' };
+  }
+  if (review) return { digitalAssetsYes: review === 'yes', digitalAssetsNo: review === 'no', digitalAssetNote: 'Answer entered on Identity.' };
+  if (evidence) return { digitalAssetsYes: true, digitalAssetsNo: false, digitalAssetNote: 'Yes from recorded activity. Confirm on Identity.' };
+  return { digitalAssetsYes: false, digitalAssetsNo: false, digitalAssetNote: 'Unanswered. Confirm Yes or No on Identity.' };
+}
+
+function dependentRows(input: Form1040Input, list: PersonalHeader['dependents']): ReturnFaceDependent[] {
+  if (input.dependents?.length) return input.dependents.map(dependentRow);
+  return list.map(({ credit, ssn, ...row }) => ({
+    ...row, ssn: formatSsn(ssn), childTaxCredit: credit === 'child', otherDependentCredit: credit === 'other',
+  }));
+}
+
+function annualBoxes(input: Form1040Input, header?: PersonalHeader) {
+  const digitalActivityRecorded = digitalEvidence(input);
+  if (!header) return {
+    dependents: dependentRows(input, []), digitalActivityRecorded, ...digitalDecision(digitalActivityRecorded),
+    presidentialCampaignYou: false, presidentialCampaignSpouse: false,
+  };
+  const { dependents, ...annual } = header;
+  return {
+    annual,
+    dependents: dependentRows(input, dependents),
+    digitalActivityRecorded, ...digitalDecision(digitalActivityRecorded, header.digitalAssets),
+    presidentialCampaignYou: header.campaign,
+    presidentialCampaignSpouse: input.filingStatus === 'mfj' && header.spouseCampaign,
+  };
 }
 
 /** Build the Form 1040 return-face identity from the current-year input. */
@@ -138,10 +183,8 @@ export function buildReturnFace(input: Form1040Input): ReturnFace {
     filingStatus: input.filingStatus,
     taxpayer: personFromIdentity(input.taxpayer, input.taxYear),
     spouse: input.spouse === undefined ? null : personFromIdentity(input.spouse, input.taxYear),
-    dependents: (input.dependents ?? []).map(dependentRow),
-    digitalAssetsYes: digitalAssetsYes(input),
-    presidentialCampaignYou: false,
-    presidentialCampaignSpouse: false,
+    dependentCreditsPending: pendingDependentCredits(input),
+    ...annualBoxes(input, input.personalHeader?.taxYear === input.taxYear ? input.personalHeader : undefined),
     claimedAsDependent: false,
     spouseClaimedAsDependent: false,
     paidPreparer: preparerFromInput(input),

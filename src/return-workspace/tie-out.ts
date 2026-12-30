@@ -6,7 +6,7 @@ import { walletReview } from '../activity/wallet-review.ts';
 import { depreciationMismatch, distributionTotals, partnerDebtChecks } from './business-input.ts';
 import { shareholderChecks } from './shareholder-checks.ts';
 import { documentedTotals, reconciliationChecks } from './business-schedules.ts';
-import { reviewSelfEmployed, workspaceToForm1040Input } from './map-input.ts';
+import { reviewSelfEmployed, scheduleEChecks, workspaceToForm1040Input } from './map-input.ts';
 import { scheduleDTotals } from '../federal/dispositions.ts';
 import type { BusinessIncomeInput, BusinessReturnResult } from '../federal/business-types.ts';
 import { officerCheck, reviewOfficerPacket } from './officer-compensation.ts';
@@ -211,6 +211,7 @@ export function build1040InternalTieOut(workspace: ReturnWorkspace, result: Form
       incomeCheck(result),
       ...adjustments.issues.map((issue, index) => needsReview('self-employed-' + String(index), 'Schedule 1 self-employed deductions', issue)),
       ...rentalChecks(workspace, result),
+      ...scheduleEChecks(input, result),
     ],
   };
 }

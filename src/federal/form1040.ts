@@ -33,7 +33,7 @@ import {
 } from './schedules-tax.ts';
 import { computeForm8582, form8582AgiAdjustmentCents, form8582MagiCents } from './form-8582.ts';
 import { computeForm1040AmtCents } from './form-6251.ts';
-import { collectForm1040Diagnostics } from './form1040-diagnostics.ts';
+import { collectForm1040Diagnostics, pendingDependentCredits } from './form1040-diagnostics.ts';
 import { assertForm1040Input, type Form1040ValidationOptions } from './input-validation.ts';
 import type { CalculationTraceEntry, Form1040Input, Form1040Result } from './types.ts';
 
@@ -228,7 +228,7 @@ function computeCreditsStage(p: {
     contributionsCents: input.retirementSaverContributionsCents ?? 0, agiCents: inc.agiCents,
     filingStatus: input.filingStatus, taxRemainingCents: clampMinZero(taxAfterCtc - foreignTaxCreditCents), pack,
   });
-  const eitcCents = computeEitc({
+  const eitcCents = pendingDependentCredits(input) ? 0 : computeEitc({
     dependents, earnedIncomeCents: earnedIncome, agiCents: inc.agiCents,
     // The EIC investment-income worksheet separately floors losses.
     investmentIncomeCents: sumCents([inc.schedB.taxableInterestCents, inc.schedB.ordinaryDividendsCents,
