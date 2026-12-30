@@ -9,7 +9,9 @@ import { addOwner, saveScheduleL, saveSupportAmounts } from '../src/return-works
 import { buildLiveGovernmentFormWorkstation } from '../src/return-workspace/live-workstation.ts';
 import { summarizeActivityImport } from '../src/activity/import-summary.ts';
 import { workspaceToForm1040Input } from '../src/return-workspace/map-input.ts';
-import { formatImportStatus, hasImportSummary, missingImportFile, returnWorkspaceClientScript } from '../src/ui/return-workspace-client.ts';
+import { formatImportStatus, hasImportSummary, importErrorSlot, missingImportFile, returnWorkspaceClientScript } from '../src/ui/return-workspace-client.ts';
+import { csvCell, csvHasHeaders, parseCsvTable } from '../src/activity/csv.ts';
+import { bonusRateBps, currentYearMacrsCents } from '../src/federal/macrs.ts';
 import type { WorkspaceActivity } from '../src/return-workspace/types.ts';
 
 function activity(partial: Partial<WorkspaceActivity> & Pick<WorkspaceActivity, 'txnId' | 'action' | 'symbol'>): WorkspaceActivity {
@@ -67,6 +69,38 @@ function sealedHandoff(form: string, entityType: string): Record<string, unknown
   return { ...body, integrity: { algorithm: 'rfc8785-sha256', payloadSha256 } };
 }
 
+describe('csv, MACRS, and import-status branches', () => {
+  it('parses quoted CSV cells and rejects bad tables', () => {
+    const table = parseCsvTable('Date,Symbol\r\n2025-01-02,"ACME, INC"\n');
+    assert.equal(csvCell(table, table.rows[0] ?? [], 'symbol'), 'ACME, INC');
+    assert.equal(csvHasHeaders(table, ['date', 'symbol']), true);
+    assert.equal(csvHasHeaders(table, ['missing']), false);
+    assert.throws(() => csvCell(table, table.rows[0] ?? [], 'missing'));
+    assert.throws(() => parseCsvTable('only-header'));
+    assert.throws(() => parseCsvTable(`h\n${'a,'.repeat(41)}a`));
+  });
+
+  it('covers bonus-rate and real-property MACRS branches', () => {
+    assert.equal(bonusRateBps(2022, '2022-06-01', false), 10_000);
+    assert.equal(bonusRateBps(2023, '2023-06-01', false), 8_000);
+    assert.equal(bonusRateBps(2024, '2024-06-01', false), 6_000);
+    assert.equal(bonusRateBps(2025, '2025-01-10', false), 4_000);
+    assert.equal(bonusRateBps(2025, '2025-02-01', false), 10_000);
+    assert.equal(bonusRateBps(2026, '2026-02-01', false), 10_000);
+    assert.equal(bonusRateBps(2026, '2026-02-01', true), 0);
+    const building = currentYearMacrsCents({
+      taxYear: 2026,
+      placedInService: '2025-03-15',
+      costCents: 100_000_00,
+      recoveryYears: 39,
+      section179Cents: 0,
+      electOutOfBonus: true,
+      midQuarter: false,
+    });
+    assert.equal(building.macrsCents > 0, true);
+  });
+});
+
 describe('handoff adapter and FIFO branches', () => {
   it('maps sealed 1040 and business handoffs into working returns', () => {
     const individual = adaptHandoffToWorkspace(sealedHandoff('1040', 'sole_prop'));
@@ -104,6 +138,12 @@ describe('handoff adapter and FIFO branches', () => {
     assert.equal(hasImportSummary({ importedCount: 2, rejectedCount: 0 }), true);
     assert.equal(returnWorkspaceClientScript().includes('rw-import-csv'), true);
     assert.equal(missingImportFile(''), true);
+    assert.equal(missingImportFile('trades.csv'), false);
+    assert.equal(importErrorSlot('trades.csv'), 'rw-invest-error');
+    assert.equal(formatImportStatus(-1, -2, '  ').includes('the selected file'), true);
+    assert.equal(hasImportSummary(null), false);
+    assert.equal(hasImportSummary('rows'), false);
+    assert.equal(hasImportSummary({ importedCount: 1 }), false);
     assert.equal(defaultFormForReturn('1065'), 'f1065');
     assert.equal(defaultFormForReturn('1040'), '1040');
     assert.equal(formBelongsToReturn('schC', '1040'), true);
