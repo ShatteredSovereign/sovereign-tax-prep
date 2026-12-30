@@ -11,8 +11,7 @@ import {
 } from './brand.ts';
 import { renderClientScript } from './client-script.ts';
 import { renderStylesheet } from './styles.ts';
-import { renderGovernmentFormPanelHtml, renderPlanningPanelsHtml, renderWorksheetsPanelHtml } from './worksheet-panel.ts';
-import { renderClientReturnPanelHtml } from './client-return-panel.ts';
+import { renderClientReturnPanelHtml, renderGovernmentFormPanelHtml, renderPlanningPanelsHtml, renderWorksheetsPanelHtml } from './worksheet-panel.ts';
 import type { EvaluatedEsignPacket, PacketStatusBadge, WorkspaceSnapshot } from './workspace-store.ts';
 import { renderWhatsNewBanner, type WhatsNewView } from './whats-new-panel.ts';
 import { renderEntityProfilePanelHtml } from './entity-profile-panel.ts';
