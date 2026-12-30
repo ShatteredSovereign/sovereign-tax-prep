@@ -19,8 +19,8 @@ import {
   FORM_1065_M2_LINES,
 } from '../ui/irs-form-lines-more.ts';
 import { guaranteedPayments, ownerBoxes, scheduleKBoxes } from './business-k-boxes.ts';
-import { businessAssetTotals, businessDispositions } from './business-assets.ts';
-import { FORM_4562_LINES, FORM_4797_LINES } from '../ui/irs-form-lines-invest.ts';
+import { form4562Amounts, businessDispositions } from './business-assets.ts';
+import { form4562Lines, FORM_4797_LINES } from '../ui/irs-form-lines-invest.ts';
 import type { ReturnWorkspace } from './types.ts';
 
 function n(value: number | undefined): number {
@@ -89,13 +89,12 @@ function m2Amounts(result: BusinessReturnResult): AmountMap {
 }
 
 function assetBoxes(workspace: ReturnWorkspace): GovernmentFormBox[] {
-  const dep = businessAssetTotals(workspace);
   const sales = businessDispositions(workspace);
-  const deduction = new Map<string, number>([['6', dep.section179], ['14', dep.bonus]]);
+  const deduction = form4562Amounts(workspace);
   const gains = new Map<string, number>([
     ['13', sales.recapture], ['17', sales.ordinary], ['31', sales.recapture], ['32', sales.remaining],
   ]);
-  return [...catalogBoxes('f4562', FORM_4562_LINES, deduction), ...catalogBoxes('f4797', FORM_4797_LINES, gains)];
+  return [...catalogBoxes('f4562', form4562Lines(workspace.taxYear), deduction), ...catalogBoxes('f4797', FORM_4797_LINES, gains)];
 }
 
 /** Boxes for a live 1120-S or 1065 return, including unsupported official lines. */

@@ -12,7 +12,9 @@ import {
   upsertScheduleC,
   upsertScheduleEProperty,
 } from './edits.ts';
+import { applyOpeningRefresh, previewOpeningRefresh } from './opening-refresh.ts';
 import { emptyReturnWorkspace } from './empty.ts';
+import { individualSummary } from './individual-summary.ts';
 import {
   addInvestmentIncome,
   addOpeningLot,
@@ -29,9 +31,12 @@ export {
   addOpeningLot,
   addOwner,
   addW2,
+  applyOpeningRefresh,
+  previewOpeningRefresh,
   applyPriorYearTakeover,
   applyWorkspaceField,
   emptyReturnWorkspace,
+  individualSummary,
   parseActivityCsv,
   readText,
   rollForwardWorkspace,

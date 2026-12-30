@@ -119,6 +119,13 @@ function preparerFromInput(input: Form1040Input): ReturnFacePreparer | null {
   };
 }
 
+function digitalAssetsYes(input: Form1040Input): boolean {
+  if (input.reportableDigitalAssetActivity || (input.digitalAssetIncomeCents ?? 0) > 0) return true;
+  const prefix = String(input.taxYear) + '-';
+  return input.forms1099B?.some((lot) =>
+    lot.dateSold.startsWith(prefix) && (lot.digitalAsset === true || lot.statement === '1099-DA')) ?? false;
+}
+
 /** Build the Form 1040 return-face identity from the current-year input. */
 export function buildReturnFace(input: Form1040Input): ReturnFace {
   return {
@@ -127,7 +134,7 @@ export function buildReturnFace(input: Form1040Input): ReturnFace {
     taxpayer: personFromIdentity(input.taxpayer, input.taxYear),
     spouse: input.spouse === undefined ? null : personFromIdentity(input.spouse, input.taxYear),
     dependents: (input.dependents ?? []).map(dependentRow),
-    digitalAssetsYes: input.forms1099B?.some((lot) => lot.digitalAsset === true || lot.statement === '1099-DA') ?? false,
+    digitalAssetsYes: digitalAssetsYes(input),
     presidentialCampaignYou: false,
     presidentialCampaignSpouse: false,
     claimedAsDependent: false,

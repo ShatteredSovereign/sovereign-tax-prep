@@ -17,8 +17,15 @@ const GF_CORE_JS = `
     return (neg ? '-$' : '$') + whole + '.' + frac;
   }
   function gfPost(path, body) {
-    return fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
-      .then(function (r) { return r.json(); });
+    var context = gfContext(gfState.data);
+    var reading = path === '/api/govform/workstation';
+    return fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({}, body, { context: context })) })
+      .then(function (r) { return r.json(); }).then(function (data) {
+        if (reading) return data;
+        if (context !== gfContext(gfState.data)) return { error: 'The open return changed.' };
+        rwError('gf-action-status', data.error || '');
+        return data;
+      });
   }
   function gfBroadcast(msg) {
     if (gfChannel) gfChannel.postMessage(msg);
@@ -117,8 +124,26 @@ const GF_IRS_JS = `
     gfFillChecksAndDeps(face);
     gfFillPreparer(face);
   }
+  function gfDepreciationLines(year) {
+    document.querySelectorAll('[data-box-row^="f4562:"]').forEach(function (row) {
+      var line = row.getAttribute('data-box-row').split(':')[1];
+      var old = year === 2024;
+      row.style.display = old && ['19j', '20e', '23b'].includes(line) ? 'none' : '';
+      if (line === '23a' || line === '23') {
+        line = old ? '23' : '23a';
+        row.setAttribute('data-box-row', 'f4562:' + line);
+        row.querySelector('.ln').textContent = line;
+        row.querySelector('[data-box]').setAttribute('data-box', 'f4562:' + line);
+        row.querySelector('[data-py]').setAttribute('data-py', 'f4562:' + line);
+      }
+      var box = gfFindBox('f4562:' + line);
+      if (box) row.querySelector('.lbl').textContent = box.label;
+    });
+  }
   function gfFillAmounts() {
     var showPy = gfShowPy();
+    var year = gfState.data.workspace ? gfState.data.workspace.taxYear : gfState.data.returnFace && gfState.data.returnFace.taxYear;
+    gfDepreciationLines(year);
     document.querySelectorAll('.irs-sheet').forEach(function (sheet) {
       var beginning = sheet.classList.contains('irs-boy-eoy');
       var hasPrior = Array.from(sheet.querySelectorAll('[data-py]')).some(function (cell) {
@@ -137,12 +162,11 @@ const GF_IRS_JS = `
       el.classList.toggle('unsupported', !box || !!box.unsupported);
     });
     if (typeof gfScheduleAnswers === 'function') gfScheduleAnswers();
-    var year = gfState.data.workspace ? gfState.data.workspace.taxYear : gfState.data.returnFace && gfState.data.returnFace.taxYear;
     if (year) document.querySelectorAll('.irs-year,.irs-tax-year,.irs-year-span,.irs-page2-head span:first-child,.irs-page-break,.irs-foot span:last-child,[data-box-row="1040:26"] .lbl,.irs-q').forEach(function (el) {
       Array.from(el.childNodes).forEach(function (node) {
         if (node.nodeType !== 3) return;
         if (!node.originalYearText) node.originalYearText = node.textContent;
-        node.textContent = node.originalYearText.replace(/2025/g, String(year)).replace(/2024/g, String(year - 1));
+        node.textContent = node.originalYearText.replace(/2025|2024/g, function (value) { return String(value === '2025' ? year : year - 1); });
       });
     });
     document.querySelectorAll('.irs-py[data-py]').forEach(function (el) {
@@ -212,6 +236,7 @@ const GF_IRS_JS = `
       var missing = box.unsupported && (!py || box.columns.pyCents == null);
       el.textContent = missing ? 'Unsupported' : gfMoney(py ? box.columns.pyCents : box.columns.finalCents);
     });
+    if (typeof gfContractStatus === 'function') gfContractStatus(root, py);
   }
   function gfCloneFormSheets(py) {
     var wrap = document.createElement('div');
@@ -241,6 +266,8 @@ const GF_IRS_JS = `
 const GF_DRILL_JS = `
   function gfRenderWorkpaper(wp) {
     if (!wp) return '<div class="mono">No workpaper.</div>';
+    var live = gfState.data && gfState.data.liveReturn;
+    var notice = live ? '<p class="rw-review">Proposed adjustments stay in this workpaper for review. Edit the source entries to change the return and its carryovers.</p>' : '';
     var head = '<table class="wp-grid"><thead><tr><th>ROW</th><th class="num">PY</th><th class="num">AUTO-FLOW</th><th class="num">OVERRIDE</th><th class="num">DELTA</th><th class="num">FINAL</th><th class="src">SOURCE</th></tr></thead><tbody>';
     var body = (wp.rows || []).map(function (r) {
       var ovr = r.columns.overrideCents === null ? '<span class="ovr-blank muted"> </span>' : '<span class="ovr-set">' + gfMoney(r.columns.overrideCents) + '</span>';
@@ -252,7 +279,8 @@ const GF_DRILL_JS = `
     var t = wp.totals || {};
     var foot = '<tr><td><strong>TOTAL</strong></td><td class="num">' + gfMoney(t.pyCents) + '</td><td class="num">' + gfMoney(t.autoFlowCents)
       + '</td><td class="num">' + gfMoney(t.overrideCents) + '</td><td class="num">' + gfMoney(t.deltaCents) + '</td><td class="num">' + gfMoney(t.finalCents) + '</td><td class="src"></td></tr>';
-    return '<div class="mono" style="margin-bottom:6px;">PY | Auto-Flow | Override | Delta | Final</div>' + head + body + foot + '</tbody></table>'
+    if (live) head = head.replace('>FINAL<', '>PROPOSED<');
+    return notice + head + body + foot + '</tbody></table>'
       + '<div class="form-grid" style="margin-top:8px;"><div class="field"><label>Override $</label><input id="gf-ovr-amt" type="number" step="0.01" /></div>'
       + '<div class="field"><label>Reason memo</label><input id="gf-ovr-reason" placeholder="Required reason memo" /></div></div>'
       + '<div class="actions"><button id="gf-ovr-save" type="button" class="btn-accent btn-sm">Save Override Adjustment</button>'
@@ -320,16 +348,29 @@ const GF_ACTIONS_JS = `
     var row = wp.rows.filter(function (r) { return r.status === 'active'; })[0];
     var amt = Number((document.getElementById('gf-ovr-amt') || {}).value);
     var reason = (document.getElementById('gf-ovr-reason') || {}).value || '';
-    gfPost('/api/govform/override', {
+    return gfSaveWorkpaper('/api/govform/override', {
       workpaperId: wp.workpaperId, rowId: row.rowId, formId: wp.formId, line: wp.line,
-      overrideDollars: amt, reasonMemo: reason, actor: 'Jordan Hale CPA', seat: 'partner'
-    }).then(function () { return gfLoad(); }).then(function () { gfOpenBox(gfState.boxId); });
+      overrideDollars: amt, reasonMemo: reason, actor: 'Preparer', seat: 'staff'
+    });
   }
   function gfRowAction(action, wp) {
     if (!wp || !wp.rows || !wp.rows.length) return;
     var row = wp.rows.filter(function (r) { return r.status === 'active'; })[0];
-    gfPost('/api/govform/row', { action: action, workpaperId: wp.workpaperId, rowId: row ? row.rowId : 'manual-1', label: 'Manual row', actor: 'Jordan Hale CPA', seat: 'senior' })
-      .then(function () { return gfLoad(); }).then(function () { gfOpenBox(gfState.boxId); });
+    return gfSaveWorkpaper('/api/govform/row', { action: action, workpaperId: wp.workpaperId, rowId: row ? row.rowId : 'manual-1', label: 'Manual row', actor: 'Preparer', seat: 'staff' });
+  }
+  function gfSaveWorkpaper(path, body) {
+    var request = gfRequest;
+    var box = gfState.boxId;
+    return gfPost(path, body).then(function (saved) {
+      if (request !== gfRequest) return;
+      if (!saved || saved.error) {
+        gfSetText('gf-review-badge', saved && saved.error || 'Could not confirm the change.');
+        return;
+      }
+      return gfLoad().then(function () {
+        if (request + 1 === gfRequest && box && box === gfState.boxId) gfOpenBox(box);
+      });
+    });
   }
 `;
 
@@ -381,35 +422,6 @@ const GF_SIDE_JS = `
   }
 `;
 
-const GF_MAP_JS = `
-  function gfTokenize() {
-    var text = (document.getElementById('gf-statement') || {}).value || '';
-    gfPost('/api/govform/tokenize', { text: text, sourceKind: 'talent' }).then(function (res) {
-      gfState.tokens = res.tokens || [];
-      var box = document.getElementById('gf-tokens');
-      if (!box) return;
-      box.innerHTML = gfState.tokens.map(function (t, i) {
-        return '<span class="map-token" data-idx="' + i + '">' + esc(t) + '</span>';
-      }).join('');
-      box.querySelectorAll('.map-token').forEach(function (el) {
-        el.addEventListener('click', function () {
-          var field = (document.getElementById('gf-map-custom') || {}).value.trim() || (document.getElementById('gf-map-field') || {}).value || 'amount';
-          gfPost('/api/govform/map', { tokenIndex: Number(el.getAttribute('data-idx')), tokens: gfState.tokens, taxField: field, fieldId: 'map-' + el.getAttribute('data-idx') })
-            .then(function (mapped) { el.classList.add('mapped'); gfState.mappings.push(mapped.mapping); });
-        });
-      });
-    });
-  }
-  function gfSaveTemplate() {
-    gfPost('/api/govform/template', {
-      templateId: 'payer-crescent',
-      payerName: (document.getElementById('gf-payer') || {}).value || 'Payer',
-      statementKind: 'talent',
-      mappings: gfState.mappings
-    }).then(function () { return gfLoad(); });
-  }
-`;
-
 /** Inline client script for the Government Form workstation. */
 export const GOVERNMENT_FORM_CLIENT_SCRIPT = [
   GF_CORE_JS,
@@ -417,5 +429,4 @@ export const GOVERNMENT_FORM_CLIENT_SCRIPT = [
   GF_DRILL_JS,
   GF_ACTIONS_JS,
   GF_SIDE_JS,
-  GF_MAP_JS,
 ].join('\n');

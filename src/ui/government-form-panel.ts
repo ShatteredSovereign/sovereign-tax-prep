@@ -113,7 +113,7 @@ function toolbar(): string {
     '<button id="gf-popout-wp" type="button" class="btn-sm">Pop-out Workpaper</button>',
     '<button id="gf-popout-src" type="button" class="btn-sm">Pop-out Source</button>',
     '<button id="gf-export-xlsx" type="button" class="btn-accent btn-sm">Export Workpaper Binder (.xlsx)</button>',
-    '<span id="gf-review-badge" class="pill">Override review: clear</span>',
+    '<span id="gf-action-status" role="alert"></span><span id="gf-review-badge" class="pill">Override review: clear</span>',
     '<select id="gf-form" class="hidden" aria-label="Government form"></select>',
     '</div>',
   ].join('');
@@ -127,6 +127,7 @@ export function renderGovernmentFormPanelHtml(): string {
     '<div class="item-head"><div><h2 style="margin:0;">Government Form Workstation</h2>',
     '<div class="mono">Work directly on the IRS form · Double-click a box to drill down · No interview forms</div></div></div>',
     toolbar(),
+    '<div id="gf-opening-warning" role="alert"></div>',
     '<div id="gf-shell" class="gov-shell gov-drawer-closed">',
     formNavigator(),
     '<div id="gf-form-pane" class="gov-desk">',

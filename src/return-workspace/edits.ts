@@ -3,7 +3,9 @@
  */
 import { isCalendarDate } from '../core/identity.ts';
 import { rentalShare } from '../federal/rental-assets.ts';
-import { assetDepreciationSchedule } from './business-assets.ts';
+import { sumCents } from '../core/money.ts';
+import { allocateRentalCash } from './rental-expenses.ts';
+import { assetDepreciationSchedule, refreshRegisteredSales } from './business-assets.ts';
 import { fail } from '../core/errors.ts';
 import { parseDollarAmountToCents } from '../core/dollars-parse.ts';
 import { sanitizeText } from '../core/sanitizer.ts';
@@ -18,6 +20,14 @@ export function readText(value: unknown, fallback = ''): string {
 /** Read a boolean flag from a request value. */
 export function readFlag(value: unknown): boolean {
   return value === true;
+}
+
+/** A blank prior loss retains the rollover amount. Only a deliberate zero clears it. */
+export function readSuspendedLoss(value: unknown, carried: number): number {
+  if (value === undefined || (typeof value === 'string' && !value.trim())) return carried;
+  const cents = parseDollarAmountToCents(value, 'suspended PAL');
+  if (cents < 0) fail('INVALID_INPUT', 'Enter the suspended passive loss as a positive amount.');
+  return cents;
 }
 
 function stamp(workspace: ReturnWorkspace, action: string, detail: string): ReturnWorkspace {
@@ -82,30 +92,42 @@ export function upsertScheduleC(workspace: ReturnWorkspace, input: {
   readonly interest?: unknown;
   readonly rent?: unknown;
   readonly estimatedPayments?: unknown;
+  readonly nondeductible?: unknown;
+  readonly draws?: unknown;
 }): ReturnWorkspace {
-  const expenses = parseDollarAmountToCents(input.operatingExpenses, 'expenses')
-    + parseDollarAmountToCents(input.meals, 'meals')
-    + parseDollarAmountToCents(input.gifts, 'gifts')
-    + parseDollarAmountToCents(input.interest, 'interest')
-    + parseDollarAmountToCents(input.rent, 'rent');
+  const expenseDetail = {
+    otherCents: parseDollarAmountToCents(input.operatingExpenses, 'expenses'),
+    mealsCents: parseDollarAmountToCents(input.meals, 'meals'),
+    giftsCents: parseDollarAmountToCents(input.gifts, 'gifts'),
+    interestCents: parseDollarAmountToCents(input.interest, 'interest'),
+    rentCents: parseDollarAmountToCents(input.rent, 'rent'),
+    nondeductibleCents: parseDollarAmountToCents(input.nondeductible, 'nondeductible expenses'),
+    drawsCents: parseDollarAmountToCents(input.draws, 'draws and personal charges'),
+  };
+  const { otherCents, mealsCents, giftsCents, interestCents, rentCents } = expenseDetail;
+  const previous = workspace.individual.scheduleC[0];
   return stamp({
     ...workspace,
     individual: {
       ...workspace.individual,
       estimatedTaxPaymentsCents: parseDollarAmountToCents(input.estimatedPayments, 'estimated payments'),
       scheduleC: [{
+        ...previous,
         businessName: sanitizeText(input.businessName) || 'Schedule C business',
-        principalBusinessCode: '999999',
+        principalBusinessCode: previous?.principalBusinessCode ?? '999999',
         grossReceiptsCents: parseDollarAmountToCents(input.grossReceipts, 'gross receipts'),
         returnsAndAllowancesCents: parseDollarAmountToCents(input.returnsAndAllowances, 'returns'),
-        operatingExpensesCents: expenses,
+        expenseDetail,
+        operatingExpensesCents: sumCents([otherCents, mealsCents, giftsCents, interestCents, rentCents]),
       }],
     },
   }, 'edit', 'Schedule C');
 }
 
-/** Add or replace a Schedule E property. */
-export function upsertScheduleEProperty(workspace: ReturnWorkspace, input: {
+type ScheduleEPropertyInput = ReturnWorkspace['individual']['scheduleEProperties'][number];
+
+interface PropertyInput {
+  readonly originalAddress?: unknown;
   readonly propertyAddress: string;
   readonly rents: unknown;
   readonly expenses: unknown;
@@ -117,25 +139,58 @@ export function upsertScheduleEProperty(workspace: ReturnWorkspace, input: {
   readonly rentalDays?: unknown;
   readonly personalDays?: unknown;
   readonly directExpenses?: unknown;
-}): ReturnWorkspace {
+  readonly draws?: unknown;
+}
+
+function propertyAmounts(input: PropertyInput): ScheduleEPropertyInput {
   const usage = { rentalDays: Number(input.rentalDays ?? 0), personalDays: Number(input.personalDays ?? 0) };
   const manualDepreciationCents = parseDollarAmountToCents(input.depreciation, 'depreciation');
-  const expenses = parseDollarAmountToCents(input.expenses, 'expenses')
-    + parseDollarAmountToCents(input.mortgageInterest, 'mortgage interest')
-    + parseDollarAmountToCents(input.taxesInsurance, 'taxes and insurance')
-    + manualDepreciationCents;
-  const next = {
-    propertyAddress: sanitizeText(input.propertyAddress) || 'Rental property',
+  const cashExpenses = {
+    sharedCents: parseDollarAmountToCents(input.expenses, 'shared expenses'),
+    mortgageInterestCents: parseDollarAmountToCents(input.mortgageInterest, 'mortgage interest'),
+    taxesInsuranceCents: parseDollarAmountToCents(input.taxesInsurance, 'taxes and insurance'),
+    directCents: parseDollarAmountToCents(input.directExpenses, 'rental-only expenses'),
+    drawsCents: parseDollarAmountToCents(input.draws, 'draws and personal charges'),
+  };
+  const cash = allocateRentalCash(cashExpenses, usage);
+  return {
+    propertyAddress: sanitizeText(input.propertyAddress),
     rentsReceivedCents: parseDollarAmountToCents(input.rents, 'rents'),
-    expensesCents: rentalShare(expenses, usage) + parseDollarAmountToCents(input.directExpenses, 'rental-only expenses'),
-    ...usage, manualDepreciationCents,
+    expensesCents: sumCents([cash.deductibleCents, rentalShare(manualDepreciationCents, usage)]),
+    ...usage, manualDepreciationCents, cashExpenses,
     passiveActivity: input.passive,
     activeParticipation: input.passive && (input.activeParticipation ?? true),
   };
-  const others = workspace.individual.scheduleEProperties.filter((row) => row.propertyAddress !== next.propertyAddress);
+}
+
+function propertyIndex(rows: readonly ScheduleEPropertyInput[], original: unknown, address: string) {
+  if (!address) fail('INVALID_INPUT', 'Enter a rental property address.');
+  const previous = original === undefined ? address : readText(original);
+  const index = rows.findIndex(row => row.propertyAddress === previous);
+  if (original && index < 0) fail('INVALID_INPUT', 'Select the property again before saving.');
+  if (address !== previous && rows.some(row => row.propertyAddress === address)) {
+    fail('INVALID_INPUT', 'This address is already in use. Select the saved property to edit it.');
+  }
+  return index;
+}
+
+/** Keep the property order and its linked register entries when correcting an address. */
+export function upsertScheduleEProperty(workspace: ReturnWorkspace, input: PropertyInput): ReturnWorkspace {
+  const next = propertyAmounts(input);
+  const rows = [...workspace.individual.scheduleEProperties];
+  const index = propertyIndex(rows, input.originalAddress, next.propertyAddress);
+  const old = rows[index]?.propertyAddress;
+  rows[index < 0 ? rows.length : index] = next;
+  const assets = workspace.assets.map(asset => {
+    if (asset.activity !== 'schedule-e' || asset.propertyId !== old) return asset;
+    if (next.manualDepreciationCents && !asset.deferDepreciation) {
+      fail('INVALID_INPUT', 'Leave depreciation blank for a property with registered depreciation.');
+    }
+    return { ...asset, propertyId: next.propertyAddress };
+  });
   return stamp({
-    ...workspace,
-    individual: { ...workspace.individual, scheduleEProperties: [...others, next] },
+    ...workspace, assets,
+    individual: { ...workspace.individual, scheduleEProperties: rows },
   }, 'edit', 'Schedule E');
 }
 
@@ -144,22 +199,23 @@ export function addW2(workspace: ReturnWorkspace, input: {
   readonly employerName: string;
   readonly wages: unknown;
   readonly federalWithheld: unknown;
+  readonly editIndex?: string;
 }): ReturnWorkspace {
+  const rows = [...workspace.individual.w2s];
+  const index = input.editIndex ? Number(input.editIndex) : rows.length;
+  if (input.editIndex && (!Number.isSafeInteger(index) || !rows[index])) fail('INVALID_INPUT', 'Choose a W-2 on this return.');
   const wagesCents = parseDollarAmountToCents(input.wages, 'W-2 wages');
-  return stamp({
-    ...workspace,
-    individual: {
-      ...workspace.individual,
-      w2s: [...workspace.individual.w2s, {
-        employerName: sanitizeText(input.employerName) || 'Employer',
-        employerEin: '',
-        wagesCents,
-        federalWithheldCents: parseDollarAmountToCents(input.federalWithheld, 'W-2 withholding'),
-        socialSecurityWagesCents: wagesCents,
-        medicareWagesCents: wagesCents,
-      }],
-    },
-  }, 'edit', 'W-2');
+  const previous = rows[index];
+  rows[index] = {
+    ...previous,
+    employerName: sanitizeText(input.employerName) || 'Employer',
+    employerEin: previous?.employerEin ?? '',
+    wagesCents,
+    federalWithheldCents: parseDollarAmountToCents(input.federalWithheld, 'W-2 withholding'),
+    socialSecurityWagesCents: wagesCents,
+    medicareWagesCents: wagesCents,
+  };
+  return stamp({ ...workspace, individual: { ...workspace.individual, w2s: rows } }, 'edit', 'W-2');
 }
 
 const LIVES: ReadonlySet<number> = new Set([3, 5, 7, 10, 15, 20, 27.5, 39]);
@@ -212,8 +268,8 @@ export function addAsset(workspace: ReturnWorkspace, input: AssetDollarInput): R
   };
   validateAsset(workspace, asset);
   const next = { ...workspace, assets: [...workspace.assets, asset] };
-  assetDepreciationSchedule(next);
-  return stamp(next, 'edit', 'Form 4562 asset');
+  const schedule = assetDepreciationSchedule(next);
+  return stamp(refreshRegisteredSales(next, schedule), 'edit', 'Form 4562 asset');
 }
 
 /** Dollar fields accepted when adding a Form 4797 disposition. */
@@ -228,6 +284,7 @@ export interface DispositionDollarInput {
 
 function validateAsset(workspace: ReturnWorkspace, asset: WorkspaceAsset): void {
   if (!isCalendarDate(asset.placedInService) || asset.costCents <= 0) fail('INVALID_INPUT', 'Enter a valid service date and positive cost.');
+  if (asset.placedInService > `${workspace.taxYear}-12-31`) fail('INVALID_INPUT', 'Service cannot begin after the return year.');
   const acquired = asset.acquisitionDate;
   if (acquired && (!isCalendarDate(acquired) || acquired > asset.placedInService)) fail('INVALID_INPUT', 'Check the acquisition date.');
   if (asset.activity === 'schedule-e') validatePropertyLink(workspace, asset);
@@ -246,25 +303,28 @@ function sellRegisteredAsset(workspace: ReturnWorkspace, id: string, input: Disp
     fail('INVALID_INPUT', 'Enter the sale date in the return year, on or after placement in service.');
   }
   const assets = workspace.assets.map((a) => a === asset ? { ...a, disposed: true, dateSold } : a);
-  const schedule = assetDepreciationSchedule({ ...workspace, assets });
-  const current = schedule.find(({ asset: a }) => a.assetId === id)?.computed.totalCents ?? 0;
   const row: WorkspaceDisposition = {
     assetId: id, dispositionId: 'disp-' + String(workspace.dispositions.length + 1),
     description: asset.description, dateSold, costCents: asset.costCents,
     proceedsCents: parseDollarAmountToCents(input.proceeds, 'proceeds'),
-    accumulatedDepreciationCents: asset.priorAccumulatedCents + current,
+    accumulatedDepreciationCents: asset.priorAccumulatedCents,
   };
-  return stamp({ ...workspace, assets, dispositions: [...workspace.dispositions, row] }, 'edit', 'Form 4797 registered asset sale');
+  const next = { ...workspace, assets, dispositions: [...workspace.dispositions, row] };
+  return stamp(refreshRegisteredSales(next), 'edit', 'Form 4797 registered asset sale');
 }
 
 /** Add a Form 4797 disposition. */
 export function addDisposition(workspace: ReturnWorkspace, input: DispositionDollarInput): ReturnWorkspace {
   const id = readText(input.assetId);
   if (id) return sellRegisteredAsset(workspace, id, input);
+  const dateSold = sanitizeText(readText(input.dateSold));
+  if (!isCalendarDate(dateSold) || !dateSold.startsWith(String(workspace.taxYear))) {
+    fail('INVALID_INPUT', 'Enter a valid sale date in the return year.');
+  }
   const row: WorkspaceDisposition = {
     dispositionId: `disp-${String(workspace.dispositions.length + 1)}`,
     description: sanitizeText(readText(input.description, 'Disposition')),
-    dateSold: sanitizeText(readText(input.dateSold, `${String(workspace.taxYear)}-12-31`)),
+    dateSold,
     proceedsCents: parseDollarAmountToCents(input.proceeds, 'proceeds'),
     costCents: parseDollarAmountToCents(input.cost, 'cost'),
     accumulatedDepreciationCents: parseDollarAmountToCents(input.accumulated, 'accumulated depreciation'),

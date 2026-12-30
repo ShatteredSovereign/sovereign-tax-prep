@@ -24,7 +24,8 @@ export function quantityText(value: bigint): string {
 }
 
 function roundedCents(value: bigint, divisor: bigint): Cents {
-  return assertCents(Number((value + divisor / 2n) / divisor), 'lot amount');
+  const rounding = value < 0n ? -(divisor / 2n) : divisor / 2n;
+  return assertCents(Number((value + rounding) / divisor), 'lot amount');
 }
 
 /** Round to nearest cent, half up. The remaining lot retains the exact residual. */

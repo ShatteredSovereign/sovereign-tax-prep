@@ -153,6 +153,16 @@ export interface ScheduleCInput {
   readonly returnsAndAllowancesCents?: Cents;
   readonly costOfGoodsSoldCents?: Cents;
   readonly operatingExpensesCents: Cents;
+  /** Keep the original workpaper alongside the total used by Schedule C. */
+  readonly expenseDetail?: {
+    readonly mealsCents: Cents;
+    readonly giftsCents: Cents;
+    readonly interestCents: Cents;
+    readonly rentCents: Cents;
+    readonly otherCents: Cents;
+    readonly nondeductibleCents: Cents;
+    readonly drawsCents: Cents;
+  };
   readonly isSstb?: boolean;
 }
 
@@ -161,6 +171,14 @@ export interface ScheduleEPropertyInput {
   readonly rentalDays?: number;
   readonly personalDays?: number;
   readonly manualDepreciationCents?: Cents;
+  /** Full cash amounts before personal-use allocation, excluding depreciation. */
+  readonly cashExpenses?: {
+    readonly mortgageInterestCents: Cents;
+    readonly taxesInsuranceCents: Cents;
+    readonly sharedCents: Cents;
+    readonly directCents: Cents;
+    readonly drawsCents: Cents;
+  };
   readonly propertyAddress: string;
   readonly rentsReceivedCents: Cents;
   readonly expensesCents: Cents;
@@ -179,7 +197,10 @@ export interface Form8582Input {
 
 /** Form 6781 Section 1256 contracts. */
 export interface Form6781Input {
+  /** Line 7. With account detail this must equal line 3 plus the signed adjustment. */
   readonly section1256GainLossCents: Cents;
+  readonly accounts?: readonly { readonly description: string; readonly gainLossCents: Cents }[];
+  readonly adjustment?: { readonly amountCents: Cents; readonly explanation: string };
 }
 
 /** Type `ScheduleAInput`. */
@@ -237,6 +258,10 @@ export interface Form1040Input {
   readonly scheduleF?: ScheduleFInput; readonly form6251?: Form6251Input;
   readonly form4797OrdinaryGainLossCents?: Cents;
   readonly otherIncomeCents?: Cents;
+  /** Schedule 1 line 8v portion already included in otherIncomeCents. */
+  readonly digitalAssetIncomeCents?: Cents;
+  /** Current-year receipts or dispositions, including credits still awaiting valuation. */
+  readonly reportableDigitalAssetActivity?: boolean;
   readonly foreignTaxCreditCents?: Cents;
   readonly useIrsTaxTable?: boolean;
   readonly otherAdjustmentsToIncomeCents?: Cents;

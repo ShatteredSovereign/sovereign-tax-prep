@@ -33,6 +33,7 @@ export function computeReturnWorkspace(workspace: ReturnWorkspace): {
   readonly tieOut: InternalTieOut;
   readonly result: unknown;
 } {
+  if (workspace.openingReviewWarning) return { tieOut: draftTieOut(workspace, workspace.openingReviewWarning), result: null };
   try {
     if (workspace.form === '1040') {
       const input = workspaceToForm1040Input(workspace);

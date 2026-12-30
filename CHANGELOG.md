@@ -8,6 +8,11 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Reopen saved engagements and tax years. Review a prior-year investment correction before applying changes to the next opening.
+- Edit W-2s, manual lots, staking credits and stock vestings, and review duplicate activity and Section 1256 account amounts. Separate Schedule 1 digital asset income and reflect receipt of rewards on Form 1040.
+- Retain property expenses, depreciation, asset sales, owner basis and takeover balances by year. Show workpaper proposals separately from calculated return amounts in the workbook.
+- Clear comparison panes and statement mappings when switching returns, reject delayed writes to another return and keep unresolved drafts out of computed totals. Automatic corrections of business openings and loss carryback elections remain outside this workflow.
+
 - Reconcile broker statements to account lots, show adjusted 8949 detail, separate wallet questions from income and preserve basis across saved years.
 - Link asset depreciation, sales and rental use to the return. Add shareholder stock and debt basis, owner-specific statements and opening and closing Schedule L detail.
 - Keep draft errors visible without substituting partial return totals. Opening a comparison or pop-out preserves unsupported lines.

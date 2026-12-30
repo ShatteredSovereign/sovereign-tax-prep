@@ -81,6 +81,7 @@ function partnerAmounts(result: BusinessReturnResult, index: number): AmountMap 
   map.set('8', row.liabilityShareDecreaseCents);
   map.set('9', row.endingOutsideBasisCents);
   map.set('10', row.suspendedLossCarryforwardCents);
+  map.set('11', row.suspendedNondeductibleCents);
   return map;
 }
 

@@ -14,6 +14,7 @@ import { applyWorkspaceField, addDisposition, upsertScheduleEProperty } from '..
 import { addInvestmentIncome, addOpeningLot } from '../src/return-workspace/more-edits.ts';
 import { computeReturnWorkspace } from '../src/return-workspace/compute.ts';
 import { applyPriorYearTakeover, rollForwardWorkspace } from '../src/return-workspace/rollover.ts';
+import { returnContext, loadReturnWorkspace } from '../src/return-workspace/store.ts';
 import { startLocalUiServer } from '../src/ui/server.ts';
 
 const FIX = join(import.meta.dirname, '../fixtures/synthetic');
@@ -62,37 +63,38 @@ describe('return workspace coverage', () => {
 
   it('covers workspace HTTP error paths and remaining actions', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'stax-rw-cov-'));
+    const scoped = (body: object) => JSON.stringify({ ...body, context: returnContext(loadReturnWorkspace(dir)) });
     const server = await startLocalUiServer({ dataDir: dir, port: 0 });
     try {
       const missing = await fetch(`${server.url}/api/return-workspace/edit`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ field: 'individual.taxpayer.firstName', value: 'A' }),
+        body: scoped({ field: 'individual.taxpayer.firstName', value: 'A' }),
       });
       assert.equal(missing.status, 400);
       await fetch(`${server.url}/api/return-workspace/start`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ form: '1065', taxYear: 2025 }),
+        body: scoped({ form: '1065', taxYear: 2025 }),
       });
       const partial = await fetch(`${server.url}/api/return-workspace/action`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'owner', name: 'Partner A', tin: '111-11-1111', ownershipPercent: '60', outsideBasis: '100' }),
+        body: scoped({ action: 'owner', name: 'Partner A', tin: '111-11-1111', ownershipPercent: '60', outsideBasis: '100' }),
       });
       assert.equal(partial.status, 200);
       const stillUp = await fetch(`${server.url}/api/return-workspace`);
       assert.equal(stillUp.status, 200);
       const gov = await fetch(`${server.url}/api/govform/workstation`, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: scoped({}),
       });
       assert.equal(gov.status, 200);
       await fetch(`${server.url}/api/return-workspace/start`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ form: '1120-S', taxYear: 2025 }),
+        body: scoped({ form: '1120-S', taxYear: 2025 }),
       });
       const actions = [
         { action: 'schedule-c', businessName: 'X', grossReceipts: '1', returnsAndAllowances: '0', operatingExpenses: '0' },
         { action: 'schedule-e', propertyAddress: 'P', rents: '1', expenses: '0', passive: true },
         { action: 'asset', description: 'Desk', placedInService: '2025-05-01', cost: '1000', recoveryYears: '7', section179: '0', electOutOfBonus: true },
-        { action: 'disposition', description: 'Desk', proceeds: '100', cost: '1000', accumulated: '100' },
+        { action: 'disposition', description: 'Desk', dateSold: '2025-08-01', proceeds: '100', cost: '1000', accumulated: '100' },
         { action: 'owner', name: 'Pat', tin: '111-11-1111', ownershipPercent: '100', stockBasis: '10' },
         { action: 'schedule-l', column: 'beginning', cash: '10', buildings: '0', accumDep: '0', land: '0', otherAssets: '0', accountsPayable: '0', otherCurrentLiabilities: '0', loansFromOwners: '0', mortgages: '0', capitalStock: '10', apic: '0', retainedEarnings: '0' },
         { action: 'support', section1256: '100', magi: '240000', suspendedPal: '0', beginningAaa: '0', aep: '0', distributions: '0', nondeductible: '0' },
@@ -101,26 +103,26 @@ describe('return workspace coverage', () => {
       ];
       for (const body of actions) {
         const res = await fetch(`${server.url}/api/return-workspace/action`, {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: scoped(body),
         });
         assert.equal(res.status, 200, body.action);
       }
       const bad = await fetch(`${server.url}/api/return-workspace/action`, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'nope' }),
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: scoped({ action: 'nope' }),
       });
       assert.equal(bad.status, 400);
       const csv = await fetch(`${server.url}/api/return-workspace/import-csv`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text: readFileSync(join(FIX, 'crypto-exchange.csv'), 'utf8'), filename: 'crypto-exchange.csv', accountId: 'CB', ira: false }),
+        body: scoped({ text: readFileSync(join(FIX, 'crypto-exchange.csv'), 'utf8'), filename: 'crypto-exchange.csv', accountId: 'CB', ira: false }),
       });
       assert.equal(csv.status, 200);
       const rolled = await fetch(`${server.url}/api/return-workspace/roll-forward`, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: scoped({}),
       });
       assert.equal(rolled.status, 200);
       const take = await fetch(`${server.url}/api/return-workspace/takeover`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ sourceYear: 2024, aaa: '1', aep: '0', stLoss: '0', ltLoss: '0', pal: '0', cash: '1', retainedEarnings: '1' }),
+        body: scoped({ sourceYear: 2025, aaa: '1', aep: '0', stLoss: '0', ltLoss: '0', pal: '0', cash: '1', retainedEarnings: '1' }),
       });
       assert.equal(take.status, 200);
       const got = await fetch(`${server.url}/api/return-workspace`);

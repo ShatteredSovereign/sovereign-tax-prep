@@ -2,13 +2,14 @@
  * IRC §705 / §752 partner outside basis, §731 excess-distribution gain,
  * and §704(d) loss limitation with suspended-loss carryforward.
  */
-import { positiveItems, negativeItems } from './separate-items.ts';
-import { clampMinZero, type Cents } from '../core/money.ts';
+import { positiveItems, negativeItems, nonnegative } from './separate-items.ts';
+import { clampMinZero, sumCents, type Cents } from '../core/money.ts';
 import type { GeneratedK1, OwnerShareInput, PartnerBasisResult } from './business-types.ts';
 
 function hasPartnerBasisInputs(owner: OwnerShareInput): boolean {
   return (
     owner.beginningOutsideBasisCents !== undefined ||
+    owner.priorNondeductibleCents !== undefined ||
     owner.capitalContributionsCents !== undefined ||
     owner.recourseLiabilitiesShareCents !== undefined ||
     owner.nonrecourseLiabilitiesShareCents !== undefined ||
@@ -50,14 +51,37 @@ function incomeIncreases(k1: GeneratedK1): Cents {
   );
 }
 
-function currentYearLosses(k1: GeneratedK1, nondeductibleShare: Cents, priorSuspended: Cents): Cents {
+function deductibleLosses(k1: GeneratedK1, priorSuspended: Cents): Cents {
   return (
     clampMinZero(-k1.ordinaryBusinessIncomeCents) +
     clampMinZero(-k1.interestIncomeCents) +
     clampMinZero(-k1.dividendsCents) +
-    negativeItems(k1) + nondeductibleShare +
+    negativeItems(k1) +
     priorSuspended
   );
+}
+
+/**
+ * Partner basis worksheet, lines 12 through 16. Use basis for nondeductible
+ * expenses before losses. Each unused amount retains its own character.
+ * https://www.irs.gov/instructions/i1065sk1
+ */
+function applyBasisLimits(owner: OwnerShareInput, k1: GeneratedK1, basis: Cents, current: Cents) {
+  const expenses = sumCents([
+    nonnegative(owner.priorNondeductibleCents, 'Prior nondeductible expenses'),
+    nonnegative(current, 'Nondeductible expenses'),
+  ]);
+  const nondeductibleExpensesCents = Math.min(basis, expenses);
+  const available = basis - nondeductibleExpensesCents;
+  const losses = deductibleLosses(k1, nonnegative(owner.priorYearSuspendedLossCents, 'Prior suspended loss'));
+  const allowableLossCents = Math.min(available, losses);
+  return {
+    nondeductibleExpensesCents,
+    suspendedNondeductibleCents: expenses - nondeductibleExpensesCents,
+    allowableLossCents,
+    endingOutsideBasisCents: available - allowableLossCents,
+    suspendedLossCarryforwardCents: losses - allowableLossCents,
+  };
 }
 
 /** Compute §705 outside basis for one partner when basis inputs are present. */
@@ -84,9 +108,6 @@ export function computePartnerBasisForOwner(
   const deemedDist = distributionsCents + liabilityShareDecreaseCents;
   const excessDistributionGainCents = clampMinZero(deemedDist - basisBeforeDist);
   const basisAfterDist = clampMinZero(basisBeforeDist - deemedDist);
-  const priorSuspended = owner.priorYearSuspendedLossCents ?? 0;
-  const totalLoss = currentYearLosses(k1, nondeductibleShareCents, priorSuspended);
-  const allowableLossCents = Math.min(basisAfterDist, totalLoss);
   return {
     ownerName: owner.name,
     ownerTin: owner.tin,
@@ -100,10 +121,7 @@ export function computePartnerBasisForOwner(
     incomeIncreasesCents,
     distributionsCents,
     excessDistributionGainCents,
-    nondeductibleExpensesCents: nondeductibleShareCents,
-    allowableLossCents,
-    endingOutsideBasisCents: basisAfterDist - allowableLossCents,
-    suspendedLossCarryforwardCents: totalLoss - allowableLossCents,
+    ...applyBasisLimits(owner, k1, basisAfterDist, nondeductibleShareCents),
   };
 }
 

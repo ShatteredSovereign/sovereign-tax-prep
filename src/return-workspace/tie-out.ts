@@ -24,22 +24,23 @@ function notApplicable(checkId: string, label: string, detail: string): Internal
   });
 }
 
-function scheduleLCheck(result: BusinessReturnResult): InternalCheck {
-  const end = result.scheduleL?.ending ?? null;
-  if (end === null) {
-    return notApplicable('schedule-l', 'Schedule L Assets = Liabilities + Equity', 'Schedule L ending balances have not been entered.');
+function scheduleLCheck(result: BusinessReturnResult, period: 'beginning' | 'ending'): InternalCheck {
+  const column = result.scheduleL?.[period];
+  const checkId = period === 'beginning' ? 'schedule-l-beginning' : 'schedule-l';
+  const label = `Schedule L ${period} assets equal liabilities and equity`;
+  if (!column) {
+    return notApplicable(checkId, label, `Schedule L ${period} balances have not been entered.`);
   }
-  const differenceCents = end.totalAssetsCents - end.totalLiabilitiesAndEquityCents;
+  const differenceCents = column.totalAssetsCents - column.totalLiabilitiesAndEquityCents;
   return check({
-    checkId: 'schedule-l',
-    label: 'Internal check: Schedule L Assets = Liabilities + Equity',
+    checkId, label,
     applies: true,
     passed: differenceCents === 0,
     detail: differenceCents === 0
-      ? 'Ending Schedule L balances internally.'
-      : 'Ending Schedule L does not balance. This is an internal arithmetic check, not an external grader result.',
-    leftCents: end.totalAssetsCents,
-    rightCents: end.totalLiabilitiesAndEquityCents,
+      ? `Schedule L ${period} balances agree.`
+      : `Review the ${period} balances on the Schedule L workpaper.`,
+    leftCents: column.totalAssetsCents,
+    rightCents: column.totalLiabilitiesAndEquityCents,
     differenceCents,
   });
 }
@@ -97,7 +98,7 @@ export function build1040InternalTieOut(workspace: ReturnWorkspace, result: Form
       row('Form 1040', '2b', 'Taxable interest', result.taxableInterestCents),
       row('Form 1040', '3b', 'Ordinary dividends', result.ordinaryDividendsCents),
       row('Form 1040', '7a', 'Capital gain or deductible loss', result.capitalGainOrLossCents),
-      row('Schedule 1', '8z', 'Staking included in other income', wallet.stakingCents),
+      row('Schedule 1', '8v', 'Digital asset income from staking', wallet.stakingCents),
       row('Form 1040', '11', 'Adjusted gross income', result.agiCents),
       row('Form 1040', '15', 'Taxable income', result.taxableIncomeCents),
       row('Form 1040', '24', 'Total tax', result.totalTaxCents),
@@ -155,6 +156,6 @@ export function buildBusinessInternalTieOut(workspace: ReturnWorkspace, result: 
     taxYear: result.taxYear,
     entityName: result.entityName || workspace.business.entityName || 'Entity return',
     rows,
-    checks: [scheduleLCheck(result), m2Check(result)],
+    checks: [scheduleLCheck(result, 'beginning'), scheduleLCheck(result, 'ending'), m2Check(result)],
   };
 }

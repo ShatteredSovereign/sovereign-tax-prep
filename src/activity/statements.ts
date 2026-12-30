@@ -35,11 +35,9 @@ function newStatementLots(previous: Lots, incoming: Lots): Form1099B[] {
   return lots;
 }
 
-/** Ignore repeated imports while rejecting changed records with an existing source ID. */
-export function newActivityRows(workspace: ReturnWorkspace, parsed: ParsedActivityFile): ParsedActivityFile {
-  const lots = newStatementLots(workspace.individual.forms1099B, parsed.lots);
+function unseenTransactions(workspace: ReturnWorkspace, parsed: ParsedActivityFile): ParsedActivityFile['activity'] {
   const seen = new Map(workspace.activity.map((row) => [row.txnId, row]));
-  const activity = parsed.activity.filter((row) => {
+  return parsed.activity.filter((row) => {
     if (!row.txnId.trim()) fail('INVALID_INPUT', 'A transaction is missing its ID.');
     const saved = seen.get(row.txnId);
     if (!saved) return true;
@@ -48,7 +46,26 @@ export function newActivityRows(workspace: ReturnWorkspace, parsed: ParsedActivi
     }
     return false;
   });
-  return { kind: parsed.kind, lots, activity };
+}
+
+function rolledOpening(workspace: ReturnWorkspace): string {
+  const rolled = workspace.audit.some((event) => event.action === 'roll-forward')
+    || workspace.savedYears?.some((entry) => entry.taxYear < workspace.taxYear);
+  return rolled ? String(workspace.taxYear) + '-01-01' : '';
+}
+
+/** Roll-forward already included prior purchases in opening inventory. A standalone
+ * return may still need full trading history to reconstruct its basis. */
+export function newActivityRows(workspace: ReturnWorkspace, parsed: ParsedActivityFile): ParsedActivityFile {
+  const start = rolledOpening(workspace);
+  const statements = newStatementLots(workspace.individual.forms1099B, parsed.lots);
+  const transactions = unseenTransactions(workspace, parsed);
+  const lots = statements.filter((row) => row.dateSold >= start);
+  const activity = transactions.filter((row) => row.date >= start);
+  const distinct = statements.length + transactions.length;
+  const duplicateCount = (parsed.duplicateCount ?? 0) + parsed.activity.length + parsed.lots.length - distinct;
+  const priorYearSkipped = (parsed.priorYearSkipped ?? 0) + distinct - lots.length - activity.length;
+  return { kind: parsed.kind, lots, activity, duplicateCount, priorYearSkipped };
 }
 
 function saleUnits(row: Form1099B): bigint {

@@ -178,7 +178,7 @@ body.govform-open .stats{display:none}
 .gov-shell{display:grid;grid-template-columns:220px minmax(0,1fr) minmax(280px,340px);gap:10px;align-items:start;min-height:720px}
 .gov-shell.gov-drawer-closed{grid-template-columns:220px minmax(0,1fr)}
 .gov-shell.gov-split{grid-template-columns:220px minmax(0,1fr) minmax(0,1fr)}
-@media(max-width:1100px){.gov-shell,.gov-shell.gov-drawer-closed,.gov-shell.gov-split{grid-template-columns:1fr}}
+@media(max-width:1100px){.gov-shell,.gov-shell.gov-drawer-closed,.gov-shell.gov-split{grid-template-columns:minmax(0,1fr);min-height:0;align-content:start}}
 .gov-nav{background:#14161c;border:1px solid #2c3140;border-radius:8px;padding:8px 6px;max-height:none;overflow:visible;position:sticky;top:8px}
 .gov-nav h2{margin:4px 8px 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9aa3b5}
 .gov-nav-group{margin:0 0 8px}
@@ -257,6 +257,11 @@ body.govform-open .stats{display:none}
 .map-token.mapped{border-color:var(--accent);color:var(--accent)}
 .support-sheet{background:#fff;color:#111;padding:16px;border:1px solid #111;width:min(8.5in,100%);margin:0 auto}
 .support-sheet .rw-help,.support-sheet p{color:#1f2937;font-size:13px;line-height:1.45}
+.support-sheet label,.support-sheet .mono{color:#344054}
+.support-sheet .form-grid{align-items:end}
+.support-sheet .field{min-width:0}
+.support-sheet input[type="file"],.support-sheet select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.support-sheet input[inputmode="decimal"]{text-align:right;font-variant-numeric:tabular-nums}
 .support-sheet h3{margin:0 0 6px;font-size:14px}
 .rw-group{border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin:10px 0;background:#f8fafc}
 .rw-error{color:#9f1239;font-weight:700;margin-top:6px;min-height:1em}
@@ -275,6 +280,10 @@ body.govform-open .stats{display:none}
 .irs-8949-head span:nth-child(n+4){text-align:right}
 .rw-questions{color:#40280a;background:#fffbeb;border-left:3px solid #d97706;padding:10px;margin:10px 0}
 .rw-questions h3,.rw-questions p,.rw-questions strong,.rw-questions span,.support-sheet .sum-row{color:inherit}
+#cr-review-opening:not(:empty),#gf-opening-warning:not(:empty),#cr-opening-warning:not(:empty){color:#40280a;background:#fffbeb;border-left:3px solid #d97706;padding:12px;margin:10px 0}
+#cr-review-opening button{margin:4px 8px 4px 0}
+#rw-batch-result{white-space:pre-line;overflow-wrap:anywhere}
+#rw-import-result th{color:#334155}
 #rw-import-result details,.irs-sales{overflow-x:auto}
 @media(max-width:800px){.irs-sheet{padding:14px 10px}.irs-8949-row,.irs-8949-head{font-size:9px}.gov-desk{padding:10px 4px}}
 

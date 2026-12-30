@@ -10,11 +10,11 @@ import {
   applyPersistedWorkstationState,
   buildSampleGovernmentFormWorkstation,
   exportWorkpapersToXlsx,
-  loadGovernmentFormState,
+  loadGovernmentFormState as loadState,
   mapStatementField,
   recordOverrideAdjustment,
   recordWorkpaperAudit,
-  saveGovernmentFormState,
+  saveGovernmentFormState as saveState,
   savePayerTemplate,
   tokenizeStatement,
   upsertPayerTemplate,
@@ -22,7 +22,8 @@ import {
   type PayerTemplate,
 } from '../workpapers/index.ts';
 import type { CoreRouteDeps } from './compute-routes.ts';
-import { loadReturnWorkspace } from '../return-workspace/store.ts';
+import { individualSummary } from '../return-workspace/individual-summary.ts';
+import { checkedReturn, loadReturnWorkspace } from '../return-workspace/store.ts';
 import { buildLiveGovernmentFormWorkstation } from '../return-workspace/live-workstation.ts';
 
 const HTTP_OK = 200;
@@ -34,6 +35,14 @@ function readStr(body: Record<string, unknown>, key: string, fallback = ''): str
   return typeof v === 'string' ? v : fallback;
 }
 
+function loadGovernmentFormState(dataDir: string) {
+  return loadState(dataDir, loadReturnWorkspace(dataDir));
+}
+
+function saveGovernmentFormState(dataDir: string, state: ReturnType<typeof loadState>) {
+  saveState(dataDir, state, loadReturnWorkspace(dataDir));
+}
+
 function workstationPayload(dataDir: string): Record<string, unknown> {
   const state = loadGovernmentFormState(dataDir);
   const live = loadReturnWorkspace(dataDir);
@@ -41,7 +50,7 @@ function workstationPayload(dataDir: string): Record<string, unknown> {
     ? buildLiveGovernmentFormWorkstation(live)
     : buildSampleGovernmentFormWorkstation();
   const built = applyPersistedWorkstationState(source, state);
-  return { ...built, sampleStatement: SAMPLE_TALENT_STATEMENT, liveReturn: live !== null && live.live, workspace: live };
+  return { ...built, sampleStatement: live?.live ? '' : SAMPLE_TALENT_STATEMENT, liveReturn: live !== null && live.live, workspace: live ? { ...live, individualSummary: built.boxes.length ? individualSummary(live) : undefined } : null };
 }
 
 function handleWorkstation(_req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
@@ -51,6 +60,7 @@ function handleWorkstation(_req: IncomingMessage, res: ServerResponse, dataDir: 
 
 async function handleOverride(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
   const body = await deps.readBodyJson(req);
+  checkedReturn(dataDir, body['context']);
   const state = loadGovernmentFormState(dataDir);
   const workpaperId = readStr(body, 'workpaperId');
   const rowId = readStr(body, 'rowId');
@@ -95,6 +105,7 @@ async function handleOverride(req: IncomingMessage, res: ServerResponse, dataDir
 
 async function handleRow(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
   const body = await deps.readBodyJson(req);
+  checkedReturn(dataDir, body['context']);
   const state = loadGovernmentFormState(dataDir);
   const action = readStr(body, 'action');
   const workpaperId = readStr(body, 'workpaperId');
@@ -139,6 +150,7 @@ async function handleMap(req: IncomingMessage, res: ServerResponse, dataDir: str
 
 async function handleTemplate(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
   const body = await deps.readBodyJson(req);
+  checkedReturn(dataDir, body['context']);
   const state = loadGovernmentFormState(dataDir);
   const mappings = Array.isArray(body['mappings']) ? body['mappings'] as PayerTemplate['mappings'] : [];
   const template = savePayerTemplate({
@@ -151,17 +163,19 @@ async function handleTemplate(req: IncomingMessage, res: ServerResponse, dataDir
   deps.sendJson(res, HTTP_OK, workstationPayload(dataDir));
 }
 
-function handleExport(_req: IncomingMessage, res: ServerResponse, dataDir: string): Promise<void> {
+async function handleExport(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
+  const live = checkedReturn(dataDir, (await deps.readBodyJson(req))['context']);
+  if (live?.openingReviewWarning) fail('INVALID_INPUT', live.openingReviewWarning);
   const state = loadGovernmentFormState(dataDir);
-  const live = loadReturnWorkspace(dataDir);
   const source = live !== null && live.live
     ? buildLiveGovernmentFormWorkstation(live)
     : buildSampleGovernmentFormWorkstation();
   const workstation = applyPersistedWorkstationState(source, state);
-  const bytes = exportWorkpapersToXlsx(workstation);
+  const bytes = exportWorkpapersToXlsx(workstation, live);
+  const suffix = live?.live ? '-' + live.form + '-' + String(live.taxYear) : '';
   res.writeHead(HTTP_OK, {
     'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    'content-disposition': 'attachment; filename="sovereign-workpaper-binder.xlsx"',
+    'content-disposition': 'attachment; filename="sovereign-workpaper-binder' + suffix + '.xlsx"',
   });
   res.end(Buffer.from(bytes));
   return Promise.resolve();
@@ -169,6 +183,7 @@ function handleExport(_req: IncomingMessage, res: ServerResponse, dataDir: strin
 
 async function handlePyToggle(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
   const body = await deps.readBodyJson(req);
+  checkedReturn(dataDir, body['context']);
   const state = loadGovernmentFormState(dataDir);
   const showPyColumn = typeof body['showPyColumn'] === 'boolean' ? body['showPyColumn'] : !state.showPyColumn;
   saveGovernmentFormState(dataDir, { ...state, showPyColumn });
@@ -184,7 +199,7 @@ export function governmentFormRoutes(deps: CoreRouteDeps): readonly (readonly [s
     ['POST /api/govform/tokenize', (req, res, dir) => handleTokenize(req, res, dir, deps)],
     ['POST /api/govform/map', (req, res, dir) => handleMap(req, res, dir, deps)],
     ['POST /api/govform/template', (req, res, dir) => handleTemplate(req, res, dir, deps)],
-    ['POST /api/govform/export-xlsx', (req, res, dir) => handleExport(req, res, dir)],
+    ['POST /api/govform/export-xlsx', (req, res, dir) => handleExport(req, res, dir, deps)],
     ['POST /api/govform/py-toggle', (req, res, dir) => handlePyToggle(req, res, dir, deps)],
   ];
 }

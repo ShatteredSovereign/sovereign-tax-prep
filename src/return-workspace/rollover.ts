@@ -2,9 +2,8 @@
  * Roll a computed working return forward, and apply a prior-year takeover.
  */
 import { fail } from '../core/errors.ts';
-import { walletReview } from '../activity/wallet-review.ts';
-import { detectWashSales } from '../federal/wash-sales.ts';
-import { mergedLots } from './map-input.ts';
+import { rollInvestments } from './roll-investments.ts';
+import { openingBaseline } from './opening-baseline.ts';
 import { computeReturnWorkspace } from './compute.ts';
 import { rollDepreciableAssets } from './business-assets.ts';
 import { emptyReturnWorkspace } from './empty.ts';
@@ -25,29 +24,6 @@ function nextYear(year: number): ReturnWorkspace['taxYear'] {
   return next;
 }
 
-/** January purchases help identify washes, but are not December assets. */
-function rollInvestments(workspace: ReturnWorkspace) {
-  const yearEnd = String(workspace.taxYear) + '-12-31';
-  const { forms1099B, openLots, remainingLots } = mergedLots(workspace);
-  const washed = detectWashSales(forms1099B, openLots);
-  const adjusted = remainingLots.map((lot, index) => {
-    const row = washed.openLots[index];
-    if (!row || row.lotId !== lot.lotId || row.description !== lot.symbol || row.quantity !== Math.abs(Number(lot.quantity))) {
-      fail('INVALID_INPUT', 'Check unsold lots before rolling forward.');
-    }
-    return { lot, basis: row.costBasisCents };
-  });
-  const lots = adjusted.filter(({ lot }) => lot.dateAcquired <= yearEnd)
-    .map(({ lot, basis }) => ({ ...lot, costCents: basis }));
-  const replacementBasis = adjusted.filter(({ lot }) => lot.dateAcquired > yearEnd)
-    .map(({ lot, basis }) => ({ txnId: lot.lotId, extraCents: basis - lot.costCents }))
-    .filter((item) => item.extraCents > 0);
-  const unresolved = new Set(walletReview(workspace).questions.filter((q) => q.kind === 'deposit').map((q) => q.txnId));
-  const activity = workspace.activity.filter((row) => row.date > yearEnd || unresolved.has(row.txnId));
-  const future = workspace.lots.filter((lot) => lot.dateAcquired > yearEnd);
-  return { lots: [...lots, ...future], replacementBasis, activity };
-}
-
 function roll1040(workspace: ReturnWorkspace, result: Form1040Result): ReturnWorkspace {
   const next = emptyReturnWorkspace('1040', nextYear(workspace.taxYear));
   return {
@@ -55,6 +31,9 @@ function roll1040(workspace: ReturnWorkspace, result: Form1040Result): ReturnWor
     individual: {
       ...next.individual,
       filingStatus: workspace.individual.filingStatus,
+      scheduleC: workspace.individual.scheduleC.map(({ businessName, principalBusinessCode }) => ({
+        businessName, principalBusinessCode, grossReceiptsCents: 0, operatingExpensesCents: 0,
+      })),
       scheduleEProperties: workspace.individual.scheduleEProperties.map((p) => ({
         propertyAddress: p.propertyAddress, rentsReceivedCents: 0, expensesCents: 0,
         passiveActivity: p.passiveActivity, activeParticipation: p.activeParticipation,
@@ -102,6 +81,7 @@ function rollOwner(owner: Owner, result: BusinessReturnResult): Owner {
     nonrecourseLiabilitiesShareCents: owner.nonrecourseLiabilitiesShareCents,
     qualifiedNonrecourseLiabilitiesShareCents: owner.qualifiedNonrecourseLiabilitiesShareCents,
     priorYearSuspendedLossCents: firstDefined(stock?.suspendedLossCarryforwardCents, partner?.suspendedLossCarryforwardCents) ?? 0,
+    priorNondeductibleCents: partner?.suspendedNondeductibleCents,
     beginningOutsideBasisCents: firstDefined(partner?.endingOutsideBasisCents, owner.beginningOutsideBasisCents),
     beginningRecourseLiabilitiesShareCents: owner.recourseLiabilitiesShareCents,
     beginningNonrecourseLiabilitiesShareCents: owner.nonrecourseLiabilitiesShareCents,
@@ -138,12 +118,31 @@ export function rollForwardWorkspace(workspace: ReturnWorkspace): ReturnWorkspac
   if (workspace.taxYear >= YEAR_2026) fail('INVALID_INPUT', 'The next tax year is not available yet.');
   const computed = computeReturnWorkspace(workspace);
   if (!computed.result) fail('INVALID_INPUT', 'Resolve the incomplete return before rolling forward.');
-  if (workspace.form === '1040') return roll1040(workspace, computed.result as Form1040Result);
+  if (workspace.form === '1040') {
+    const next = roll1040(workspace, computed.result as Form1040Result);
+    return { ...next, investmentOpening: openingBaseline(next) };
+  }
   return rollBusiness(workspace, computed.result as BusinessReturnResult);
+}
+
+function openingBalances(current: PriorYearTakeover['scheduleL'], edits: PriorYearTakeover['scheduleL']) {
+  if (!edits) return current;
+  // A saved Schedule L can include totals calculated from the previous detail.
+  // Changing cash or capital invalidates those totals without changing the other lines.
+  const balances = { ...current };
+  if (edits.cashCents !== undefined) delete balances.totalAssetsCents;
+  if (edits.retainedEarningsCents !== undefined || edits.partnersCapitalCents !== undefined) {
+    delete balances.totalEquityCents;
+    delete balances.totalLiabilitiesAndEquityCents;
+  }
+  return { ...balances, ...edits };
 }
 
 /** Apply prior-year takeover balances onto the current working return. */
 export function applyPriorYearTakeover(workspace: ReturnWorkspace, takeover: PriorYearTakeover): ReturnWorkspace {
+  if (takeover.sourceYear !== workspace.taxYear - 1) {
+    fail('INVALID_INPUT', `Use the ${workspace.taxYear - 1} ending balances for a ${workspace.taxYear} return.`);
+  }
   if (workspace.form === '1040') {
     return {
       ...workspace,
@@ -153,7 +152,7 @@ export function applyPriorYearTakeover(workspace: ReturnWorkspace, takeover: Pri
         shortTermCapitalLossCarryforwardCents: takeover.shortTermCapitalLossCarryforwardCents,
         longTermCapitalLossCarryforwardCents: takeover.longTermCapitalLossCarryforwardCents,
         passiveActivityLossCarryforwardCents: takeover.passiveActivityLossCarryforwardCents,
-        form8582: { priorYearSuspendedLossCents: takeover.passiveActivityLossCarryforwardCents },
+        form8582: { ...workspace.individual.form8582, priorYearSuspendedLossCents: takeover.passiveActivityLossCarryforwardCents },
       },
       assets: takeover.assets.length > 0 ? takeover.assets : workspace.assets,
       audit: [...workspace.audit, { at: new Date().toISOString(), actor: 'takeover', action: 'prior-year', detail: `Entered ${String(takeover.sourceYear)} takeover balances.` }],
@@ -165,8 +164,8 @@ export function applyPriorYearTakeover(workspace: ReturnWorkspace, takeover: Pri
     business: {
       ...workspace.business,
       owners: takeover.owners.length > 0 ? takeover.owners : workspace.business.owners,
-      ...(takeover.scheduleL !== undefined ? { scheduleLBeginning: takeover.scheduleL } : {}),
-      ...(takeover.scheduleM2 !== undefined ? { scheduleM2: takeover.scheduleM2 } : {}),
+      scheduleLBeginning: openingBalances(workspace.business.scheduleLBeginning, takeover.scheduleL),
+      ...(takeover.scheduleM2 ? { scheduleM2: { ...workspace.business.scheduleM2, ...takeover.scheduleM2 } } : {}),
     },
     assets: takeover.assets.length > 0 ? takeover.assets : workspace.assets,
     audit: [...workspace.audit, { at: new Date().toISOString(), actor: 'takeover', action: 'prior-year', detail: `Entered ${String(takeover.sourceYear)} takeover balances.` }],

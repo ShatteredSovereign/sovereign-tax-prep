@@ -59,7 +59,7 @@ function L(formId: string, line: string, label: string, emph = false): IrsLineSp
 function renderSchedules123Html(): string {
   return [
     sheet('sch1', scheduleMast('SCHEDULE 1', 'Additional Income and Adjustments to Income', '2025'), [
-      { title: 'Part I — Additional Income', lines: [L('sch1', '1', 'Taxable refunds, credits, or offsets of state and local income taxes'), L('sch1', '2a', 'Alimony received'), L('sch1', '3', 'Business income or (loss). Attach Schedule C'), L('sch1', '4', 'Other gains or (losses). Attach Form 4797'), L('sch1', '5', 'Rental real estate, royalties, partnerships, S corporations, trusts, etc.'), L('sch1', '6', 'Farm income or (loss). Attach Schedule F'), L('sch1', '7', 'Unemployment compensation'), L('sch1', '8z', 'Other income'), L('sch1', '9', 'Total other income'), L('sch1', '10', 'Additional income. Combine lines 1 through 7 and 9', true)] },
+      { title: 'Part I — Additional Income', lines: [L('sch1', '1', 'Taxable refunds, credits, or offsets of state and local income taxes'), L('sch1', '2a', 'Alimony received'), L('sch1', '3', 'Business income or (loss). Attach Schedule C'), L('sch1', '4', 'Other gains or (losses). Attach Form 4797'), L('sch1', '5', 'Rental real estate, royalties, partnerships, S corporations, trusts, etc.'), L('sch1', '6', 'Farm income or (loss). Attach Schedule F'), L('sch1', '7', 'Unemployment compensation'), L('sch1', '8v', 'Ordinary income from digital assets'), L('sch1', '8z', 'Other income'), L('sch1', '9', 'Total other income'), L('sch1', '10', 'Additional income. Combine lines 1 through 7 and 9', true)] },
       { title: 'Part II — Adjustments to Income', lines: [L('sch1', '11', 'Educator expenses'), L('sch1', '13', 'Health savings account deduction'), L('sch1', '15', 'Deductible part of self-employment tax'), L('sch1', '17', 'Self-employed health insurance deduction'), L('sch1', '20', 'IRA deduction'), L('sch1', '21', 'Student loan interest deduction'), L('sch1', '26', 'Adjustments to income', true)] },
     ]),
     sheet('sch2', scheduleMast('SCHEDULE 2', 'Additional Taxes', '2025'), [
@@ -86,7 +86,7 @@ function renderSchedulesAtoCHtml(): string {
     ]),
     sheet('schC', scheduleMast('SCHEDULE C', 'Profit or Loss From Business', '2025'), [
       { title: 'Part I — Income', lines: [L('schC', '1', 'Gross receipts or sales'), L('schC', '2', 'Returns and allowances'), L('schC', '3', 'Subtract line 2 from line 1'), L('schC', '4', 'Cost of goods sold'), L('schC', '5', 'Gross profit'), L('schC', '7', 'Gross income', true)] },
-      { title: 'Part II — Expenses / Net Profit', lines: [L('schC', '28', 'Total expenses'), L('schC', '31', 'Net profit or (loss)', true)] },
+      { title: 'Part II — Expenses / Net Profit', lines: [L('schC', '13', 'Depreciation and section 179 expense deduction'), L('schC', '24b', 'Deductible meals'), L('schC', '28', 'Total expenses'), L('schC', '31', 'Net profit or (loss)', true)] },
     ]),
   ].join('');
 }
@@ -126,7 +126,7 @@ function renderSchedulesDtoSeHtml(): string {
       ] },
     ]),
     sheet('schE', scheduleMast('SCHEDULE E', 'Supplemental Income and Loss', '2025'), [
-      { title: 'Part I — Income or Loss From Rental Real Estate and Royalties', lines: [L('schE', '3', 'Rents received'), L('schE', '20', 'Total expenses'), L('schE', '26', 'Total rental real estate and royalty income or (loss)', true)] },
+      { title: 'Part I — Income or Loss From Rental Real Estate and Royalties', lines: [L('schE', '3', 'Rents received'), L('schE', '18', 'Depreciation expense or depletion'), L('schE', '20', 'Total expenses'), L('schE', '21', 'Income or loss before passive loss limits'), L('schE', '26', 'Total rental real estate and royalty income or (loss)', true)] },
     ]),
     sheet('schF', scheduleMast('SCHEDULE F', 'Profit or Loss From Farming', '2025'), [
       { title: 'Farm Income and Expenses', lines: [L('schF', '9', 'Gross income'), L('schF', '33', 'Total expenses'), L('schF', '34', 'Net farm profit or (loss)', true)] },

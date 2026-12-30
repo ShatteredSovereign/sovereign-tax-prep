@@ -43,12 +43,13 @@ function specs(formId: string, lines: readonly IrsCatalogLine[]): IrsLineSpec[] 
 
 function mast(formNo: string, title: string, schedule = false): string {
   const kicker = schedule ? 'Schedule' : 'Form';
+  const omb = formNo === '6781' ? '1545-0074' : '1545-0123';
   return [
     '<hr class="irs-rule" />',
     '<div class="irs-mast">',
     `<div><div class="irs-form-kicker">${kicker}</div><div class="irs-form-no">${escapeHtml(formNo)}</div></div>`,
     `<div class="irs-dept">Department of the Treasury—Internal Revenue Service<strong>${escapeHtml(title)}</strong></div>`,
-    '<div><div class="irs-year">2025</div><div class="irs-omb">OMB No. 1545-0123</div></div>',
+    '<div><div class="irs-year">2025</div><div class="irs-omb">OMB No. ' + omb + '</div></div>',
     '</div>',
   ].join('');
 }
@@ -69,6 +70,23 @@ function boyEoyLine(formId: string, line: string, label: string): string {
 function scheduleLHtml(formId: string, lines: readonly IrsCatalogLine[]): string {
   const head = '<div class="irs-l-head"><span></span><span></span><span>Beginning of tax year</span><span>End of tax year</span></div>';
   return `${head}${lines.map(([line, label]) => boyEoyLine(formId, line, label)).join('')}`;
+}
+
+function form6781Html(): string {
+  const part = (ids: string[]) => FORM_6781_LINES.filter(([line]) => ids.includes(line));
+  return [
+    '<div class="irs-sec">Part I — Section 1256 contracts marked to market</div>',
+    '<table class="wp-grid" style="width:100%;table-layout:fixed"><thead><tr><th style="width:6%">Line</th>',
+    '<th style="width:48%">(a) Account or transaction</th><th class="num">(b) Loss</th><th class="num">(c) Gain</th></tr></thead>',
+    '<tbody data-6781-accounts><tr><td>1</td><td colspan="3">No accounts entered.</td></tr></tbody>',
+    '<tfoot><tr><th>2</th><th>Column totals</th><td><span class="irs-amt" data-box="f6781:2b"></span></td>',
+    '<td><span class="irs-amt" data-box="f6781:2c"></span></td></tr></tfoot></table>',
+    specs('f6781', part(['3', '4'])).map(irsLine).join(''),
+    '<div data-6781-statement style="overflow-wrap:anywhere"></div>',
+    specs('f6781', part(['5', '6', '7', '8', '9'])).map(irsLine).join(''),
+    linesHtml('f6781', 'Part II — Gains and losses from straddles', part(['10', '11a', '11b', '12', '13a', '13b'])),
+    linesHtml('f6781', 'Part III — Unrecognized gains', part(['14'])),
+  ].join('');
 }
 
 function form8949Html(): string {
@@ -109,7 +127,7 @@ export function renderFullInvestmentFormsHtml(): string {
     sheet('f4562', mast('4562', 'Depreciation and Amortization'), linesHtml('f4562', 'Parts I through VI', FORM_4562_LINES)),
     sheet('f4797', mast('4797', 'Sales of Business Property'), linesHtml('f4797', 'Parts I through IV', FORM_4797_LINES)),
     sheet('f8582', mast('8582', 'Passive Activity Loss Limitations'), linesHtml('f8582', 'Parts I through III', FORM_8582_LINES)),
-    sheet('f6781', mast('6781', 'Gains and Losses From Section 1256 Contracts and Straddles'), linesHtml('f6781', 'Parts I through III', FORM_6781_LINES)),
+    sheet('f6781', mast('6781', 'Gains and Losses From Section 1256 Contracts and Straddles'), form6781Html()),
     sheet('f8949', mast('8949', 'Sales and Other Dispositions of Capital Assets'), form8949Html()),
   ].join('');
 }

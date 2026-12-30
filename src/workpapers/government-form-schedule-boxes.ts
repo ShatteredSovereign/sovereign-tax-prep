@@ -3,6 +3,7 @@
  */
 import { sumDepreciation } from '../federal/schedules-income.ts';
 import { scheduleDTotals } from '../federal/dispositions.ts';
+import { rentalShare } from '../federal/rental-assets.ts';
 import type { Form1040Input, Form1040Result } from '../federal/types.ts';
 import {
   BOX_COMPUTED,
@@ -22,6 +23,8 @@ import type { GovernmentFormBox, OverrideAdjustment } from './types.ts';
 
 function sch1Specs(result: Form1040Result, input: Form1040Input): LineBoxSpec[] {
   const z = 0;
+  const digitalIncome = input.digitalAssetIncomeCents ?? 0;
+  const totalOtherIncome = input.otherIncomeCents ?? 0;
   return [
     [['sch1', '1'], ['Taxable refunds, credits, or offsets of state and local income taxes', 'Schedule 1 Line 1'], z, rollupSource('sch1-1', 'State refunds', 'Line 1'), BOX_ROLLUP],
     [['sch1', '2a'], ['Alimony received', 'Schedule 1 Line 2a'], z, rollupSource('sch1-2a', 'Alimony received', 'Line 2a'), BOX_ROLLUP],
@@ -30,8 +33,9 @@ function sch1Specs(result: Form1040Result, input: Form1040Input): LineBoxSpec[] 
     [['sch1', '5'], ['Rental real estate, royalties, partnerships, S corporations, trusts, etc. Attach Schedule E', 'Schedule 1 Line 5'], result.scheduleENetIncomeCents, [src('schE-0', 'manual', 'Schedule E', 'Line 26')], BOX_ROLLUP],
     [['sch1', '6'], ['Farm income or (loss). Attach Schedule F', 'Schedule 1 Line 6'], result.scheduleFNetProfitCents, rollupSource('schF', 'Schedule F', 'Line 34'), BOX_ROLLUP],
     [['sch1', '7'], ['Unemployment compensation', 'Schedule 1 Line 7'], z, rollupSource('sch1-7', 'Unemployment', 'Line 7'), BOX_ROLLUP],
-    [['sch1', '8z'], ['Other income', 'Schedule 1 Line 8z'], input.otherIncomeCents ?? 0, rollupSource('sch1-8z', 'Other income', 'Line 8z'), BOX_ROLLUP],
-    [['sch1', '9'], ['Total other income. Add lines 8a through 8z', 'Schedule 1 Line 9'], input.otherIncomeCents ?? 0, rollupSource('sch1-9', 'Other income total', 'Line 9'), BOX_ROLLUP],
+    [['sch1', '8v'], ['Ordinary income from digital assets', 'Schedule 1 Line 8v'], digitalIncome, rollupSource('sch1-8v', 'Digital asset income', 'Line 8v'), BOX_ROLLUP],
+    [['sch1', '8z'], ['Other income', 'Schedule 1 Line 8z'], totalOtherIncome - digitalIncome, rollupSource('sch1-8z', 'Other income', 'Line 8z'), BOX_ROLLUP],
+    [['sch1', '9'], ['Total other income. Add lines 8a through 8z', 'Schedule 1 Line 9'], totalOtherIncome, rollupSource('sch1-9', 'Other income total', 'Line 9'), BOX_ROLLUP],
     [['sch1', '10'], ['Combine lines 1 through 7 and 9. This is your additional income', 'Schedule 1 Line 10'], result.schedule1AdditionalIncomeCents, [src('sch1', 'manual', 'Schedule 1', 'Line 10')], BOX_ROLLUP],
     [['sch1', '11'], ['Educator expenses', 'Schedule 1 Line 11'], z, rollupSource('sch1-11', 'Educator expenses', 'Line 11'), BOX_ROLLUP],
     [['sch1', '13'], ['Health savings account deduction. Attach Form 8889', 'Schedule 1 Line 13'], z, rollupSource('sch1-13', 'HSA', 'Line 13'), BOX_ROLLUP],
@@ -110,16 +114,24 @@ function schBSpecs(result: Form1040Result, input: Form1040Input): LineBoxSpec[] 
 function schCSpecs(result: Form1040Result, input: Form1040Input): LineBoxSpec[] {
   const biz = (input.scheduleC ?? [])[0];
   const gross = centsOrZero(biz?.grossReceiptsCents);
-  const net = gross - centsOrZero(biz?.returnsAndAllowancesCents);
-  const profit = net - centsOrZero(biz?.costOfGoodsSoldCents);
-  const expenses = centsOrZero(biz?.operatingExpensesCents) + sumDepreciation(input.fixedAssets, 'schedule-c');
+  const returns = centsOrZero(biz?.returnsAndAllowancesCents);
+  const cost = centsOrZero(biz?.costOfGoodsSoldCents);
+  const net = gross - returns;
+  const profit = net - cost;
+  const depreciation = sumDepreciation(input.fixedAssets, 'schedule-c');
+  const expenses = centsOrZero(biz?.operatingExpensesCents) + depreciation;
+  const meals: LineBoxSpec[] = biz?.expenseDetail ? [
+    [['schC', '24b'], ['Deductible meals', 'Schedule C Line 24b'], biz.expenseDetail.mealsCents, rollupSource('schC-24b', 'Deductible meals', 'Line 24b'), BOX_ROLLUP],
+  ] : [];
   return [
     [['schC', '1'], ['Gross receipts or sales', 'Schedule C Line 1'], gross, [src('schC-0', 'manual', 'Schedule C books', 'Line 1')], BOX_COMPUTED],
-    [['schC', '2'], ['Returns and allowances', 'Schedule C Line 2'], centsOrZero(biz?.returnsAndAllowancesCents), rollupSource('schC-2', 'Returns', 'Line 2'), BOX_ROLLUP],
+    [['schC', '2'], ['Returns and allowances', 'Schedule C Line 2'], returns, rollupSource('schC-2', 'Returns', 'Line 2'), BOX_ROLLUP],
     [['schC', '3'], ['Subtract line 2 from line 1', 'Schedule C Line 3'], net, rollupSource('schC-3', 'Net receipts', 'Line 3'), BOX_ROLLUP],
-    [['schC', '4'], ['Cost of goods sold', 'Schedule C Line 4'], centsOrZero(biz?.costOfGoodsSoldCents), rollupSource('schC-4', 'Cost of goods sold', 'Line 4'), BOX_ROLLUP],
+    [['schC', '4'], ['Cost of goods sold', 'Schedule C Line 4'], cost, rollupSource('schC-4', 'Cost of goods sold', 'Line 4'), BOX_ROLLUP],
     [['schC', '5'], ['Gross profit. Subtract line 4 from line 3', 'Schedule C Line 5'], profit, rollupSource('schC-5', 'Gross profit', 'Line 5'), BOX_ROLLUP],
     [['schC', '7'], ['Gross income. Add lines 5 and 6', 'Schedule C Line 7'], profit, rollupSource('schC-7', 'Gross income', 'Line 7'), BOX_ROLLUP],
+    [['schC', '13'], ['Depreciation and section 179 expense deduction', 'Schedule C Line 13'], depreciation, rollupSource('schC-13', 'Form 4562', 'Line 13'), BOX_ROLLUP],
+    ...meals,
     [['schC', '28'], ['Total expenses before expenses for business use of home', 'Schedule C Line 28'], expenses, rollupSource('schC-28', 'Total expenses', 'Line 28'), BOX_ROLLUP],
     [['schC', '31'], ['Net profit or (loss)', 'Schedule C Line 31'], result.scheduleCNetProfitCents, [src('schC-0', 'manual', 'Schedule C books', 'Line 31')], BOX_COMPUTED],
   ];
@@ -165,11 +177,15 @@ function remainingScheduleSpecs(result: Form1040Result, input: Form1040Input): L
   const z = 0;
   const rentals = input.scheduleEProperties ?? [];
   const rent = rentals.reduce((n, p) => n + p.rentsReceivedCents, 0);
-  const expenses = rentals.reduce((n, p) => n + p.expensesCents, sumDepreciation(input.fixedAssets, 'schedule-e'));
+  const register = sumDepreciation(input.fixedAssets, 'schedule-e');
+  const depreciation = rentals.reduce((n, p) => n + rentalShare(p.manualDepreciationCents ?? 0, p), register);
+  const expenses = rentals.reduce((n, p) => n + p.expensesCents, register);
   return [
     ...scheduleDSpecs(result, input),
     [['schE', '3'], ['Rents received', 'Schedule E Line 3'], rent, rollupSource('schE-3', 'Rents', 'Line 3'), BOX_ROLLUP],
+    [['schE', '18'], ['Depreciation expense or depletion', 'Schedule E Line 18'], depreciation, rollupSource('schE-18', 'Rental depreciation', 'Line 18'), BOX_ROLLUP],
     [['schE', '20'], ['Total expenses. Add lines 5 through 19', 'Schedule E Line 20'], expenses, rollupSource('schE-20', 'Rental expenses', 'Line 20'), BOX_ROLLUP],
+    [['schE', '21'], ['Income or loss before passive loss limits', 'Schedule E Line 21'], rent - expenses, rollupSource('schE-21', 'Rental income less expenses', 'Line 21'), BOX_ROLLUP],
     [['schE', '26'], ['Total rental real estate and royalty income or (loss)', 'Schedule E Line 26'], result.scheduleENetIncomeCents, [src('schE-0', 'manual', 'Schedule E properties', 'Part I')], BOX_COMPUTED],
     [['schF', '9'], ['Gross income', 'Schedule F Line 9'], input.scheduleF?.grossFarmIncomeCents ?? 0, rollupSource('schF-9', 'Farm gross', 'Line 9'), BOX_EDGE_ROLLUP],
     [['schF', '33'], ['Total expenses', 'Schedule F Line 33'], input.scheduleF?.totalFarmExpensesCents ?? 0, rollupSource('schF-33', 'Farm expenses', 'Line 33'), BOX_EDGE_ROLLUP],

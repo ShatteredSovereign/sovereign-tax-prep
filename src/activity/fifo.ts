@@ -9,6 +9,7 @@ import { formatCentsAsDollars } from '../core/dollars-parse.ts';
 import type { Form1099B, OpenSecurityLotInput } from '../federal/types.ts';
 import type { WorkspaceActivity, WorkspaceLot } from '../return-workspace/types.ts';
 import { LotBook } from './lot-book.ts';
+import { grossValue, isBuy, isSale, saleProceeds, swapCashLeg } from './import-validation.ts';
 import { allocate, units } from './lot-units.ts';
 import { planWallet, withdrawal } from './wallet-review.ts';
 
@@ -26,14 +27,6 @@ function holdingTerm(acquired: string, sold: string): 'short' | 'long' {
   return sold > anniversary ? 'long' : 'short';
 }
 
-function isBuy(action: string): boolean {
-  return /(?:^|_)(?:BUY|RSU|MINT)(?:_|$)/.test(action);
-}
-
-function isSale(action: string): boolean {
-  return /(?:^|_)(?:SELL|REDEEM)(?:_|$)/.test(action);
-}
-
 function dayOrder(row: Activity): number {
   // Date-only exports: allow minting before a withdrawal, and a paired deposit before a sale.
   if (isBuy(row.action) && !row.swapQuote) return 0;
@@ -48,12 +41,7 @@ function buyCost(row: Activity): Cents {
     if (row.costCents <= 0) fail('INVALID_INPUT', `Enter the vesting value for ${row.symbol} on ${row.date}.`);
     return allocate(row.costCents, units(row.quantity), units('1'));
   }
-  return sumCents([Math.abs(row.costCents), Math.abs(row.feeCents)]);
-}
-
-function sellProceeds(row: Activity): Cents {
-  if (row.proceedsCents !== 0) return Math.abs(row.proceedsCents);
-  return Math.max(0, Math.abs(row.costCents) - Math.abs(row.feeCents));
+  return sumCents([Math.abs(grossValue(row)), Math.abs(row.feeCents)]);
 }
 
 function purchase(books: LotBook, row: Activity, basis: Cents): void {
@@ -99,12 +87,8 @@ function sell(books: LotBook, results: Form1099B[], row: Activity, proceeds: Cen
 // 26 CFR 1.1001-7(b)(2), exchange costs reduce proceeds on the disposed side.
 function swap(books: LotBook, results: Form1099B[], row: Activity): void {
   const principal = row.proceedsCents;
-  const fees = sumCents([row.costCents, row.feeCents]);
   const buying = isBuy(row.action);
-  const cashLeg = sumCents([principal, buying ? fees : -fees]);
-  if (principal <= 0 || cashLeg <= 0 || row.costCents < 0 || row.feeCents < 0) {
-    fail('INVALID_INPUT', 'Check swap principal, liquidity fees and gas fees.');
-  }
+  const cashLeg = swapCashLeg(row);
   const quote = { ...row, symbol: 'USDC', quantity: formatCentsAsDollars(cashLeg) };
   if (buying) {
     sell(books, results, quote, principal);
@@ -133,7 +117,7 @@ function openBook(opening: readonly WorkspaceLot[], activity: readonly Activity[
 function trade(books: LotBook, dispositions: Form1099B[], row: Activity): void {
   if (row.swapQuote) swap(books, dispositions, row);
   else if (isBuy(row.action)) purchase(books, row, buyCost(row));
-  else if (isSale(row.action)) sell(books, dispositions, row, sellProceeds(row));
+  else if (isSale(row.action)) sell(books, dispositions, row, saleProceeds(row));
 }
 
 function applyActivity(books: LotBook, dispositions: Form1099B[], row: Activity, wallet: ReturnType<typeof planWallet>): void {

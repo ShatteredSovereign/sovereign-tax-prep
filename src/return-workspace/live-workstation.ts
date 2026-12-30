@@ -2,7 +2,7 @@
  * Build the Government Form workstation from the live working return.
  */
 import { computeReturnWorkspace } from './compute.ts';
-import { workspaceToBusinessInput, workspaceToForm1040Input } from './map-input.ts';
+import { hasDigitalAssetActivity, workspaceToBusinessInput, workspaceToForm1040Input } from './map-input.ts';
 import { buildBusinessFullFormBoxes } from './full-form-boxes.ts';
 import { buildInvestmentFullFormBoxes } from './full-form-invest-boxes.ts';
 import {
@@ -57,7 +57,10 @@ function sheetsWithout1040(workspace: ReturnWorkspace, result: unknown): Sheets 
     reviewQueue: [],
     payerTemplates: [],
     showPyColumn: false,
-    returnFace: buildReturnFace({ ...workspace.individual, taxYear }),
+    returnFace: buildReturnFace({
+      ...workspace.individual, taxYear,
+      reportableDigitalAssetActivity: workspace.form === '1040' && hasDigitalAssetActivity(workspace),
+    }),
   };
 }
 

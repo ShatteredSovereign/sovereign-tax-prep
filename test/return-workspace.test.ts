@@ -13,7 +13,7 @@ import { computeReturnWorkspace } from '../src/return-workspace/compute.ts';
 import { upsertScheduleC, addW2, addAsset } from '../src/return-workspace/edits.ts';
 import { addOwner, saveScheduleL, saveSupportAmounts } from '../src/return-workspace/more-edits.ts';
 import { applyPriorYearTakeover, rollForwardWorkspace } from '../src/return-workspace/rollover.ts';
-import { loadReturnWorkspace, saveReturnWorkspace } from '../src/return-workspace/store.ts';
+import { returnContext, loadReturnWorkspace, saveReturnWorkspace } from '../src/return-workspace/store.ts';
 import { startLocalUiServer } from '../src/ui/server.ts';
 import { renderWebUiHtml } from '../src/ui/html.ts';
 
@@ -145,16 +145,17 @@ describe('return workspace UI routes', () => {
         body: JSON.stringify({ form: '1040', taxYear: 2025 }),
       });
       assert.equal(started.status, 200);
+      const context = returnContext(loadReturnWorkspace(dir));
       const w2 = await fetch(`${server.url}/api/return-workspace/action`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'w2', employerName: 'Northwind LLC', wages: '80,000.00', federalWithheld: '9,000.00' }),
+        body: JSON.stringify({ context, action: 'w2', employerName: 'Northwind LLC', wages: '80,000.00', federalWithheld: '9,000.00' }),
       });
       const body = await w2.json() as { tieOut: { rows: { line: string; amountCents: number }[] } };
       assert.equal(body.tieOut.rows.find((r) => r.line === '1a')?.amountCents, 8_000_000);
       const csv = await fetch(`${server.url}/api/return-workspace/import-csv`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          text: readFileSync(join(FIX, 'broker-activity.csv'), 'utf8'),
+          context, text: readFileSync(join(FIX, 'broker-activity.csv'), 'utf8'),
           filename: 'broker-activity.csv',
           accountId: '*1001',
           ira: false,

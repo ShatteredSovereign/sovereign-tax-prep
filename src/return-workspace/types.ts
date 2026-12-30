@@ -64,6 +64,8 @@ export interface WorkspaceAccount {
 /** Opening or remaining tax lot. Quantity is a decimal string to preserve crypto units. */
 export interface WorkspaceLot {
   readonly lotId: string;
+  /** Only the return where a manual opening lot was entered may edit its original terms. */
+  readonly manualEntryYear?: number;
   readonly digitalAsset?: boolean;
   readonly accountId: string;
   readonly symbol: string;
@@ -94,6 +96,8 @@ export interface WorkspaceActivity {
 
 /** RSU vest used to correct broker basis on a later sale. */
 export interface WorkspaceRsuVest {
+  readonly accountId?: string;
+  readonly grossShares?: string;
   readonly vestId: string;
   readonly symbol: string;
   readonly vestDate: string;
@@ -200,8 +204,30 @@ export interface WorkspaceAuditEvent {
   readonly detail: string;
 }
 
+/** Fingerprints of amounts first carried in, separate from the preparer's later-year edits. */
+export interface InvestmentOpening {
+  readonly sourceYear: number;
+  readonly otherBalances: string;
+  readonly shortTermCents: Cents;
+  readonly longTermCents: Cents;
+  readonly rows: readonly (readonly [string, string])[];
+  /** Later-year originals that also appeared in a corrected prior-year source file. */
+  readonly retainedRows?: readonly string[];
+}
+
 /** Complete persisted working return. */
 export interface ReturnWorkspace {
+  readonly investmentOpening?: InvestmentOpening;
+  /** A later year opened for corrections must not report stale totals. */
+  readonly openingReviewWarning?: string;
+  readonly returnId?: string;
+  readonly returnLabel?: string;
+  readonly otherReturns?: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly form: ReturnFormKind;
+    readonly taxYear: TaxYear;
+  }[];
   readonly savedYears?: readonly { readonly taxYear: TaxYear; readonly snapshotId: string }[];
   /** Deferred security losses attached to next January's actual purchases by transaction ID. */
   readonly replacementBasis?: readonly { readonly txnId: string; readonly extraCents: Cents }[];

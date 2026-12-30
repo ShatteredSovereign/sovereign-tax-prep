@@ -23,6 +23,7 @@ export const OWNER_FIELDS = [
   ['nr', 'nonrecourse', 'nonrecourseLiabilitiesShareCents', 'Ending nonrecourse share', '1065'],
   ['qnr', 'qualifiedNonrecourse', 'qualifiedNonrecourseLiabilitiesShareCents', 'Ending qualified nonrecourse share', '1065'],
   ['loss', 'suspendedLoss', 'priorYearSuspendedLossCents', 'Prior suspended loss', '1065'],
+  ['prior-nd', 'priorNondeductible', 'priorNondeductibleCents', 'Prior suspended nondeductible expenses', '1065'],
   ['debt', 'debtBasis', 'beginningDebtBasisCents', 'Beginning debt basis', '1120-S'],
   ['principal', 'loanPrincipal', 'beginningLoanBalanceCents', 'Beginning principal (blank uses debt basis)', '1120-S'],
   ['adv', 'loanAdvances', 'shareholderLoanAdvancesCents', 'Shareholder loan advances', '1120-S'],

@@ -1,13 +1,40 @@
 /**
  * Live-formula .xlsx export for Glass-Box workpapers.
- * Columns: PY | Auto-Flow | Override | Delta | Final, with FM-016 neutralization.
+ * Reconcile live review proposals to calculated form lines, with FM-016 neutralization.
  */
 import { neutralizeSpreadsheetCell } from '../core/sanitizer.ts';
 import { escapeXml } from '../mef/generator.ts';
+import type { ReturnWorkspace } from '../return-workspace/types.ts';
 import { packSpreadsheetSheets } from '../worksheets/xlsx-export.ts';
 import type { GlassBoxWorkpaper, GovernmentFormWorkstation, WorkpaperRow } from './types.ts';
 
 const CENTS_PER_DOLLAR = 100;
+const FIRST_DETAIL_ROW = 3;
+
+type ReturnContext = Pick<ReturnWorkspace, 'live' | 'form' | 'taxYear'>;
+
+interface ReviewContext {
+  readonly heading: string;
+  readonly amounts: ReadonlyMap<string, number>;
+}
+
+function liveHeading(ws: GovernmentFormWorkstation, live?: ReturnContext | null): string | null {
+  if (live?.live) return `Form ${live.form} · ${String(live.taxYear)}`;
+  if (!('liveReturn' in ws) || ws.liveReturn !== true) return null;
+  const form = 'returnForm' in ws && typeof ws.returnForm === 'string' ? 'Form ' + ws.returnForm : 'Return';
+  return `${form} · ${String(ws.taxYear)}`;
+}
+
+function reviewContext(ws: GovernmentFormWorkstation, live?: ReturnContext | null): ReviewContext | null {
+  const heading = liveHeading(ws, live);
+  if (!heading) return null;
+  const amounts = new Map<string, number>();
+  for (const box of ws.boxes) {
+    const id = box.drillDown.workpaperId;
+    if (id && !box.unsupported) amounts.set(id, box.columns.finalCents);
+  }
+  return { heading, amounts };
+}
 
 function centsToExcelNum(cents: number): string {
   return (cents / CENTS_PER_DOLLAR).toFixed(2);
@@ -26,9 +53,20 @@ function formulaCell(ref: string, formula: string, cachedCents: number): string 
   return `<c r="${ref}"><f>${escapeXml(formula)}</f><v>${centsToExcelNum(cachedCents)}</v></c>`;
 }
 
-function wrapSheet(rows: readonly string[]): string {
+function wrapSheet(rows: readonly string[], audit = false): string {
+  const widths = audit
+    ? '<col min="1" max="3" width="30" customWidth="1"/><col min="4" max="5" width="18" customWidth="1"/>'
+      + '<col min="6" max="6" width="45" customWidth="1"/><col min="7" max="8" width="16" customWidth="1"/>'
+    : '<col min="1" max="1" width="46" customWidth="1"/><col min="2" max="8" width="19" customWidth="1"/>';
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
-    + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows.join('')}</sheetData></worksheet>`;
+    + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + `<cols>${widths}</cols><sheetData>${rows.join('')}</sheetData></worksheet>`;
+}
+
+function headerRows(title: string, columns: readonly string[], context: ReviewContext | null): string[] {
+  const heading = context ? context.heading + ' · ' + title : title;
+  const headers = columns.map((label, i) => inlineStrCell('ABCDEFGH'.charAt(i) + '2', label));
+  return [`<row r="1">${inlineStrCell('A1', heading)}</row>`, `<row r="2">${headers.join('')}</row>`];
 }
 
 function overrideCell(ref: string, row: WorkpaperRow): string {
@@ -41,12 +79,26 @@ function pyCell(ref: string, row: WorkpaperRow): string {
   return numCell(ref, row.columns.pyCents);
 }
 
-function renderWorkpaperSheet(wp: GlassBoxWorkpaper): string {
-  const rows: string[] = [
-    `<row r="1">${inlineStrCell('A1', wp.title)}</row>`,
-    `<row r="2">${inlineStrCell('A2', 'Description')}${inlineStrCell('B2', 'PY')}${inlineStrCell('C2', 'Auto-Flow')}${inlineStrCell('D2', 'Override')}${inlineStrCell('E2', 'Delta')}${inlineStrCell('F2', 'Final')}</row>`,
-  ];
-  let r = 3;
+function columnTotal(column: string, r: number, cents: number): string {
+  const ref = column + String(r);
+  if (r === FIRST_DETAIL_ROW) return numCell(ref, 0);
+  return formulaCell(ref, `SUM(${column}${String(FIRST_DETAIL_ROW)}:${column}${String(r - 1)})`, cents);
+}
+
+// The return contains a line total, even if the review archived its last source.
+// Never apportion that amount among the remaining or manually added rows.
+function returnCells(wp: GlassBoxWorkpaper, row: string, context: ReviewContext | null): string {
+  if (!context) return '';
+  const returnCents = context.amounts.get(wp.workpaperId);
+  if (returnCents === undefined) return inlineStrCell('G' + row, 'Unavailable');
+  return numCell('G' + row, returnCents)
+    + formulaCell('H' + row, `F${row}-G${row}`, wp.totals.finalCents - returnCents);
+}
+
+function renderWorkpaperSheet(wp: GlassBoxWorkpaper, context: ReviewContext | null): string {
+  const totals = context ? ['Proposed', 'Return', 'Proposed − Return'] : ['Final'];
+  const rows = headerRows(wp.title, ['Description', 'PY', 'Auto-Flow', 'Override', 'Delta', ...totals], context);
+  let r = FIRST_DETAIL_ROW;
   const live = wp.rows.filter((row) => row.status === 'active');
   for (const row of live) {
     rows.push(`<row r="${String(r)}">`
@@ -59,27 +111,27 @@ function renderWorkpaperSheet(wp: GlassBoxWorkpaper): string {
       + '</row>');
     r += 1;
   }
-  const last = Math.max(3, r - 1);
   rows.push(`<row r="${String(r)}">${inlineStrCell(`A${String(r)}`, 'TOTAL')}`
-    + formulaCell(`C${String(r)}`, `SUM(C3:C${String(last)})`, wp.totals.autoFlowCents)
-    + formulaCell(`E${String(r)}`, `SUM(E3:E${String(last)})`, wp.totals.deltaCents)
+    + columnTotal('C', r, wp.totals.autoFlowCents)
+    + columnTotal('E', r, wp.totals.deltaCents)
     + formulaCell(`F${String(r)}`, `C${String(r)}+E${String(r)}`, wp.totals.finalCents)
+    + returnCells(wp, String(r), context)
     + '</row>');
   return wrapSheet(rows);
 }
 
-function renderAuditSheet(workstation: GovernmentFormWorkstation): string {
-  const rows: string[] = [
-    `<row r="1">${inlineStrCell('A1', 'Override Adjustment Binder')}</row>`,
-    `<row r="2">${inlineStrCell('A2', 'Actor')}${inlineStrCell('B2', 'Seat')}${inlineStrCell('C2', 'Timestamp')}${inlineStrCell('D2', 'Original')}${inlineStrCell('E2', 'New')}${inlineStrCell('F2', 'Reason')}</row>`,
-  ];
+function renderAuditSheet(workstation: GovernmentFormWorkstation, context: ReviewContext | null): string {
+  const title = context ? 'Workpaper review proposals' : 'Override Adjustment Binder';
+  const columns = ['Actor', 'Seat', 'Timestamp', 'Original', context ? 'Proposed' : 'New', 'Reason', 'Form', 'Line'];
+  const rows = headerRows(title, columns, context);
   workstation.adjustments.forEach((adj, idx) => {
-    const r = idx + 3;
+    const r = idx + FIRST_DETAIL_ROW;
     rows.push(`<row r="${String(r)}">${inlineStrCell(`A${String(r)}`, adj.actor)}${inlineStrCell(`B${String(r)}`, adj.seat)}`
       + `${inlineStrCell(`C${String(r)}`, adj.timestamp)}${numCell(`D${String(r)}`, adj.originalCents)}`
-      + `${numCell(`E${String(r)}`, adj.newCents)}${inlineStrCell(`F${String(r)}`, adj.reasonMemo)}</row>`);
+      + `${numCell(`E${String(r)}`, adj.newCents)}${inlineStrCell(`F${String(r)}`, adj.reasonMemo)}`
+      + `${inlineStrCell(`G${String(r)}`, adj.formId)}${inlineStrCell(`H${String(r)}`, adj.line)}</row>`);
   });
-  return wrapSheet(rows);
+  return wrapSheet(rows, true);
 }
 
 function sheetName(raw: string, used: Set<string>): string {
@@ -95,11 +147,12 @@ function sheetName(raw: string, used: Set<string>): string {
 }
 
 /** Export the Government Form workpaper binder to a live-formula .xlsx workbook. */
-export function exportWorkpapersToXlsx(workstation: GovernmentFormWorkstation): Uint8Array {
+export function exportWorkpapersToXlsx(workstation: GovernmentFormWorkstation, live?: ReturnContext | null): Uint8Array {
   const used = new Set<string>();
+  const context = reviewContext(workstation, live);
   const sheets = [
-    { name: sheetName('Override Binder', used), xml: renderAuditSheet(workstation) },
-    ...workstation.workpapers.map((wp) => ({ name: sheetName(wp.workpaperId, used), xml: renderWorkpaperSheet(wp) })),
+    { name: sheetName('Override Binder', used), xml: renderAuditSheet(workstation, context) },
+    ...workstation.workpapers.map((wp) => ({ name: sheetName(wp.workpaperId, used), xml: renderWorkpaperSheet(wp, context) })),
   ];
   return packSpreadsheetSheets(sheets);
 }

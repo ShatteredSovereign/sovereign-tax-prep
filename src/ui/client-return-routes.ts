@@ -115,7 +115,7 @@ function appendBasisRows(rows: ClientReturnDisplayRow[], res: BusinessReturnResu
     rows.push(
       row('Schedule M-2', '1', 'Beginning AAA', res.scheduleM2.beginningAaaCents),
       row('Schedule M-2', '8', 'Ending AAA (12/31)', res.scheduleM2.endingAaaCents),
-      row('Schedule M-2', 'AE&P', 'Ending Accumulated E&P (12/31)', res.scheduleM2.accumulatedEarningsAndProfitsCents),
+      row('Schedule M-2', 'AE&P', 'Ending Accumulated E&P (12/31)', res.scheduleM2.accumulatedEarningsAndProfitsCents - res.scheduleM2.dividendDistributionsCents),
       row('Schedule M-2', 'DIV', 'Dividend Distributions (1099-DIV)', res.scheduleM2.dividendDistributionsCents),
     );
   }

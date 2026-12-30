@@ -38,6 +38,8 @@ export interface OwnerShareInput {
   readonly shareholderLoanAdvancesCents?: Cents;
   readonly shareholderLoanRepaymentsCents?: Cents;
   readonly priorYearSuspendedLossCents?: Cents;
+  /** Prior partner basis worksheet line 12, column E, separate from disallowed losses. */
+  readonly priorNondeductibleCents?: Cents;
   readonly debtBasisReductionCarryforwardCents?: Cents;
   readonly beginningOutsideBasisCents?: Cents;
   readonly recourseLiabilitiesShareCents?: Cents;
@@ -257,7 +259,9 @@ export interface PartnerBasisResult {
   readonly incomeIncreasesCents: Cents;
   readonly distributionsCents: Cents;
   readonly excessDistributionGainCents: Cents;
+  /** Portion of current and carried nondeductible expenses that reduced outside basis. */
   readonly nondeductibleExpensesCents: Cents;
+  readonly suspendedNondeductibleCents: Cents;
   readonly allowableLossCents: Cents;
   readonly endingOutsideBasisCents: Cents;
   readonly suspendedLossCarryforwardCents: Cents;

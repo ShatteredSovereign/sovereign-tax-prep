@@ -10,8 +10,23 @@ export const FORM_7203_LINES: readonly IrsCatalogLine[] = [...FORM_7203_LINES_A,
 
 /** Form 4562 (2025). */
 const FORM_4562_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1|Maximum amount\n2|Total cost of section 179 property placed in service\n3|Threshold cost of section 179 property before reduction in limitation\n4|Reduction in limitation. Subtract line 3 from line 2\n5|Dollar limitation for tax year\n6|Section 179 property — elected cost\n7|Listed property. Enter the amount from line 29\n8|Total elected cost of section 179 property\n9|Tentative deduction. Smaller of line 5 or line 8\n10|Carryover of disallowed deduction from the prior year\n11|Business income limitation\n12|Section 179 expense deduction\n13|Carryover of disallowed deduction to next year\n14|Special depreciation allowance for qualified property\n15|Property subject to section 168(f)(1) election\n16|Other depreciation (including ACRS)\n17|MACRS deductions for assets placed in service in tax years beginning before this year\n19a|3-year property\n19b|5-year property');
-const FORM_4562_LINES_B: readonly IrsCatalogLine[] = catalogFromText('19c|7-year property\n19d|10-year property\n19e|15-year property\n19f|20-year property\n19g|25-year property\n19h|50-year property\n19i|Residential rental property\n19j|Nonresidential real property\n20a|ADS class life\n20b|ADS 12-year\n20c|ADS 30-year\n20d|ADS 40-year\n21|Listed property. Enter amount from line 28\n22|Total. Add lines 12, 14 through 17, 19 and 20 column (g), and 21\n23a|Section 263A interest costs capitalized\n23b|Section 263A costs capitalized other than interest\n42|Amortization of costs that begins during this tax year\n43|Amortization of costs that began before this tax year\n44|Total amortization. Add column (f)');
+const FORM_4562_LINES_B: readonly IrsCatalogLine[] = catalogFromText('19c|7-year property\n19d|10-year property\n19e|15-year property\n19f|20-year property\n19g|25-year property\n19h|50-year property\n19i|Residential rental property\n19j|Nonresidential real property\n20a|ADS class life\n20b|ADS 12-year\n20c|ADS 30-year\n20d|ADS 40-year\n20e|ADS 50-year\n21|Listed property. Enter amount from line 28\n22|Total depreciation. Partnerships and S corporations exclude line 12\n23a|Section 263A interest costs capitalized\n23b|Section 263A costs capitalized other than interest\n42|Amortization of costs that begins during this tax year\n43|Amortization of costs that began before this tax year\n44|Total amortization. Add column (f)');
 export const FORM_4562_LINES: readonly IrsCatalogLine[] = [...FORM_4562_LINES_A, ...FORM_4562_LINES_B];
+
+const EARLIER_FORM = 2024;
+const EARLIER_4562 = FORM_4562_LINES
+  .filter(([line]) => !['19j', '20e', '23b'].includes(line))
+  .map((row): IrsCatalogLine => {
+    if (row[0] === '19h') return ['19h', 'Residential rental property'];
+    if (row[0] === '19i') return ['19i', 'Nonresidential real property'];
+    if (row[0] === '23a') return ['23', 'Section 263A costs capitalized'];
+    return row;
+  });
+
+/** The 2024 form predates the 50-year class and the split of line 23. */
+export function form4562Lines(year: number): readonly IrsCatalogLine[] {
+  return year === EARLIER_FORM ? EARLIER_4562 : FORM_4562_LINES;
+}
 
 /** Form 4797 (2025). */
 const FORM_4797_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1a|Gross proceeds from sales reported on Form 1099-B or 1099-S\n1b|Gain from partial dispositions of MACRS assets\n1c|Loss from partial dispositions of MACRS assets\n2|Sales or exchanges of property used in a trade or business held more than 1 year\n3|Gain, if any, from Form 4684, line 39\n4|Section 1231 gain from installment sales from Form 6252\n5|Section 1231 gain or (loss) from like-kind exchanges from Form 8824\n6|Gain, if any, from line 32, from other than casualty or theft\n7|Combine lines 2 through 6\n8|Nonrecaptured net section 1231 losses from prior years\n9|Subtract line 8 from line 7\n10|Ordinary gains and losses not included on lines 11 through 16\n11|Loss, if any, from line 7\n12|Gain, if any, from line 7 or amount from line 8\n13|Gain, if any, from line 31\n14|Net gain or (loss) from Form 4684\n15|Ordinary gain from installment sales from Form 6252');
@@ -23,11 +38,28 @@ const FORM_8582_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1a|Rental 
 const FORM_8582_LINES_B: readonly IrsCatalogLine[] = catalogFromText('3|Combine lines 1d and 2d\n4|Smaller of the loss on line 1d or the loss on line 3\n5|Enter $150,000\n6|Modified adjusted gross income\n7|Subtract line 6 from line 5\n8|Multiply line 7 by 50%. Do not enter more than $25,000\n9|Smaller of line 4 or line 8\n10|Add the income, if any, on lines 1a and 2a\n11|Total losses allowed from all passive activities');
 export const FORM_8582_LINES: readonly IrsCatalogLine[] = [...FORM_8582_LINES_A, ...FORM_8582_LINES_B];
 
-/** Form 6781. */
-export const FORM_6781_LINES: readonly IrsCatalogLine[] = catalogFromText('1|Section 1256 contracts marked to market\n2|Add the amounts on line 1 in columns (b) and (c)\n3|Net gain or (loss). Combine line 2, columns (b) and (c)\n4|Form 1099-B adjustments\n5|Combine lines 3 and 4\n6|Net section 1256 contracts loss to be carried back\n7|Combine lines 5 and 6\n8|Short-term capital gain or (loss). Multiply line 7 by 40%\n9|Long-term capital gain or (loss). Multiply line 7 by 60%\n11a|Short-term portion of losses from straddles\n11b|Long-term portion of losses from straddles\n13a|Short-term portion of gains from straddles\n13b|Long-term portion of gains from straddles\n14|Unrecognized gains from positions held on the last day of the tax year');
+/** Form 6781. Each line 1 account is rendered in the loss or gain column above line 2. */
+export const FORM_6781_LINES: readonly IrsCatalogLine[] = [
+  ['2b', 'Total losses from line 1, column (b)'],
+  ['2c', 'Total gains from line 1, column (c)'],
+  ['3', 'Net gain or (loss) from Section 1256 contracts'],
+  ['4', 'Form 1099-B adjustments. Attach a statement if applicable'],
+  ['5', 'Net amount after adjustments. Combine lines 3 and 4'],
+  ['6', 'Loss carried back under box D. Skip if line 5 is a gain'],
+  ['7', 'Combine lines 5 and 6'],
+  ['8', 'Short-term gain or (loss), 40% of line 7. Schedule D, line 4'],
+  ['9', 'Long-term gain or (loss), 60% of line 7. Schedule D, line 11'],
+  ['10', 'Losses from straddle positions'],
+  ['11a', 'Short-term portion of straddle losses'],
+  ['11b', 'Long-term portion of straddle losses'],
+  ['12', 'Gains from straddle positions'],
+  ['13a', 'Short-term portion of straddle gains'],
+  ['13b', 'Long-term portion of straddle gains'],
+  ['14', 'Unrecognized gains from positions held at year-end'],
+];
 
 /** Form 8949 totals lines. Transaction rows are rendered as a table. */
 export const FORM_8949_LINES: readonly IrsCatalogLine[] = catalogFromText('I-2d|Part I line 2 totals — proceeds\nI-2e|Part I line 2 totals — cost or other basis\nI-2g|Part I line 2 totals — adjustments\nI-2h|Part I line 2 totals — gain or (loss)\nII-2d|Part II line 2 totals — proceeds\nII-2e|Part II line 2 totals — cost or other basis\nII-2g|Part II line 2 totals — adjustments\nII-2h|Part II line 2 totals — gain or (loss)\ngain|Net gain or (loss)');
 
 /** Partner outside-basis workpaper lines (not an IRS numbered form). */
-export const PARTNER_BASIS_LINES: readonly IrsCatalogLine[] = catalogFromText('1|Beginning outside basis\n2|Capital contributions\n3|Increase in share of liabilities\n4|Income items that increase basis\n5|Distributions\n6|Nondeductible expenses\n7|Allowable losses\n8|Decrease in share of liabilities\n9|Ending outside basis\n10|Suspended loss carryforward');
+export const PARTNER_BASIS_LINES: readonly IrsCatalogLine[] = catalogFromText('1|Beginning outside basis\n2|Capital contributions\n3|Increase in share of liabilities\n4|Income items that increase basis\n5|Distributions\n6|Nondeductible expenses applied to basis\n7|Allowable losses\n8|Decrease in share of liabilities\n9|Ending outside basis\n10|Suspended loss carryforward\n11|Suspended nondeductible expenses');

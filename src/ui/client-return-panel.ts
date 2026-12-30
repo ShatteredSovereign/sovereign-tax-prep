@@ -8,14 +8,18 @@ export function renderClientReturnPanelHtml(): string {
   return [
     '<section id="panel-clientreturn" class="hidden">',
     '<div class="card" style="margin-bottom:14px;">',
+    '<div id="cr-library" hidden><label>Other saved returns<select id="cr-choices"></select></label> <button id="cr-reopen" type="button" class="btn-sm">Open return</button></div>',
+    '<p id="cr-current"></p>',
     '<div class="item-head"><div><h2 style="margin:0;">Start a return</h2>',
     '<div class="mono">Choose the form and tax year, then work on the IRS form screens. Amounts are entered in dollars.</div></div></div>',
+    '<label>Return label (optional)<input id="cr-label" maxlength="100" placeholder="Client or engagement name" /></label>',
+    '<p>Starting a return or importing a packet saves the current return for later.</p>',
     '<div class="grid" style="grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;margin-top:10px;">',
     '<div><label>Return form<select id="cr-form-select"><option value="1040">Form 1040</option><option value="1120-S">Form 1120-S</option><option value="1065">Form 1065</option><option value="1120">Form 1120</option></select></label></div>',
     '<div><label>Tax year<select id="cr-year-select"><option value="2025">2025</option><option value="2026">2026</option><option value="2024">2024</option></select></label></div>',
     '<div><button id="cr-start-btn" type="button" class="btn-accent">Start return</button></div>',
     '</div>',
-    '<div id="cr-years" class="actions"></div><div id="cr-status" class="mono" style="margin-top:8px;"></div>',
+    '<div id="cr-opening-warning" role="alert"></div><div id="cr-years" class="actions"></div><div id="cr-review-opening" role="status"></div><div id="cr-status" class="mono" style="margin-top:8px;"></div>',
     '</div>',
     '<div class="card" style="margin-bottom:14px;">',
     '<div class="item-head"><div><h2 style="margin:0;">Import Tax Packet from Sovereign Accounting</h2>',
@@ -23,7 +27,7 @@ export function renderClientReturnPanelHtml(): string {
     '<div class="grid" style="grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end;margin-top:10px;">',
     '<div><label>Tax Packet File (.json)<input id="cr-handoff-file" type="file" accept=".json,application/json" /></label></div>',
     '<div><label>Target Form<select id="cr-handoff-form"><option value="">Auto-detect</option><option value="1040">Form 1040</option><option value="1120-S">Form 1120-S</option><option value="1065">Form 1065</option><option value="1120">Form 1120</option></select></label></div>',
-    '<div><label>State<input id="cr-handoff-state" value="LA" maxlength="2" /></label></div>',
+    '<div><label>State<input id="cr-handoff-state" placeholder="State" maxlength="2" /></label></div>',
     '<div><button id="cr-handoff-btn" type="button" class="btn-accent">Import Tax Packet</button></div>',
     '</div>',
     '<div id="cr-handoff-status" class="mono" style="margin-top:8px;"></div>',
@@ -41,14 +45,21 @@ export function renderClientReturnPanelHtml(): string {
 
 /** Browser script for Return Setup & Tax Packet. */
 export const CLIENT_RETURN_CLIENT_SCRIPT = `
+  var crScope = '';
+  var crRequest = 0;
   function crApiPost(url, body) {
+    var scope = crScope;
+    ++crRequest;
     return fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body)
+      body: JSON.stringify(Object.assign({},body,{context:scope}))
     }).then(function (res) {
       return res.json().catch(function () { return { error: 'HTTP ' + res.status }; });
-    });
+    }).then(function (data) {
+      if (scope !== crScope && gfContext(data) !== crScope) return {error:'The open return changed. Refresh the return and try again.'};
+      return data;
+    }).catch(function () { return { error:'Reopen Return Setup to check whether the change was saved.' }; });
   }
   function fmtAlignedUsd(cents) {
     var n = Number(cents || 0);
@@ -90,10 +101,60 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
       + '<table style="width:100%;table-layout:fixed;border-collapse:collapse;"><thead><tr><th>Check</th><th>Result</th><th>Detail</th><th style="text-align:right;">Difference</th></tr></thead><tbody>'
       + checkHtml + '</tbody></table>';
   }
+  function crOpenYear(year, extra) {
+    var status = document.getElementById('cr-status');
+    var box = document.getElementById('cr-review-opening');
+    box.replaceChildren();
+    status.textContent = 'Checking saved balances…';
+    crApiPost('/api/return-workspace/open-year', Object.assign({ taxYear:year }, extra)).then(function (data) {
+      if (!data.review) { crShow(data, status, 'Opened the saved return.'); return; }
+      status.textContent = '';
+      var review = data.review;
+      box.textContent = review.message;
+      var list = document.createElement('ul');
+      review.changes.forEach(function (change) {
+        var item = document.createElement('li');
+        item.textContent = change;
+        list.appendChild(item);
+      });
+      box.appendChild(list);
+      function action(label, callback) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.addEventListener('click', callback);
+        box.appendChild(button);
+      }
+      if (review.status === 'review') action('Apply reviewed changes and open ' + year, function () {
+        crOpenYear(year, {approval:review.token});
+      });
+      action('Open ' + year + ' as a draft without totals', function () { crOpenYear(year, {draft:true}); });
+      action('Cancel', function () { box.replaceChildren(); });
+    });
+  }
   function crYears(ws) {
     var box = document.getElementById('cr-years');
     if (!ws || !box) return;
+    rwError('cr-opening-warning', ws.openingReviewWarning);
+    document.getElementById('cr-review-opening').replaceChildren();
+    var scope = gfContext({workspace:ws});
+    if (scope !== crScope) {
+      crScope = scope;
+      ['cr-status','cr-handoff-status','gf-action-status'].forEach(function (id) { rwError(id,''); });
+      document.getElementById('cr-handoff-file').value = '';
+      document.getElementById('cr-handoff-form').selectedIndex = 0;
+      document.getElementById('cr-handoff-state').value = '';
+    }
     box.replaceChildren();
+    var choices = document.getElementById('cr-choices');
+    var others = ws.otherReturns || [];
+    choices.replaceChildren();
+    others.forEach(function (r, i) {
+      choices.add(new Option((i+1) + '. ' + r.label + ' · ' + r.form + ' · ' + r.taxYear, r.id));
+    });
+    document.getElementById('cr-library').hidden = others.length === 0;
+    document.getElementById('cr-current').textContent = 'Open now · ' + (ws.returnLabel || ws.business.entityName ||
+      [ws.individual.taxpayer.firstName, ws.individual.taxpayer.lastName].join(' ').trim() || 'Untitled return') + ' · ' + ws.form + ' · ' + ws.taxYear;
     document.getElementById('cr-form-select').value = ws.form;
     document.getElementById('cr-year-select').value = String(ws.taxYear);
     (ws.savedYears || []).forEach(function (copy) {
@@ -102,9 +163,7 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
       button.type = 'button';
       button.textContent = 'Open saved ' + copy.taxYear + ' return';
       button.addEventListener('click', function () {
-        crApiPost('/api/return-workspace/open-year', { taxYear: copy.taxYear }).then(function (data) {
-          crShow(data, document.getElementById('cr-status'), 'Opened the saved return.');
-        });
+        crOpenYear(copy.taxYear);
       });
       box.appendChild(button);
     });
@@ -113,14 +172,22 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
     if (data && data.tieOut) {
       renderTieOutTable(data.tieOut);
       crYears(data.workspace);
-      if (typeof gfLoad === 'function') gfLoad();
+      document.getElementById('cr-label').value = '';
+      if (typeof gfLoad === 'function') gfLoad(data.workspace);
       if (statusEl) statusEl.textContent = okText;
     } else if (statusEl) statusEl.textContent = (data && data.error) ? data.error : 'Request failed.';
   }
+  var crReopen = document.getElementById('cr-reopen');
+  if (crReopen) crReopen.addEventListener('click', function () {
+    crApiPost('/api/return-workspace/reopen', { id: document.getElementById('cr-choices').value }).then(function (data) {
+      crShow(data, document.getElementById('cr-status'), 'Opened saved return.');
+    });
+  });
   var crStart = document.getElementById('cr-start-btn');
   if (crStart) crStart.addEventListener('click', function () {
     var statusEl = document.getElementById('cr-status');
     crApiPost('/api/return-workspace/start', {
+      label: document.getElementById('cr-label').value,
       form: (document.getElementById('cr-form-select') || {}).value,
       taxYear: Number((document.getElementById('cr-year-select') || {}).value)
     }).then(function (data) { crShow(data, statusEl, 'Return started. Open the Government Form Workstation to enter dollars.'); });
@@ -131,11 +198,14 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
     var statusEl = document.getElementById('cr-handoff-status');
     var f = fileEl && fileEl.files && fileEl.files[0];
     if (!f) { if (statusEl) statusEl.textContent = 'Choose a tax-handoff.json file first.'; return; }
+    var scope = crScope;
+    var form = document.getElementById('cr-handoff-form').value;
+    var state = document.getElementById('cr-handoff-state').value;
     f.text().then(function (txt) {
+      if (scope !== crScope) throw new Error('The open return changed. Reselect the tax packet.');
       return crApiPost('/api/return-workspace/import-handoff', {
         handoff: JSON.parse(txt),
-        form: (document.getElementById('cr-handoff-form') || {}).value,
-        stateCode: (document.getElementById('cr-handoff-state') || {}).value
+        form: form, stateCode: state
       });
     }).then(function (data) { crShow(data, statusEl, 'Tax packet imported onto the working return.'); })
       .catch(function (err) { if (statusEl) statusEl.textContent = 'Error: ' + err.message; });
@@ -152,7 +222,9 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
     });
   });
   function crReload() {
+    var request = ++crRequest;
     fetch('/api/return-workspace').then(function (r) { return r.json(); }).then(function (data) {
+      if (request !== crRequest) return;
       if (data && data.tieOut) { renderTieOutTable(data.tieOut); crYears(data.workspace); }
     }).catch(function () { /* first visit has no return yet */ });
   }

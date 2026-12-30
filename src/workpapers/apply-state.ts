@@ -74,11 +74,17 @@ export function applyPersistedWorkstationState(
   workstation: GovernmentFormWorkstation,
   state: PersistedGovernmentFormState,
 ): GovernmentFormWorkstation {
+  const live = 'liveReturn' in workstation && workstation.liveReturn === true;
   const workpapers = workstation.workpapers.map((wp) => applyOneWorkpaper(wp, state));
   return {
     ...workstation,
     workpapers,
-    boxes: workstation.boxes.map((box) => boxWithOverride(box, workpapers)),
+    // Keep projections available for review without altering the return behind
+    // the calculation engine, its dependent lines or the next year's basis.
+    boxes: workstation.boxes.map((box) => {
+      const adjusted = boxWithOverride(box, workpapers);
+      return live ? { ...box, reviewBadge: adjusted.reviewBadge } : adjusted;
+    }),
     adjustments: state.adjustments,
     audit: state.audit,
     reviewQueue: state.adjustments.filter((adj) => adj.deltaCents !== 0),

@@ -5,6 +5,7 @@ import { formatCentsAsDollars } from '../core/dollars-parse.ts';
 import type { Form1099B } from '../federal/types.ts';
 import type { WorkspaceActivity } from '../return-workspace/types.ts';
 import type { ParsedActivityFile } from './parse.ts';
+import { isSale, saleProceeds } from './import-validation.ts';
 
 /** One imported or rejected source row shown after a CSV import. */
 export interface ImportPreviewRow {
@@ -23,6 +24,8 @@ export interface ActivityImportSummary {
   readonly kind: string;
   readonly importedCount: number;
   readonly rejectedCount: number;
+  readonly duplicateCount: number;
+  readonly priorYearSkipped: number;
   readonly proceeds: string;
   readonly costBasis: string;
   readonly gainLoss: string;
@@ -66,7 +69,7 @@ export function summarizeActivityImport(filename: string, parsed: ParsedActivity
   const rows = [...activityRows, ...lotRows];
   const rejected = rows.filter((row) => row.status === 'rejected');
   const proceeds = parsed.lots.reduce((sum, lot) => sum + lot.proceedsCents, 0)
-    + parsed.activity.filter((row) => row.action.includes('SELL')).reduce((sum, row) => sum + Math.abs(row.proceedsCents), 0);
+    + parsed.activity.filter((row) => isSale(row.action)).reduce((sum, row) => sum + saleProceeds(row), 0);
   const basis = parsed.lots.reduce((sum, lot) => sum + lot.costBasisCents, 0);
   const gain = parsed.lots.reduce((sum, lot) => sum + lotGain(lot), 0);
   return {
@@ -74,6 +77,8 @@ export function summarizeActivityImport(filename: string, parsed: ParsedActivity
     kind: parsed.kind,
     importedCount: rows.length - rejected.length,
     rejectedCount: rejected.length,
+    duplicateCount: parsed.duplicateCount ?? 0,
+    priorYearSkipped: parsed.priorYearSkipped ?? 0,
     proceeds: formatCentsAsDollars(proceeds),
     costBasis: formatCentsAsDollars(basis),
     gainLoss: formatCentsAsDollars(gain),
