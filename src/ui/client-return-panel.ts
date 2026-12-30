@@ -39,6 +39,16 @@ export function renderClientReturnPanelHtml(): string {
 
 /** Browser script for Client Return & Tax Packet Import tab. */
 export const CLIENT_RETURN_CLIENT_SCRIPT = `
+  function crApiPost(url, body) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      return res.json().catch(function () { return { error: 'HTTP ' + res.status }; });
+    });
+  }
+
   function fmtAlignedUsd(cents) {
     var n = Number(cents || 0);
     var neg = n < 0;
@@ -156,7 +166,7 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
       var form = (parsed && parsed.form) ? parsed.form : (sel ? sel.value : '1040');
       var payload = (parsed && parsed.input) ? { form: form, input: parsed.input } : { form: form, input: parsed };
       if (statusEl) statusEl.textContent = 'Computing Form ' + form + '...';
-      apiPost('/api/client-return/compute', payload).then(function (data) {
+      crApiPost('/api/client-return/compute', payload).then(function (data) {
         if (data && data.tieOut) {
           renderTieOutTable(data.tieOut);
           if (statusEl) statusEl.textContent = 'Computed Form ' + data.tieOut.form + ' (' + data.tieOut.entityName + ') — Plug ' + fmtAlignedUsd(data.tieOut.balanceProof.plugCents);
@@ -184,7 +194,7 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
         var formEl = document.getElementById('cr-handoff-form');
         var stateEl = document.getElementById('cr-handoff-state');
         if (statusEl) statusEl.textContent = 'Importing Tax Packet...';
-        return apiPost('/api/import-handoff', {
+        return crApiPost('/api/import-handoff', {
           handoff: handoff,
           form: formEl ? formEl.value : '',
           stateCode: stateEl ? stateEl.value : 'LA'
