@@ -85,9 +85,8 @@ function investPapers(): string {
   ].join('');
 }
 
-function businessAndInvestPapers(): string {
+function businessIncomePapers(): string {
   return [
-    investPapers(),
     '<article class="support-sheet" data-form-sheet="wp-8582" style="display:none"><h2>Form 8582</h2><div class="form-grid">',
     dollarField('rw-magi', 'MAGI ($)'), dollarField('rw-pal', 'Prior-year suspended passive loss ($)'),
     '</div><button id="rw-save-8582" type="button" class="btn-accent">Save Form 8582</button></article>',
@@ -108,6 +107,11 @@ function businessAndInvestPapers(): string {
     dollarField('rw-b-sint', 'Separately stated interest ($)'), dollarField('rw-b-sdiv', 'Separately stated dividends ($)'),
     '</div><button id="rw-save-biz" type="button" class="btn-accent">Save business amounts</button>',
     '<div id="rw-biz-error" class="rw-error" role="alert"></div></article>',
+  ].join('');
+}
+
+function businessBalancePapers(): string {
+  return [
     '<article class="support-sheet" data-form-sheet="wp-schl" style="display:none"><h2>Schedule L dollar workpaper</h2>',
     '<p class="rw-help">Enter beginning and ending balances in dollars. The internal check reports whether assets equal liabilities and equity.</p>',
     '<div class="form-grid">',
@@ -144,6 +148,10 @@ function businessAndInvestPapers(): string {
     '<p class="mono">These checks test the return against itself. They are not an external grader result.</p>',
     '<div id="rw-tieout"></div></article>',
   ].join('');
+}
+
+function businessAndInvestPapers(): string {
+  return `${investPapers()}${businessIncomePapers()}${businessBalancePapers()}`;
 }
 
 function workpapersHtml(): string {

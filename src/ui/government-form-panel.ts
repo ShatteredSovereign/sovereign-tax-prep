@@ -9,17 +9,18 @@ function navItem(id: string, label: string, returns: string): string {
   return `<button type="button" class="gov-nav-item" data-form="${id}" data-returns="${returns}"><span class="gov-nav-dot empty" data-dot="${id}"></span>${label}</button>`;
 }
 
-function formNavigator(): string {
+function navReturns(): string {
   return [
-    '<nav id="gf-nav" class="gov-nav" aria-label="Return forms">',
-    '<input id="gf-nav-expand" class="gov-nav-expand" type="checkbox" aria-label="Show all forms and schedules" />',
-    '<label for="gf-nav-expand" class="gov-nav-toggle"><span>Choose form or schedule ▾</span></label>',
-    '<h2>Return Forms</h2>',
     '<div class="gov-nav-group">',
     navItem('1040', 'Form 1040', '1040'),
     navItem('f1120s', 'Form 1120-S', '1120-S'),
     navItem('f1065', 'Form 1065', '1065'),
     '</div>',
+  ].join('');
+}
+
+function navSchedules(): string {
+  return [
     '<div class="gov-nav-group"><button type="button" class="gov-nav-label" data-group="schedules">Schedules</button>',
     navItem('sch1', 'Schedule 1', '1040'),
     navItem('sch2', 'Schedule 2', '1040'),
@@ -42,6 +43,11 @@ function formNavigator(): string {
     navItem('f1065M2', 'Schedule M-2', '1065'),
     navItem('f1065K1', 'Schedule K-1', '1065'),
     '</div>',
+  ].join('');
+}
+
+function navForms(): string {
+  return [
     '<div class="gov-nav-group"><button type="button" class="gov-nav-label" data-group="forms">Forms</button>',
     navItem('f1116', 'Form 1116', '1040'),
     navItem('f4562', 'Form 4562', '1040 1120-S 1065'),
@@ -56,6 +62,11 @@ function formNavigator(): string {
     navItem('f7203', 'Form 7203', '1120-S'),
     navItem('partnerBasis', 'Partner Outside Basis', '1065'),
     '</div>',
+  ].join('');
+}
+
+function navSupport(): string {
+  return [
     '<div class="gov-nav-group"><button type="button" class="gov-nav-label" data-group="support">Supporting Input / Statements</button>',
     navItem('wp-identity', 'Identity', '1040 1120-S 1065 1120'),
     navItem('wp-w2', 'W-2 / wages', '1040'),
@@ -73,7 +84,21 @@ function formNavigator(): string {
     navItem('los', 'Oil &amp; Gas LOS', '1040'),
     navItem('statements', 'Non-Standard Statements', '1040'),
     navItem('cpa-queue', 'CPA Review Queue', '1040 1120-S 1065 1120'),
-    '</div></nav>',
+    '</div>',
+  ].join('');
+}
+
+function formNavigator(): string {
+  return [
+    '<nav id="gf-nav" class="gov-nav" aria-label="Return forms">',
+    '<input id="gf-nav-expand" class="gov-nav-expand" type="checkbox" aria-label="Show all forms and schedules" />',
+    '<label for="gf-nav-expand" class="gov-nav-toggle"><span>Choose form or schedule ▾</span></label>',
+    '<h2>Return Forms</h2>',
+    navReturns(),
+    navSchedules(),
+    navForms(),
+    navSupport(),
+    '</nav>',
   ].join('');
 }
 

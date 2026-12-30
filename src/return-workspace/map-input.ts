@@ -9,6 +9,8 @@ import type { BusinessIncomeInput } from '../federal/business-types.ts';
 import type { FixedAssetDepreciationInput, Form1040Input, Form1099B } from '../federal/types.ts';
 import type { ReturnWorkspace, WorkspaceAsset } from './types.ts';
 
+const BPS_FULL = 10_000;
+
 function assetDepreciation(workspace: ReturnWorkspace, asset: WorkspaceAsset): FixedAssetDepreciationInput | null {
   if (asset.disposed) return null;
   const midQuarter = midQuarterApplies(workspace.assets, workspace.taxYear);
@@ -143,7 +145,7 @@ function ownersWithDistributions(papers: ReturnWorkspace['business']): ReturnWor
   if (papers.distributionsCents === 0 || papers.owners.length === 0) return papers.owners;
   return papers.owners.map((owner) => ({
     ...owner,
-    distributionsCents: Math.round((papers.distributionsCents * owner.ownershipBps) / 10_000),
+    distributionsCents: Math.round((papers.distributionsCents * owner.ownershipBps) / BPS_FULL),
   }));
 }
 

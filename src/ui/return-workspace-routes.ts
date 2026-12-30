@@ -4,28 +4,27 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fail } from '../core/errors.ts';
 import { parseDollarAmountToCents } from '../core/dollars-parse.ts';
-import { parseActivityCsv } from '../activity/parse.ts';
-import { summarizeActivityImport } from '../activity/import-summary.ts';
-import { adaptHandoffToWorkspace } from '../handoff/return-adapter.ts';
-import { emptyReturnWorkspace } from '../return-workspace/empty.ts';
 import { computeReturnWorkspace } from '../return-workspace/compute.ts';
+import { workingReturnFromHandoffBody } from './handoff-routes.ts';
 import {
   addAsset,
   addDisposition,
-  addW2,
-  applyWorkspaceField,
-  upsertScheduleC,
-  upsertScheduleEProperty,
-} from '../return-workspace/edits.ts';
-import {
   addInvestmentIncome,
   addOpeningLot,
   addOwner,
+  addW2,
+  applyPriorYearTakeover,
+  applyWorkspaceField,
+  emptyReturnWorkspace,
+  parseActivityCsv,
+  readText,
+  rollForwardWorkspace,
   saveScheduleL,
   saveSupportAmounts,
-} from '../return-workspace/more-edits.ts';
-import { readText } from '../return-workspace/edits.ts';
-import { applyPriorYearTakeover, rollForwardWorkspace } from '../return-workspace/rollover.ts';
+  summarizeActivityImport,
+  upsertScheduleC,
+  upsertScheduleEProperty,
+} from '../return-workspace/actions.ts';
 import { loadReturnWorkspace, saveReturnWorkspace } from '../return-workspace/store.ts';
 import type { PriorYearTakeover, ReturnFormKind, ReturnWorkspace } from '../return-workspace/types.ts';
 import type { TaxYear } from '../tax-packs/types.ts';
@@ -41,9 +40,13 @@ function asForm(raw: unknown): ReturnFormKind {
   fail('INVALID_INPUT', 'Return form must be 1040, 1120-S, 1065, or 1120.');
 }
 
+const YEAR_2024 = 2024;
+const YEAR_2025 = 2025;
+const YEAR_2026 = 2026;
+
 function asYear(raw: unknown): TaxYear {
-  const year = Number(raw ?? 2025);
-  if (year === 2024 || year === 2025 || year === 2026) return year;
+  const year = Number(raw ?? YEAR_2025);
+  if (year === YEAR_2024 || year === YEAR_2025 || year === YEAR_2026) return year;
   fail('INVALID_INPUT', 'Tax year must be 2024, 2025, or 2026.');
 }
 
@@ -147,11 +150,7 @@ async function handleImportCsv(req: IncomingMessage, res: ServerResponse, dataDi
 
 async function handleHandoff(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
   const body = await deps.readBodyJson(req);
-  const form = typeof body['form'] === 'string' ? body['form'] : undefined;
-  persist(dataDir, adaptHandoffToWorkspace(body['handoff'] ?? body, {
-    ...(form !== undefined && form !== '' ? { form } : {}),
-    stateCode: typeof body['stateCode'] === 'string' ? body['stateCode'] : 'LA',
-  }), deps, res);
+  persist(dataDir, workingReturnFromHandoffBody(body), deps, res);
 }
 
 async function handleRoll(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
@@ -161,7 +160,7 @@ async function handleRoll(req: IncomingMessage, res: ServerResponse, dataDir: st
 
 function takeoverFromBody(body: Record<string, unknown>): PriorYearTakeover {
   return {
-    sourceYear: Number(body['sourceYear'] ?? 2024),
+    sourceYear: Number(body['sourceYear'] ?? YEAR_2024),
     notes: readText(body['notes']),
     owners: [],
     assets: [],

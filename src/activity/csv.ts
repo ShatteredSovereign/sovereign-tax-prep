@@ -14,23 +14,21 @@ export interface CsvTable {
   readonly rows: readonly (readonly string[])[];
 }
 
+function pushCell(cells: string[], current: string): void {
+  cells.push(sanitizeText(current));
+  if (cells.length > MAX_CSV_COLS) fail('INVALID_INPUT', 'CSV row has too many columns.');
+}
+
 function splitCsvLine(line: string): string[] {
   const cells: string[] = [];
   let current = '';
   let quoted = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i] ?? '';
-    if (ch === '"') {
-      quoted = !quoted;
-      continue;
-    }
-    if (ch === ',' && !quoted) {
-      cells.push(sanitizeText(current));
+  for (const ch of line) {
+    if (ch === '"') quoted = !quoted;
+    else if (ch === ',' && !quoted) {
+      pushCell(cells, current);
       current = '';
-      if (cells.length > MAX_CSV_COLS) fail('INVALID_INPUT', 'CSV row has too many columns.');
-      continue;
-    }
-    current += ch;
+    } else current += ch;
   }
   cells.push(sanitizeText(current));
   return cells;

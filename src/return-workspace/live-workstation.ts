@@ -3,7 +3,8 @@
  */
 import { computeReturnWorkspace } from './compute.ts';
 import { workspaceToForm1040Input } from './map-input.ts';
-import { buildBusinessFullFormBoxes, buildInvestmentFullFormBoxes } from './full-form-boxes.ts';
+import { buildBusinessFullFormBoxes } from './full-form-boxes.ts';
+import { buildInvestmentFullFormBoxes } from './full-form-invest-boxes.ts';
 import { buildGovernmentFormWorkstation } from '../workpapers/government-form.ts';
 import { workpaperForBox } from '../workpapers/government-form-views.ts';
 import type { GlassBoxWorkpaper } from '../workpapers/types.ts';

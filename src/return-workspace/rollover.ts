@@ -8,10 +8,14 @@ import type { TaxYear } from '../tax-packs/types.ts';
 import type { BusinessReturnResult } from '../federal/business-types.ts';
 import type { Form1040Result } from '../federal/types.ts';
 
+const YEAR_2024 = 2024;
+const YEAR_2025 = 2025;
+const YEAR_2026 = 2026;
+
 function nextYear(year: number): TaxYear {
   const next = year + 1;
-  if (next !== 2025 && next !== 2026 && next !== 2024) {
-    return 2026;
+  if (next !== YEAR_2025 && next !== YEAR_2026 && next !== YEAR_2024) {
+    return YEAR_2026;
   }
   return next;
 }

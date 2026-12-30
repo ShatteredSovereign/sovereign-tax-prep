@@ -13,6 +13,7 @@ import { computeForm1040 } from '../federal/form1040.ts';
 import type { Form1040Input, Form1040Result } from '../federal/types.ts';
 import { readJsonFileOrNull, writeJsonAtomic } from '../storage/fs-atomic.ts';
 import type { CoreRouteDeps } from './compute-routes.ts';
+import { returnWorkspaceRoutes } from './return-workspace-routes.ts';
 
 const HTTP_OK = 200;
 
@@ -243,5 +244,6 @@ export function clientReturnRoutes(deps: CoreRouteDeps): readonly (readonly [str
   return [
     ['POST /api/client-return/compute', (req, res, dir) => handleComputeClientReturn(req, res, dir, deps)],
     ['GET /api/client-return', (req, res, dir) => handleGetClientReturn(req, res, dir, deps)],
+    ...returnWorkspaceRoutes(deps),
   ];
 }

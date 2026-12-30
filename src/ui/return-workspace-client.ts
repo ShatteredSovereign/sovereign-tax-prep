@@ -212,20 +212,26 @@ export function returnWorkspaceClientScript(): string {
 
 /** Format an import summary for the brokerage workpaper. */
 export function formatImportStatus(importedCount: number, rejectedCount: number, filename: string): string {
-  return `Imported ${String(importedCount)} rows from ${filename}. Rejected ${String(rejectedCount)}.`;
+  const imported = importedCount < 0 ? 0 : importedCount;
+  const rejected = rejectedCount < 0 ? 0 : rejectedCount;
+  const name = filename.trim() === '' ? 'the selected file' : filename.trim();
+  return `Imported ${String(imported)} rows from ${name}. Rejected ${String(rejected)}.`;
 }
 
 /** True when an import response contains a usable summary. */
 export function hasImportSummary(value: unknown): boolean {
-  return typeof value === 'object' && value !== null && 'importedCount' in value;
+  if (typeof value !== 'object' || value === null) return false;
+  return 'importedCount' in value && 'rejectedCount' in value;
 }
 
 /** Choose the error slot beside the control that failed. */
 export function importErrorSlot(filename: string): string {
-  return filename.trim() === '' ? 'rw-invest-error' : 'rw-invest-error';
+  if (filename.trim() === '') return 'rw-invest-error';
+  return 'rw-invest-error';
 }
 
 /** True when the preparer has not chosen a source file yet. */
 export function missingImportFile(filename: string): boolean {
-  return importErrorSlot(filename) === 'rw-invest-error' && filename.trim() === '';
+  if (filename.trim() !== '') return false;
+  return importErrorSlot(filename) === 'rw-invest-error';
 }

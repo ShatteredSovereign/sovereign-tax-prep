@@ -8,6 +8,7 @@ import {
   computeReturnFromTaxHandoff,
   type TaxHandoffReturnBundle,
 } from '../handoff/handoff-compute.ts';
+import { adaptHandoffToWorkspace } from '../handoff/handoff-compute.ts';
 import { parseEntityProfile } from '../profile/entity-profile.ts';
 import { generateClientCopy } from '../reports/copies.ts';
 import { readJsonFileOrNull, writeJsonAtomic } from '../storage/fs-atomic.ts';
@@ -62,6 +63,15 @@ function handleImportedReturn(_req: IncomingMessage, res: ServerResponse, dataDi
   const loaded = readJsonFileOrNull(join(dataDir, 'imported-return.json'));
   deps.sendJson(res, HTTP_OK, loaded ?? { loaded: false });
   return Promise.resolve();
+}
+
+/** Build the working return from a handoff request body. */
+export function workingReturnFromHandoffBody(body: { readonly handoff?: unknown; readonly form?: unknown; readonly stateCode?: unknown }): ReturnType<typeof adaptHandoffToWorkspace> {
+  const form = typeof body.form === 'string' ? body.form : undefined;
+  return adaptHandoffToWorkspace(body.handoff ?? body, {
+    ...(form !== undefined && form !== '' ? { form } : {}),
+    stateCode: typeof body.stateCode === 'string' ? body.stateCode : 'LA',
+  });
 }
 
 /** POST /api/import-handoff and GET /api/imported-return. */

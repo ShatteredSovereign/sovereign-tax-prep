@@ -1,194 +1,30 @@
 /**
  * Official IRS numbered-line catalogs for Forms 1065, 7203, 4562, 4797, 8582, 6781, and 8949.
  */
-import type { IrsCatalogLine } from './irs-form-lines.ts';
+import { catalogFromText, type IrsCatalogLine } from './irs-form-lines.ts';
 
 /** Form 1065 page 1. */
-export const FORM_1065_LINES: readonly IrsCatalogLine[] = [
-  ['1a', 'Gross receipts or sales'],
-  ['1b', 'Less returns and allowances'],
-  ['1c', 'Balance. Subtract line 1b from line 1a'],
-  ['2', 'Cost of goods sold (attach Form 1125-A)'],
-  ['3', 'Gross profit. Subtract line 2 from line 1c'],
-  ['4', 'Ordinary income (loss) from other partnerships, estates, and trusts'],
-  ['5', 'Net farm profit (loss)'],
-  ['6', 'Net gain (loss) from Form 4797, Part II'],
-  ['7', 'Other income (loss)'],
-  ['8', 'Total income (loss). Combine lines 3 through 7'],
-  ['9', 'Salaries and wages (other than to partners)'],
-  ['10', 'Guaranteed payments to partners'],
-  ['11', 'Repairs and maintenance'],
-  ['12', 'Bad debts'],
-  ['13', 'Rent'],
-  ['14', 'Taxes and licenses'],
-  ['15', 'Interest'],
-  ['16a', 'Depreciation'],
-  ['16b', 'Less depreciation reported on Form 1125-A and elsewhere'],
-  ['16c', 'Depreciation. Subtract line 16b from line 16a'],
-  ['17', 'Depletion'],
-  ['18', 'Retirement plans, etc.'],
-  ['19', 'Employee benefit programs'],
-  ['20', 'Energy efficient commercial buildings deduction'],
-  ['21', 'Other deductions'],
-  ['22', 'Total deductions. Add lines 9 through 21'],
-  ['23', 'Ordinary business income (loss). Subtract line 22 from line 8'],
-  ['24', 'Interest due under the look-back method — completed long-term contracts'],
-  ['25', 'Interest due under the look-back method — income forecast method'],
-  ['26', 'BBA AAR imputed underpayment'],
-  ['27', 'Other taxes'],
-  ['28', 'Total balance due. Add lines 24 through 27'],
-  ['29', 'Elective payment election amount from Form 3800'],
-  ['30', 'Payment'],
-  ['31', 'Amount owed'],
-  ['32a', 'Overpayment'],
-];
+const FORM_1065_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1a|Gross receipts or sales\n1b|Less returns and allowances\n1c|Balance. Subtract line 1b from line 1a\n2|Cost of goods sold (attach Form 1125-A)\n3|Gross profit. Subtract line 2 from line 1c\n4|Ordinary income (loss) from other partnerships, estates, and trusts\n5|Net farm profit (loss)\n6|Net gain (loss) from Form 4797, Part II\n7|Other income (loss)\n8|Total income (loss). Combine lines 3 through 7\n9|Salaries and wages (other than to partners)\n10|Guaranteed payments to partners\n11|Repairs and maintenance\n12|Bad debts\n13|Rent\n14|Taxes and licenses\n15|Interest\n16a|Depreciation');
+const FORM_1065_LINES_B: readonly IrsCatalogLine[] = catalogFromText('16b|Less depreciation reported on Form 1125-A and elsewhere\n16c|Depreciation. Subtract line 16b from line 16a\n17|Depletion\n18|Retirement plans, etc.\n19|Employee benefit programs\n20|Energy efficient commercial buildings deduction\n21|Other deductions\n22|Total deductions. Add lines 9 through 21\n23|Ordinary business income (loss). Subtract line 22 from line 8\n24|Interest due under the look-back method — completed long-term contracts\n25|Interest due under the look-back method — income forecast method\n26|BBA AAR imputed underpayment\n27|Other taxes\n28|Total balance due. Add lines 24 through 27\n29|Elective payment election amount from Form 3800\n30|Payment\n31|Amount owed\n32a|Overpayment');
+export const FORM_1065_LINES: readonly IrsCatalogLine[] = [...FORM_1065_LINES_A, ...FORM_1065_LINES_B];
 
 /** Form 1065 Schedule K. */
-export const FORM_1065_K_LINES: readonly IrsCatalogLine[] = [
-  ['1', 'Ordinary business income (loss) (page 1, line 23)'],
-  ['2', 'Net rental real estate income (loss)'],
-  ['3a', 'Other gross rental income (loss)'],
-  ['3b', 'Expenses from other rental activities'],
-  ['3c', 'Other net rental income (loss)'],
-  ['4a', 'Guaranteed payments for services'],
-  ['4b', 'Guaranteed payments for capital'],
-  ['4c', 'Total guaranteed payments'],
-  ['5', 'Interest income'],
-  ['6a', 'Ordinary dividends'],
-  ['6b', 'Qualified dividends'],
-  ['6c', 'Dividend equivalents'],
-  ['7', 'Royalties'],
-  ['8', 'Net short-term capital gain (loss)'],
-  ['9a', 'Net long-term capital gain (loss)'],
-  ['9b', 'Collectibles (28%) gain (loss)'],
-  ['9c', 'Unrecaptured section 1250 gain'],
-  ['10', 'Net section 1231 gain (loss)'],
-  ['11', 'Other income (loss)'],
-  ['12', 'Section 179 deduction'],
-  ['13a', 'Cash contributions'],
-  ['13b', 'Noncash contributions'],
-  ['13c', 'Investment interest expense'],
-  ['13d', 'Section 59(e)(2) expenditures'],
-  ['13e', 'Other deductions'],
-  ['14a', 'Net earnings (loss) from self-employment'],
-  ['14b', 'Gross farming or fishing income'],
-  ['14c', 'Gross nonfarm income'],
-  ['15a', 'Low-income housing credit (section 42(j)(5))'],
-  ['15b', 'Low-income housing credit (other)'],
-  ['15c', 'Qualified rehabilitation expenditures'],
-  ['15d', 'Other rental real estate credits'],
-  ['15e', 'Other rental credits'],
-  ['15f', 'Other credits'],
-  ['16a', 'Schedule K-2 attached'],
-  ['16b', 'Exception to filing Schedule K-2'],
-  ['17a', 'Post-1986 depreciation adjustment'],
-  ['17b', 'Adjusted gain or loss'],
-  ['17c', 'Depletion (other than oil and gas)'],
-  ['17d', 'Oil, gas, and geothermal properties — gross income'],
-  ['17e', 'Oil, gas, and geothermal properties — deductions'],
-  ['17f', 'Other AMT items'],
-  ['18a', 'Tax-exempt interest income'],
-  ['18b', 'Other tax-exempt income'],
-  ['18c', 'Nondeductible expenses'],
-  ['19a', 'Distributions of cash and marketable securities'],
-  ['19b', 'Distributions of other property'],
-  ['20a', 'Investment income'],
-  ['20b', 'Investment expenses'],
-  ['20c', 'Other items and amounts'],
-  ['21', 'Total foreign taxes paid or accrued'],
-];
+const FORM_1065_K_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1|Ordinary business income (loss) (page 1, line 23)\n2|Net rental real estate income (loss)\n3a|Other gross rental income (loss)\n3b|Expenses from other rental activities\n3c|Other net rental income (loss)\n4a|Guaranteed payments for services\n4b|Guaranteed payments for capital\n4c|Total guaranteed payments\n5|Interest income\n6a|Ordinary dividends\n6b|Qualified dividends\n6c|Dividend equivalents\n7|Royalties\n8|Net short-term capital gain (loss)\n9a|Net long-term capital gain (loss)\n9b|Collectibles (28%) gain (loss)\n9c|Unrecaptured section 1250 gain\n10|Net section 1231 gain (loss)\n11|Other income (loss)\n12|Section 179 deduction\n13a|Cash contributions\n13b|Noncash contributions\n13c|Investment interest expense\n13d|Section 59(e)(2) expenditures\n13e|Other deductions');
+const FORM_1065_K_LINES_B: readonly IrsCatalogLine[] = catalogFromText('14a|Net earnings (loss) from self-employment\n14b|Gross farming or fishing income\n14c|Gross nonfarm income\n15a|Low-income housing credit (section 42(j)(5))\n15b|Low-income housing credit (other)\n15c|Qualified rehabilitation expenditures\n15d|Other rental real estate credits\n15e|Other rental credits\n15f|Other credits\n16a|Schedule K-2 attached\n16b|Exception to filing Schedule K-2\n17a|Post-1986 depreciation adjustment\n17b|Adjusted gain or loss\n17c|Depletion (other than oil and gas)\n17d|Oil, gas, and geothermal properties — gross income\n17e|Oil, gas, and geothermal properties — deductions\n17f|Other AMT items\n18a|Tax-exempt interest income\n18b|Other tax-exempt income\n18c|Nondeductible expenses\n19a|Distributions of cash and marketable securities\n19b|Distributions of other property\n20a|Investment income\n20b|Investment expenses\n20c|Other items and amounts\n21|Total foreign taxes paid or accrued');
+export const FORM_1065_K_LINES: readonly IrsCatalogLine[] = [...FORM_1065_K_LINES_A, ...FORM_1065_K_LINES_B];
 
 /** Form 1065 Schedule L. */
-export const FORM_1065_L_LINES: readonly IrsCatalogLine[] = [
-  ['1', 'Cash'],
-  ['2a', 'Trade notes and accounts receivable'],
-  ['2b', 'Less allowance for bad debts'],
-  ['3', 'Inventories'],
-  ['4', 'U.S. government obligations'],
-  ['5', 'Tax-exempt securities'],
-  ['6', 'Other current assets'],
-  ['7a', 'Loans to partners'],
-  ['7b', 'Mortgage and real estate loans'],
-  ['8', 'Other investments'],
-  ['9a', 'Buildings and other depreciable assets'],
-  ['9b', 'Less accumulated depreciation'],
-  ['10a', 'Depletable assets'],
-  ['10b', 'Less accumulated depletion'],
-  ['11', 'Land (net of any amortization)'],
-  ['12a', 'Intangible assets (amortizable only)'],
-  ['12b', 'Less accumulated amortization'],
-  ['13', 'Other assets'],
-  ['14', 'Total assets'],
-  ['15', 'Accounts payable'],
-  ['16', 'Mortgages, notes, bonds payable in less than 1 year'],
-  ['17', 'Other current liabilities'],
-  ['18', 'All nonrecourse loans'],
-  ['19a', 'Loans from partners'],
-  ['19b', 'Mortgages, notes, bonds payable in 1 year or more'],
-  ['20', 'Other liabilities'],
-  ['21', 'Partners’ capital accounts'],
-  ['22', 'Total liabilities and capital'],
-];
+const FORM_1065_L_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1|Cash\n2a|Trade notes and accounts receivable\n2b|Less allowance for bad debts\n3|Inventories\n4|U.S. government obligations\n5|Tax-exempt securities\n6|Other current assets\n7a|Loans to partners\n7b|Mortgage and real estate loans\n8|Other investments\n9a|Buildings and other depreciable assets\n9b|Less accumulated depreciation\n10a|Depletable assets\n10b|Less accumulated depletion');
+const FORM_1065_L_LINES_B: readonly IrsCatalogLine[] = catalogFromText('11|Land (net of any amortization)\n12a|Intangible assets (amortizable only)\n12b|Less accumulated amortization\n13|Other assets\n14|Total assets\n15|Accounts payable\n16|Mortgages, notes, bonds payable in less than 1 year\n17|Other current liabilities\n18|All nonrecourse loans\n19a|Loans from partners\n19b|Mortgages, notes, bonds payable in 1 year or more\n20|Other liabilities\n21|Partners’ capital accounts\n22|Total liabilities and capital');
+export const FORM_1065_L_LINES: readonly IrsCatalogLine[] = [...FORM_1065_L_LINES_A, ...FORM_1065_L_LINES_B];
 
 /** Form 1065 Schedule M-1. */
-export const FORM_1065_M1_LINES: readonly IrsCatalogLine[] = [
-  ['1', 'Net income (loss) per books'],
-  ['2', 'Income included on Schedule K not recorded on books this year'],
-  ['3', 'Guaranteed payments (other than health insurance)'],
-  ['4', 'Expenses recorded on books this year not included on Schedule K'],
-  ['4a', 'Depreciation'],
-  ['4b', 'Travel and entertainment'],
-  ['5', 'Add lines 1 through 4'],
-  ['6', 'Income recorded on books this year not included on Schedule K'],
-  ['6a', 'Tax-exempt interest'],
-  ['7', 'Deductions included on Schedule K not charged against book income'],
-  ['7a', 'Depreciation'],
-  ['8', 'Add lines 6 and 7'],
-  ['9', 'Income (loss). Subtract line 8 from line 5'],
-];
+export const FORM_1065_M1_LINES: readonly IrsCatalogLine[] = catalogFromText('1|Net income (loss) per books\n2|Income included on Schedule K not recorded on books this year\n3|Guaranteed payments (other than health insurance)\n4|Expenses recorded on books this year not included on Schedule K\n4a|Depreciation\n4b|Travel and entertainment\n5|Add lines 1 through 4\n6|Income recorded on books this year not included on Schedule K\n6a|Tax-exempt interest\n7|Deductions included on Schedule K not charged against book income\n7a|Depreciation\n8|Add lines 6 and 7\n9|Income (loss). Subtract line 8 from line 5');
 
 /** Form 1065 Schedule M-2 partners’ capital. */
-export const FORM_1065_M2_LINES: readonly IrsCatalogLine[] = [
-  ['1', 'Balance at beginning of year'],
-  ['2a', 'Capital contributed — cash'],
-  ['2b', 'Capital contributed — property'],
-  ['3', 'Net income (loss)'],
-  ['4', 'Other increases'],
-  ['5', 'Add lines 1 through 4'],
-  ['6a', 'Distributions — cash'],
-  ['6b', 'Distributions — property'],
-  ['7', 'Other decreases'],
-  ['8', 'Add lines 6 and 7'],
-  ['9', 'Balance at end of year. Subtract line 8 from line 5'],
-];
+export const FORM_1065_M2_LINES: readonly IrsCatalogLine[] = catalogFromText('1|Balance at beginning of year\n2a|Capital contributed — cash\n2b|Capital contributed — property\n3|Net income (loss)\n4|Other increases\n5|Add lines 1 through 4\n6a|Distributions — cash\n6b|Distributions — property\n7|Other decreases\n8|Add lines 6 and 7\n9|Balance at end of year. Subtract line 8 from line 5');
 
 /** Schedule K-1 (Form 1065). */
-export const FORM_1065_K1_LINES: readonly IrsCatalogLine[] = [
-  ['1', 'Ordinary business income (loss)'],
-  ['2', 'Net rental real estate income (loss)'],
-  ['3', 'Other net rental income (loss)'],
-  ['4a', 'Guaranteed payments for services'],
-  ['4b', 'Guaranteed payments for capital'],
-  ['4c', 'Total guaranteed payments'],
-  ['5', 'Interest income'],
-  ['6a', 'Ordinary dividends'],
-  ['6b', 'Qualified dividends'],
-  ['6c', 'Dividend equivalents'],
-  ['7', 'Royalties'],
-  ['8', 'Net short-term capital gain (loss)'],
-  ['9a', 'Net long-term capital gain (loss)'],
-  ['9b', 'Collectibles (28%) gain (loss)'],
-  ['9c', 'Unrecaptured section 1250 gain'],
-  ['10', 'Net section 1231 gain (loss)'],
-  ['11', 'Other income (loss)'],
-  ['12', 'Section 179 deduction'],
-  ['13', 'Other deductions'],
-  ['14', 'Self-employment earnings (loss)'],
-  ['15', 'Credits'],
-  ['16', 'Schedule K-3 attached / international items'],
-  ['17', 'Alternative minimum tax (AMT) items'],
-  ['18', 'Tax-exempt income and nondeductible expenses'],
-  ['19', 'Distributions'],
-  ['20', 'Other information'],
-  ['21', 'Foreign taxes paid or accrued'],
-];
+const FORM_1065_K1_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1|Ordinary business income (loss)\n2|Net rental real estate income (loss)\n3|Other net rental income (loss)\n4a|Guaranteed payments for services\n4b|Guaranteed payments for capital\n4c|Total guaranteed payments\n5|Interest income\n6a|Ordinary dividends\n6b|Qualified dividends\n6c|Dividend equivalents\n7|Royalties\n8|Net short-term capital gain (loss)\n9a|Net long-term capital gain (loss)');
+const FORM_1065_K1_LINES_B: readonly IrsCatalogLine[] = catalogFromText('9b|Collectibles (28%) gain (loss)\n9c|Unrecaptured section 1250 gain\n10|Net section 1231 gain (loss)\n11|Other income (loss)\n12|Section 179 deduction\n13|Other deductions\n14|Self-employment earnings (loss)\n15|Credits\n16|Schedule K-3 attached / international items\n17|Alternative minimum tax (AMT) items\n18|Tax-exempt income and nondeductible expenses\n19|Distributions\n20|Other information\n21|Foreign taxes paid or accrued');
+export const FORM_1065_K1_LINES: readonly IrsCatalogLine[] = [...FORM_1065_K1_LINES_A, ...FORM_1065_K1_LINES_B];

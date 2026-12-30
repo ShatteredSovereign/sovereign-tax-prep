@@ -75,7 +75,9 @@ function takeFifo(lots: MutableLot[], need: number, sold: string): { readonly co
 function holdingTerm(acquired: string, sold: string): 'short' | 'long' {
   const a = Date.parse(`${acquired}T00:00:00Z`);
   const s = Date.parse(`${sold}T00:00:00Z`);
-  return s - a > 365 * 86_400_000 ? 'long' : 'short';
+  const dayMs = 86_400_000;
+  const longTermDays = 365;
+  return s - a > longTermDays * dayMs ? 'long' : 'short';
 }
 
 /** Result of running FIFO across imported activity. */
@@ -167,9 +169,10 @@ function applyTransferOrBuy(
   books: Map<string, MutableLot[]>,
   transfers: TransferLot[],
   row: WorkspaceActivity,
-  list: MutableLot[],
-  key: string,
+  slot: { readonly list: MutableLot[]; readonly key: string },
 ): boolean {
+  const list = slot.list;
+  const key = slot.key;
   if (isOutbound(row.action)) {
     const taken = takeFifo(list, qtyMicros(row.quantity), row.date);
     transfers.push({ symbol: row.symbol.toUpperCase(), qty: qtyMicros(row.quantity), costCents: taken.cost, dateAcquired: taken.acquired });
@@ -194,7 +197,7 @@ function applyActivityRow(
 ): void {
   const key = lotKey(row.accountId, row.symbol);
   const list = books.get(key) ?? [];
-  if (applyTransferOrBuy(books, transfers, row, list, key)) return;
+  if (applyTransferOrBuy(books, transfers, row, { list, key })) return;
   if (!isSell(row.action) || row.ira) return;
   const taken = takeFifo(list, qtyMicros(row.quantity), row.date);
   dispositions.push({

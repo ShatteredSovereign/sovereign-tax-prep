@@ -101,7 +101,7 @@ describe('handoff adapter and FIFO branches', () => {
     assert.equal(formBelongsToReturn('f7203', '1040'), false);
     assert.equal(formBelongsToReturn('f1065L', '1065'), true);
     assert.equal(formatImportStatus(3, 1, 'a.csv').includes('Rejected 1'), true);
-    assert.equal(hasImportSummary({ importedCount: 2 }), true);
+    assert.equal(hasImportSummary({ importedCount: 2, rejectedCount: 0 }), true);
     assert.equal(returnWorkspaceClientScript().includes('rw-import-csv'), true);
     assert.equal(missingImportFile(''), true);
     assert.equal(defaultFormForReturn('1065'), 'f1065');

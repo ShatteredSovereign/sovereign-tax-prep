@@ -6,179 +6,37 @@
 
 export type IrsCatalogLine = readonly [line: string, label: string];
 
+/** Parse `line|label` rows into an IRS catalog. */
+export function catalogFromText(text: string): IrsCatalogLine[] {
+  return text.split('\n').map((row) => {
+    const splitAt = row.indexOf('|');
+    return [row.slice(0, splitAt), row.slice(splitAt + 1)];
+  });
+}
+
+
 /** Form 1120-S page 1 income, deductions, and tax lines. */
-export const FORM_1120S_LINES: readonly IrsCatalogLine[] = [
-  ['1a', 'Gross receipts or sales'],
-  ['1b', 'Less returns and allowances'],
-  ['1c', 'Balance. Subtract line 1b from line 1a'],
-  ['2', 'Cost of goods sold (attach Form 1125-A)'],
-  ['3', 'Gross profit. Subtract line 2 from line 1c'],
-  ['4', 'Net gain (loss) from Form 4797, Part II'],
-  ['5', 'Other income (loss)'],
-  ['6', 'Total income (loss). Add lines 3 through 5'],
-  ['7', 'Compensation of officers'],
-  ['8', 'Salaries and wages (less employment credits)'],
-  ['9', 'Repairs and maintenance'],
-  ['10', 'Bad debts'],
-  ['11', 'Rents'],
-  ['12', 'Taxes and licenses'],
-  ['13', 'Interest'],
-  ['14', 'Depreciation from Form 4562 not claimed elsewhere'],
-  ['15', 'Depletion (do not deduct oil and gas depletion)'],
-  ['16', 'Advertising'],
-  ['17', 'Pension, profit-sharing, etc., plans'],
-  ['18', 'Employee benefit programs'],
-  ['19', 'Energy efficient commercial buildings deduction'],
-  ['20', 'Other deductions'],
-  ['21', 'Total deductions. Add lines 7 through 20'],
-  ['22', 'Ordinary business income (loss). Subtract line 21 from line 6'],
-  ['23a', 'Excess net passive income or LIFO recapture tax'],
-  ['23b', 'Tax from Schedule D (Form 1120-S)'],
-  ['23c', 'Add lines 23a and 23b'],
-  ['24a', 'Estimated tax payments and preceding-year overpayment credited'],
-  ['24b', 'Tax deposited with Form 7004'],
-  ['24c', 'Credit for federal tax paid on fuels'],
-  ['24d', 'Elective payment election amount from Form 3800'],
-  ['24z', 'Add lines 24a through 24d'],
-  ['25', 'Estimated tax penalty'],
-  ['26', 'Amount owed'],
-  ['27', 'Overpayment'],
-];
+const FORM_1120S_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1a|Gross receipts or sales\n1b|Less returns and allowances\n1c|Balance. Subtract line 1b from line 1a\n2|Cost of goods sold (attach Form 1125-A)\n3|Gross profit. Subtract line 2 from line 1c\n4|Net gain (loss) from Form 4797, Part II\n5|Other income (loss)\n6|Total income (loss). Add lines 3 through 5\n7|Compensation of officers\n8|Salaries and wages (less employment credits)\n9|Repairs and maintenance\n10|Bad debts\n11|Rents\n12|Taxes and licenses\n13|Interest\n14|Depreciation from Form 4562 not claimed elsewhere\n15|Depletion (do not deduct oil and gas depletion)');
+const FORM_1120S_LINES_B: readonly IrsCatalogLine[] = catalogFromText('16|Advertising\n17|Pension, profit-sharing, etc., plans\n18|Employee benefit programs\n19|Energy efficient commercial buildings deduction\n20|Other deductions\n21|Total deductions. Add lines 7 through 20\n22|Ordinary business income (loss). Subtract line 21 from line 6\n23a|Excess net passive income or LIFO recapture tax\n23b|Tax from Schedule D (Form 1120-S)\n23c|Add lines 23a and 23b\n24a|Estimated tax payments and preceding-year overpayment credited\n24b|Tax deposited with Form 7004\n24c|Credit for federal tax paid on fuels\n24d|Elective payment election amount from Form 3800\n24z|Add lines 24a through 24d\n25|Estimated tax penalty\n26|Amount owed\n27|Overpayment');
+export const FORM_1120S_LINES: readonly IrsCatalogLine[] = [...FORM_1120S_LINES_A, ...FORM_1120S_LINES_B];
 
 /** Form 1120-S Schedule K. */
-export const FORM_1120S_K_LINES: readonly IrsCatalogLine[] = [
-  ['1', 'Ordinary business income (loss) (page 1, line 22)'],
-  ['2', 'Net rental real estate income (loss)'],
-  ['3a', 'Other gross rental income (loss)'],
-  ['3b', 'Expenses from other rental activities'],
-  ['3c', 'Other net rental income (loss)'],
-  ['4', 'Interest income'],
-  ['5a', 'Ordinary dividends'],
-  ['5b', 'Qualified dividends'],
-  ['6', 'Royalties'],
-  ['7', 'Net short-term capital gain (loss)'],
-  ['8a', 'Net long-term capital gain (loss)'],
-  ['8b', 'Collectibles (28%) gain (loss)'],
-  ['8c', 'Unrecaptured section 1250 gain'],
-  ['9', 'Net section 1231 gain (loss)'],
-  ['10', 'Other income (loss)'],
-  ['11', 'Section 179 deduction'],
-  ['12a', 'Cash charitable contributions'],
-  ['12b', 'Noncash charitable contributions'],
-  ['12c', 'Investment interest expense'],
-  ['12d', 'Section 59(e)(2) expenditures'],
-  ['12e', 'Other deductions'],
-  ['13a', 'Low-income housing credit (section 42(j)(5))'],
-  ['13b', 'Low-income housing credit (other)'],
-  ['13c', 'Qualified rehabilitation expenditures'],
-  ['13d', 'Other rental real estate credits'],
-  ['13e', 'Other rental credits'],
-  ['13f', 'Biofuel producer credit'],
-  ['13g', 'Other credits'],
-  ['14a', 'Schedule K-2 attached'],
-  ['14b', 'Exception to filing Schedule K-2'],
-  ['15a', 'Post-1986 depreciation adjustment'],
-  ['15b', 'Adjusted gain or loss'],
-  ['15c', 'Depletion (other than oil and gas)'],
-  ['15d', 'Oil, gas, and geothermal properties — gross income'],
-  ['15e', 'Oil, gas, and geothermal properties — deductions'],
-  ['15f', 'Other AMT items'],
-  ['16a', 'Tax-exempt interest income'],
-  ['16b', 'Other tax-exempt income'],
-  ['16c', 'Nondeductible expenses'],
-  ['16d', 'Distributions'],
-  ['16e', 'Repayment of loans from shareholders'],
-  ['16f', 'Foreign taxes paid or accrued'],
-  ['17a', 'Investment income'],
-  ['17b', 'Investment expenses'],
-  ['17c', 'Dividend distributions paid from accumulated earnings and profits'],
-  ['17d', 'Other items and amounts'],
-  ['18', 'Income (loss) reconciliation'],
-];
+const FORM_1120S_K_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1|Ordinary business income (loss) (page 1, line 22)\n2|Net rental real estate income (loss)\n3a|Other gross rental income (loss)\n3b|Expenses from other rental activities\n3c|Other net rental income (loss)\n4|Interest income\n5a|Ordinary dividends\n5b|Qualified dividends\n6|Royalties\n7|Net short-term capital gain (loss)\n8a|Net long-term capital gain (loss)\n8b|Collectibles (28%) gain (loss)\n8c|Unrecaptured section 1250 gain\n9|Net section 1231 gain (loss)\n10|Other income (loss)\n11|Section 179 deduction\n12a|Cash charitable contributions\n12b|Noncash charitable contributions\n12c|Investment interest expense\n12d|Section 59(e)(2) expenditures\n12e|Other deductions\n13a|Low-income housing credit (section 42(j)(5))\n13b|Low-income housing credit (other)');
+const FORM_1120S_K_LINES_B: readonly IrsCatalogLine[] = catalogFromText('13c|Qualified rehabilitation expenditures\n13d|Other rental real estate credits\n13e|Other rental credits\n13f|Biofuel producer credit\n13g|Other credits\n14a|Schedule K-2 attached\n14b|Exception to filing Schedule K-2\n15a|Post-1986 depreciation adjustment\n15b|Adjusted gain or loss\n15c|Depletion (other than oil and gas)\n15d|Oil, gas, and geothermal properties — gross income\n15e|Oil, gas, and geothermal properties — deductions\n15f|Other AMT items\n16a|Tax-exempt interest income\n16b|Other tax-exempt income\n16c|Nondeductible expenses\n16d|Distributions\n16e|Repayment of loans from shareholders\n16f|Foreign taxes paid or accrued\n17a|Investment income\n17b|Investment expenses\n17c|Dividend distributions paid from accumulated earnings and profits\n17d|Other items and amounts\n18|Income (loss) reconciliation');
+export const FORM_1120S_K_LINES: readonly IrsCatalogLine[] = [...FORM_1120S_K_LINES_A, ...FORM_1120S_K_LINES_B];
 
 /** Form 1120-S Schedule L balance-sheet lines. */
-export const FORM_1120S_L_LINES: readonly IrsCatalogLine[] = [
-  ['1', 'Cash'],
-  ['2a', 'Trade notes and accounts receivable'],
-  ['2b', 'Less allowance for bad debts'],
-  ['3', 'Inventories'],
-  ['4', 'U.S. government obligations'],
-  ['5', 'Tax-exempt securities'],
-  ['6', 'Other current assets'],
-  ['7', 'Loans to shareholders'],
-  ['8', 'Mortgage and real estate loans'],
-  ['9', 'Other investments'],
-  ['10a', 'Buildings and other depreciable assets'],
-  ['10b', 'Less accumulated depreciation'],
-  ['11a', 'Depletable assets'],
-  ['11b', 'Less accumulated depletion'],
-  ['12', 'Land (net of any amortization)'],
-  ['13a', 'Intangible assets (amortizable only)'],
-  ['13b', 'Less accumulated amortization'],
-  ['14', 'Other assets'],
-  ['15', 'Total assets'],
-  ['16', 'Accounts payable'],
-  ['17', 'Mortgages, notes, bonds payable in less than 1 year'],
-  ['18', 'Other current liabilities'],
-  ['19', 'Loans from shareholders'],
-  ['20', 'Mortgages, notes, bonds payable in 1 year or more'],
-  ['21', 'Other liabilities'],
-  ['22', 'Capital stock'],
-  ['23', 'Additional paid-in capital'],
-  ['24', 'Retained earnings'],
-  ['25', 'Adjustments to shareholders’ equity'],
-  ['26', 'Less cost of treasury stock'],
-  ['27', 'Total liabilities and shareholders’ equity'],
-];
+const FORM_1120S_L_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1|Cash\n2a|Trade notes and accounts receivable\n2b|Less allowance for bad debts\n3|Inventories\n4|U.S. government obligations\n5|Tax-exempt securities\n6|Other current assets\n7|Loans to shareholders\n8|Mortgage and real estate loans\n9|Other investments\n10a|Buildings and other depreciable assets\n10b|Less accumulated depreciation\n11a|Depletable assets\n11b|Less accumulated depletion\n12|Land (net of any amortization)');
+const FORM_1120S_L_LINES_B: readonly IrsCatalogLine[] = catalogFromText('13a|Intangible assets (amortizable only)\n13b|Less accumulated amortization\n14|Other assets\n15|Total assets\n16|Accounts payable\n17|Mortgages, notes, bonds payable in less than 1 year\n18|Other current liabilities\n19|Loans from shareholders\n20|Mortgages, notes, bonds payable in 1 year or more\n21|Other liabilities\n22|Capital stock\n23|Additional paid-in capital\n24|Retained earnings\n25|Adjustments to shareholders’ equity\n26|Less cost of treasury stock\n27|Total liabilities and shareholders’ equity');
+export const FORM_1120S_L_LINES: readonly IrsCatalogLine[] = [...FORM_1120S_L_LINES_A, ...FORM_1120S_L_LINES_B];
 
 /** Form 1120-S Schedule M-1. */
-export const FORM_1120S_M1_LINES: readonly IrsCatalogLine[] = [
-  ['1', 'Net income (loss) per books'],
-  ['2', 'Income included on Schedule K not recorded on books this year'],
-  ['3', 'Expenses recorded on books this year not included on Schedule K'],
-  ['3a', 'Depreciation'],
-  ['3b', 'Travel and entertainment'],
-  ['4', 'Add lines 1 through 3'],
-  ['5', 'Income recorded on books this year not included on Schedule K'],
-  ['5a', 'Tax-exempt interest'],
-  ['6', 'Deductions included on Schedule K not charged against book income'],
-  ['6a', 'Depreciation'],
-  ['7', 'Add lines 5 and 6'],
-  ['8', 'Income (loss) (Schedule K, line 18). Subtract line 7 from line 4'],
-];
+export const FORM_1120S_M1_LINES: readonly IrsCatalogLine[] = catalogFromText('1|Net income (loss) per books\n2|Income included on Schedule K not recorded on books this year\n3|Expenses recorded on books this year not included on Schedule K\n3a|Depreciation\n3b|Travel and entertainment\n4|Add lines 1 through 3\n5|Income recorded on books this year not included on Schedule K\n5a|Tax-exempt interest\n6|Deductions included on Schedule K not charged against book income\n6a|Depreciation\n7|Add lines 5 and 6\n8|Income (loss) (Schedule K, line 18). Subtract line 7 from line 4');
 
 /** Form 1120-S Schedule M-2. */
-export const FORM_1120S_M2_LINES: readonly IrsCatalogLine[] = [
-  ['1', 'Balance at beginning of tax year'],
-  ['2', 'Ordinary income from page 1, line 22'],
-  ['3', 'Other additions'],
-  ['4', 'Loss from page 1, line 22'],
-  ['5', 'Other reductions'],
-  ['6', 'Combine lines 1 through 5'],
-  ['7', 'Distributions'],
-  ['8', 'Balance at end of tax year. Subtract line 7 from line 6'],
-];
+export const FORM_1120S_M2_LINES: readonly IrsCatalogLine[] = catalogFromText('1|Balance at beginning of tax year\n2|Ordinary income from page 1, line 22\n3|Other additions\n4|Loss from page 1, line 22\n5|Other reductions\n6|Combine lines 1 through 5\n7|Distributions\n8|Balance at end of tax year. Subtract line 7 from line 6');
 
 /** Schedule K-1 (Form 1120-S) boxes used on the shareholder statement. */
-export const FORM_1120S_K1_LINES: readonly IrsCatalogLine[] = [
-  ['1', 'Ordinary business income (loss)'],
-  ['2', 'Net rental real estate income (loss)'],
-  ['3', 'Other net rental income (loss)'],
-  ['4', 'Interest income'],
-  ['5a', 'Ordinary dividends'],
-  ['5b', 'Qualified dividends'],
-  ['6', 'Royalties'],
-  ['7', 'Net short-term capital gain (loss)'],
-  ['8a', 'Net long-term capital gain (loss)'],
-  ['8b', 'Collectibles (28%) gain (loss)'],
-  ['8c', 'Unrecaptured section 1250 gain'],
-  ['9', 'Net section 1231 gain (loss)'],
-  ['10', 'Other income (loss)'],
-  ['11', 'Section 179 deduction'],
-  ['12', 'Other deductions'],
-  ['13', 'Credits'],
-  ['14', 'Schedule K-3 attached / international items'],
-  ['15', 'Alternative minimum tax (AMT) items'],
-  ['16', 'Items affecting shareholder basis'],
-  ['17', 'Other information'],
-];
+const FORM_1120S_K1_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1|Ordinary business income (loss)\n2|Net rental real estate income (loss)\n3|Other net rental income (loss)\n4|Interest income\n5a|Ordinary dividends\n5b|Qualified dividends\n6|Royalties\n7|Net short-term capital gain (loss)\n8a|Net long-term capital gain (loss)\n8b|Collectibles (28%) gain (loss)');
+const FORM_1120S_K1_LINES_B: readonly IrsCatalogLine[] = catalogFromText('8c|Unrecaptured section 1250 gain\n9|Net section 1231 gain (loss)\n10|Other income (loss)\n11|Section 179 deduction\n12|Other deductions\n13|Credits\n14|Schedule K-3 attached / international items\n15|Alternative minimum tax (AMT) items\n16|Items affecting shareholder basis\n17|Other information');
+export const FORM_1120S_K1_LINES: readonly IrsCatalogLine[] = [...FORM_1120S_K1_LINES_A, ...FORM_1120S_K1_LINES_B];
