@@ -76,6 +76,13 @@ function cashTotals(properties: readonly ReturnType<typeof propertySummary>[]) {
   };
 }
 
+/** Include property assignments in the statement total once, even when some expense details are missing. */
+function rentalDraws(workspace: ReturnWorkspace) {
+  const total = workspace.individual.rentalDrawsTotalCents;
+  const assigned = sumCents(workspace.individual.scheduleEProperties.map(p => p.cashExpenses?.drawsCents ?? 0));
+  return { total, assigned, unassigned: total === undefined ? undefined : sumCents([total, -assigned]) };
+}
+
 /** Return a transient summary for a computed individual workspace. Never save calculated totals. */
 export function individualSummary(workspace: ReturnWorkspace) {
   if (workspace.form !== '1040') return undefined;
@@ -89,5 +96,5 @@ export function individualSummary(workspace: ReturnWorkspace) {
     business.grossReceiptsCents, -(business.returnsAndAllowancesCents ?? 0),
     -(business.costOfGoodsSoldCents ?? 0), -business.operatingExpensesCents,
   ]) : undefined;
-  return { register, properties, cashTotals: cashTotals(properties), beforeDepreciationCents, selfEmployedReview };
+  return { register, properties, rentalDraws: rentalDraws(workspace), cashTotals: cashTotals(properties), beforeDepreciationCents, selfEmployedReview };
 }

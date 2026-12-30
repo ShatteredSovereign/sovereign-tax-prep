@@ -10,9 +10,19 @@
 
 Zero-dependency TypeScript US federal (`1040`, `1120-S`, `1065`, `1120`) and 50-state tax preparation engine, CLI (`stax`), and local Web UI, built for **Node.js**, **Grok Build**, standalone local use, and bolting into `sovereign-accounting` via `sovereign.module.v1`.
 
+## Local practice records
+
+On the **Deadline Board**, add each engagement, assign staff and track missing documents. Enter the actual estimated tax and payments before previewing an extension. Record a filed extension separately after checking the original confirmation. Dates are estimates for the supported calendars. Check exceptions and relief manually. The board never submits an extension.
+
+**Form 8879 & E-Sign Packets** keeps a local history of documents and personal acknowledgements. Compare current text with the saved original and review each signer. The workstation does not collect PINs, independently establish identity or authorize filing. Legacy packets stay read-only. Keep the underlying records protected.
+
+Use **Compliance** to review separate disclosure and use documents, record evidence of paper consent, check a named scope or revoke consent for the same client. Verify the firm, client and year each time. Older records without a matching scope need further review. The panel works offline. Its decision cannot enforce what a separate sender does.
+
 ## Return workpapers
 
 **Return Setup & Tax Packet** saves the current return when starting another or importing a packet. Give each engagement a recognizable label. Reopen clients by name and tax year. After correcting an investment in the previous year, open the following saved year and review the proposed changes to carried lots, replacement basis and capital losses. The preview retains later entries. Conflicts, unrelated opening changes and older files without a verifiable opening history require manual review. A draft opened during that review withholds totals and binder export. The same review protects business openings, including assets, Schedule L, owner basis and retained earnings. A taxpayer correction can be applied when the original identity still matches the saved opening.
+
+For **Schedule E**, record the portfolio statement total including amounts assigned to individual properties. Review the unassigned difference separately from deductions. Blank amounts remain unknown. Select the specific property or Schedule C before adding assets to a return with rentals. Check the selection when continuing to another asset.
 
 In **Brokerage / crypto**, enter each opening USD balance and compare calculated cash to a statement when available. Keep retirement holdings with unknown cost separate from taxable basis. Unidentified deposits stay in suspense. Review each [Form 8960](https://www.irs.gov/instructions/i8960) adjustment and any active business exclusions. Record W-2 Boxes 5 and 6 to reconcile additional Medicare withholding. Figures remain estimates when supporting information is missing.
 

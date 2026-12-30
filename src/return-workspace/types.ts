@@ -147,6 +147,7 @@ export interface IndividualReturnPapers {
   readonly scheduleA?: ScheduleAInput;
   readonly scheduleC: readonly ScheduleCInput[];
   readonly scheduleEProperties: readonly ScheduleEPropertyInput[];
+  readonly rentalDrawsTotalCents?: Cents;
   readonly scheduleK1s?: readonly IndividualK1[];
   readonly qbiLossCarryforwardCents?: Cents;
   readonly form8582?: Form8582Input;

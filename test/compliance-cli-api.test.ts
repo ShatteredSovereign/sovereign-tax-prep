@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { runCli } from '../src/cli/main.ts';
 import { startLocalUiServer } from '../src/ui/server.ts';
+import { reviewDate } from '../src/compliance/consent/consent-review.ts';
 
 const dirs: string[] = [];
 function tmp(): string {
@@ -126,14 +127,24 @@ describe('compliance API and UI panel', () => {
       const denied = await post('/api/compliance/gate', gate);
       assert.equal(denied.status, 403);
       assert.equal(denied.json['reason'], 'no-consent');
-      assert.equal((await post('/api/compliance/consents/record', { input: signed })).status, 200);
+      const attemptedOverride = await post('/api/compliance/gate', { ...gate, containsTaxpayerReturnInfo: false });
+      assert.equal(attemptedOverride.status, 403);
+      const review = { firm: 'example', client: 'sample', year: '2025', category: 'form1040', action: 'check', provider: 'openai' };
+      const localReview = await post('/api/compliance/review', { ...review, provider: 'deterministic' });
+      assert.deepEqual(localReview.json['decision'], { allowed: true, reason: 'local-only' });
+      const onlineReview = await post('/api/compliance/review', review);
+      assert.equal(onlineReview.status, 403);
+      assert.deepEqual(onlineReview.json['decision'], { allowed: false, reason: 'no-consent' });
+      const today = reviewDate();
+      const current = { ...signed, recordedAt: today, signers: signed.signers.map(s => ({ ...s, signedDate: today, capturedAt: today })) };
+      assert.equal((await post('/api/compliance/consents/record', { input: current })).status, 200);
       const allowed = await post('/api/compliance/gate', gate);
       assert.equal(allowed.status, 200);
-      const status = await (await fetch(ui.url + '/api/compliance/consents?firmId=f1&clientId=c1&now=2026-06-01')).json() as { rows: Array<{ status: string; consentId: string }> };
+      const status = await (await fetch(ui.url + '/api/compliance/consents?firmId=f1&clientId=c1&now=' + today)).json() as { rows: Array<{ status: string; consentId: string }> };
       assert.equal(status.rows[0]?.status, 'Valid');
       const all = await (await fetch(ui.url + '/api/compliance/consents?firmId=f1')).json() as { rows: unknown[] };
       assert.equal(all.rows.length, 1);
-      const rev = await post('/api/compliance/consents/revoke', { firmId: 'f1', clientId: 'c1', consentId: status.rows[0]?.consentId, revokedAt: '2026-06-03' });
+      const rev = await post('/api/compliance/consents/revoke', { firmId: 'f1', clientId: 'c1', consentId: status.rows[0]?.consentId, revokedAt: today });
       assert.equal(rev.status, 200);
       assert.equal((await post('/api/compliance/engagement/accept', { firmId: 'f1', clientId: 'c1', documentId: 'd', signedDate: '2026-01-01' })).status, 200);
       const providers = await (await fetch(ui.url + '/api/compliance/providers')).json() as { providers: unknown[] };

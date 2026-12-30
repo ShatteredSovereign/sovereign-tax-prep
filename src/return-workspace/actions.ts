@@ -12,6 +12,7 @@ import {
   applyWorkspaceField,
   readText,
   upsertScheduleC,
+  saveRentalDraws,
   upsertScheduleEProperty,
 } from './edits.ts';
 import { applyOpeningRefresh, previewOpeningRefresh } from './opening-refresh.ts';
@@ -57,6 +58,7 @@ export {
   saveSupportAmounts,
   summarizeActivityImport,
   upsertScheduleC,
+  saveRentalDraws,
   upsertScheduleEProperty,
   workspaceReview,
 };

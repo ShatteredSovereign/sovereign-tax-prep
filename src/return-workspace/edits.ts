@@ -171,7 +171,23 @@ function dayCount(value: unknown) {
   fail('INVALID_INPUT', 'Enter days and stays as whole numbers.');
 }
 
+/** Net owner transfers are memo amounts. Personal-use costs are reconciled independently. */
+function rentalDraws(value: unknown) {
+  if (value === undefined || (typeof value === 'string' && !value.trim())) return undefined;
+  if (value === null || (typeof value === 'string' && !/\d/.test(value))) fail('INVALID_INPUT', 'Enter a draw amount, zero, or leave it blank.');
+  return parseDollarAmountToCents(value, 'owner draws and personal charges');
+}
+
+/** Save the inclusive annual statement amount without applying it to rental expenses. */
+export function saveRentalDraws(workspace: ReturnWorkspace, body: { readonly total?: unknown }): ReturnWorkspace {
+  if (workspace.form !== '1040' || typeof body['total'] !== 'string') fail('INVALID_INPUT', 'Enter the total on Schedule E.');
+  const rentalDrawsTotalCents = rentalDraws(body['total']);
+  const individual = { ...workspace.individual, rentalDrawsTotalCents };
+  return stamp({ ...workspace, individual }, 'edit', 'Schedule E portfolio draws');
+}
+
 function propertyAmounts(input: PropertyInput, year: number): ScheduleEPropertyInput {
+  const draws = rentalDraws(input.draws);
   const usage = { rentalDays: dayCount(input.rentalDays) ?? 0, personalDays: dayCount(input.personalDays) ?? 0, stayCount: dayCount(input.stayCount) };
   validateRentalUse(usage, year);
   const manualDepreciationCents = parseDollarAmountToCents(input.depreciation, 'depreciation');
@@ -180,7 +196,7 @@ function propertyAmounts(input: PropertyInput, year: number): ScheduleEPropertyI
     mortgageInterestCents: parseDollarAmountToCents(input.mortgageInterest, 'mortgage interest'),
     taxesInsuranceCents: parseDollarAmountToCents(input.taxesInsurance, 'taxes and insurance'),
     directCents: parseDollarAmountToCents(input.directExpenses, 'rental-only expenses'),
-    drawsCents: parseDollarAmountToCents(input.draws, 'draws and personal charges'),
+    drawsCents: draws ?? 0, drawsEntered: draws !== undefined,
   };
   const cash = allocateRentalCash(cashExpenses, usage);
   return {

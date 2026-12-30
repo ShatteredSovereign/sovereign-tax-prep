@@ -47,13 +47,22 @@ function normalizeSigners(signers: unknown): ConsentSigner[] {
   });
 }
 
-/** Record a signed consent and return the ledger entry. */
-export function recordSignedConsent(dataDir: string, input: RecordSignedConsentInput): LedgerEntry {
-  assertSafeComplianceInput(input);
-  const generated: GeneratedConsent = generate7216Consent(input.consent, 'markdown');
-  const displayedText = input.displayedText ?? generated.canonicalText;
+/** Only the paper-review workflow supplies a verified preview and a current ledger version. */
+interface PaperReview { readonly scope: string; readonly head: string }
+
+function shownTerms(input: RecordSignedConsentInput, review?: PaperReview) {
+  const generated: GeneratedConsent = generate7216Consent(input.consent, review ? 'text' : 'markdown');
+  const expected = String(generated.content);
+  const displayedText = input.displayedText ?? expected;
   if (typeof displayedText !== 'string' || displayedText.length === 0) fail('INVALID_INPUT', 'displayedText must be non-empty text');
   if (displayedText.length > MAX_DISPLAYED_TEXT_LENGTH) fail('INVALID_INPUT', 'displayedText exceeds 1 MiB');
+  return { generated, displayedText, expected };
+}
+
+/** Record a signed consent and return the ledger entry. */
+export function recordSignedConsent(dataDir: string, input: RecordSignedConsentInput, review?: PaperReview): LedgerEntry {
+  assertSafeComplianceInput(input);
+  const { generated, displayedText, expected } = shownTerms(input, review);
   const signers = normalizeSigners(input.signers);
   const c = input.consent;
   const record: Consent7216Record = {
@@ -69,6 +78,9 @@ export function recordSignedConsent(dataDir: string, input: RecordSignedConsentI
     documentId: generated.documentId,
     templateVersion: generated.templateVersion,
     displayedTextSha256: displayedTextHash(displayedText),
+    expectedTextSha256: displayedTextHash(expected),
+    selectionItemIds: generated.selectionItemIds,
+    reviewScope: review?.scope,
     mandatoryVariant: generated.mandatoryVariant,
     medium: c.medium,
     signers,
@@ -84,11 +96,11 @@ export function recordSignedConsent(dataDir: string, input: RecordSignedConsentI
     offshoreSafeguardAttested: c.offshoreSafeguardAttested === true,
     recordedAt: requireText(input.recordedAt, 'recordedAt', MAX_TIMESTAMP_LENGTH),
   };
-  return appendLedgerEntry(dataDir, record, displayedText);
+  return appendLedgerEntry(dataDir, record, displayedText, review?.head);
 }
 
 /** Append a revocation for a recorded consent. */
-export function revokeConsent(dataDir: string, input: { firmId: string; clientId: string; consentId: string; revokedAt: string; reason?: string }): LedgerEntry {
+export function revokeConsent(dataDir: string, input: { firmId: string; clientId: string; consentId: string; revokedAt: string; reason?: string }, head?: string): LedgerEntry {
   assertSafeComplianceInput(input);
   const revocation: ConsentRevocation = {
     schema: 'sovereign.consent-7216-revocation.v1',
@@ -98,10 +110,12 @@ export function revokeConsent(dataDir: string, input: { firmId: string; clientId
     revokedAt: requireText(input.revokedAt, 'revokedAt', MAX_TIMESTAMP_LENGTH),
     reason: typeof input.reason === 'string' ? input.reason.slice(0, 1000) : '',
   };
-  const exists = loadLedger(dataDir).entries.some((e) => e.payload.schema === 'sovereign.consent-7216.v1'
-    && (e.payload).consentId === revocation.consentId);
-  if (!exists) fail('INVALID_INPUT', `No recorded consent with id ${revocation.consentId}`);
-  return appendLedgerEntry(dataDir, revocation);
+  const matches = loadLedger(dataDir).entries.map(e => e.payload).filter(p =>
+    p.schema !== 'sovereign.engagement-acceptance.v1' && p.firmId === revocation.firmId &&
+    p.clientId === revocation.clientId && p.consentId === revocation.consentId);
+  if (!matches.some(p => p.schema === 'sovereign.consent-7216.v1')) fail('INVALID_INPUT', 'No recorded consent for this client and firm.');
+  if (matches.some(p => p.schema === 'sovereign.consent-7216-revocation.v1')) fail('INVALID_INPUT', 'This consent was already revoked.');
+  return appendLedgerEntry(dataDir, revocation, undefined, head);
 }
 
 /** Record an engagement-letter acceptance (tracking only; never a section 7216 consent). */

@@ -8,6 +8,11 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Manage local deadline engagements, document requests and estimated extension balances. Track historical extensions separately from saved drafts.
+- Compare local packets to their saved text. Show signer status separately from filing authorization and withhold sensitive fields from the board.
+- Preview disclosure and use documents, record existing paper consent evidence, check recipient and purpose, and revoke by client.
+- Reconcile portfolio draws against property amounts, retain the selected rental for repeated asset entry and distinguish unknown draws from a confirmed zero.
+
 - Save S corporation and partnership identity separately from individual taxpayer details. Flag incomplete balance sheets, missing officer support and unresolved partner allocations.
 - Track equipment sale corrections and section 1231 loss history. Require support for the holding period and preserve an audit history when restoring an asset.
 - Edit dated workpaper rows in the selected return, form and owner. Keep earlier years read-only and retire proposals when the underlying wage box changes.

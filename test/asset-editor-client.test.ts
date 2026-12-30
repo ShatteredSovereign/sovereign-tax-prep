@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Script } from 'node:vm';
 import { ASSET_CLIENT } from '../src/ui/asset-client.ts';
 import { renderIrsBusinessAndInvestmentHtml } from '../src/ui/irs-form-business-html.ts';
-import { addAsset, addDisposition, emptyReturnWorkspace, workspaceReview } from '../src/return-workspace/actions.ts';
+import { addAsset, addDisposition, emptyReturnWorkspace, upsertScheduleEProperty, workspaceReview } from '../src/return-workspace/actions.ts';
 import { formatCentsAsDollars } from '../src/core/dollars-parse.ts';
 
 class Field {
@@ -21,7 +21,7 @@ class Field {
   replaceChildren(option: {value: string}) { this.options = [option.value]; }
 }
 
-function editor() {
+function editor(initial = emptyReturnWorkspace('1065', 2025)) {
   const fields = new Map(Array.from(renderIrsBusinessAndInvestmentHtml().matchAll(/id="(rw-[^"]+)"/g), match => [match[1], new Field()]));
   function get(id: string) {
     const field = fields.get(id);
@@ -29,9 +29,9 @@ function editor() {
     return field;
   }
   const handlers = new Map<string, () => void>();
-  let ws = emptyReturnWorkspace('1065', 2025);
+  let ws = initial;
   const context = {
-    document: { getElementById: get }, window: { confirm: () => true },
+    document: { getElementById: get, querySelectorAll: () => [] }, window: { confirm: () => true },
     Option: class { constructor(_label: string, value: string) { this.value = value; } value: string; },
     rwBind: (key: string, callback: () => void) => handlers.set(key, callback),
     rwVal: (id: string) => get(id).value, rwChecked: (id: string) => get(id).checked,
@@ -63,8 +63,35 @@ function editor() {
     field.value = value;
     field.onchange();
   }
-  return { get, select, click, workspace: () => ws };
+  return { get, select, click, render, workspace: () => ws };
 }
+
+it('requires an activity, preserves the selected rental for another asset and resets on a return change', async () => {
+  const rental = {propertyAddress:'C', rents:'900', expenses:'50', passive:true};
+  const initial = upsertScheduleEProperty(emptyReturnWorkspace('1040', 2025), rental);
+  const { get, select, click, workspace, render } = editor(initial);
+  const property = get('rw-a-property');
+  assert.equal(property.value, '');
+  await click('rw-add-asset');
+  assert.match(get('rw-a-error').textContent, /Choose Schedule C or the rental/);
+  assert.equal(workspace().assets.length, 0);
+  select('rw-a-property', 'E:C');
+  get('rw-a-desc').value = 'Bookcase';
+  get('rw-a-cost').value = '100';
+  get('rw-a-acquired').value = get('rw-a-date').value = '2025-05-19';
+  get('rw-a-life').value = '5';
+  await click('rw-add-asset');
+  assert.equal(workspace().assets[0]?.propertyId, 'C');
+  assert.equal(workspace().assets[0]?.activity, 'schedule-e');
+  assert.equal(property.value, 'E:C');
+  assert.equal(get('rw-a-desc').value, '');
+  assert.doesNotMatch(get('rw-asset-list').innerHTML, /asset-1/);
+  select('rw-a-property', 'C');
+  select('rw-a-edit', 'asset-1');
+  assert.equal(property.value, 'E:C');
+  render(workspaceReview({ ...initial, returnId: 'other' }, true));
+  assert.equal(property.value, '');
+});
 
 it('reopens saved amounts, disables repeated clicks, corrects the same asset and removes it', async () => {
   const { get, select, click, workspace } = editor();

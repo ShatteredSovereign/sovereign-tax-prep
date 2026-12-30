@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { Script } from 'node:vm';
 import { formatCentsAsDollars } from '../src/core/dollars-parse.ts';
 import {
-  addAsset, emptyReturnWorkspace, individualSummary, rollForwardWorkspace, saveSupportAmounts,
+  addAsset, emptyReturnWorkspace, individualSummary, rollForwardWorkspace, saveRentalDraws, saveSupportAmounts,
   upsertScheduleC, upsertScheduleEProperty,
 } from '../src/return-workspace/actions.ts';
 import { buildLiveGovernmentFormWorkstation } from '../src/return-workspace/live-workstation.ts';
@@ -67,6 +67,40 @@ function controls() {
 }
 
 describe('individual expense workpapers', () => {
+  it('separates a portfolio statement from property allocations, including unknown and explicit zero', () => {
+    const ws = rentals();
+    const withTotal = saveRentalDraws(ws, {total:'$90.16'});
+    assert.deepEqual(individualSummary(withTotal)?.rentalDraws, { total:9016, assigned:5000, unassigned:4016 });
+    assert.deepEqual(amounts(withTotal), amounts(ws));
+    const { get, paint } = controls();
+    paint(withTotal, true);
+    assert.equal(get('rw-e-total').value, '90.16');
+    const summary = () => get('rw-e-summary').innerHTML;
+    assert.match(summary(), /Unassigned to a property.*\$40\.16/);
+    assert.match(summary(), /South.*Owner draws and personal charges<\/span><strong>Not entered/);
+    const southZero = upsertScheduleEProperty(withTotal, { ...south, draws:'0' });
+    paint(southZero, true);
+    assert.match(summary(), /South.*Owner draws and personal charges<\/span><strong>\$0\.00/);
+    paint(saveRentalDraws(southZero, {total:'41'}), true);
+    assert.match(summary(), /Difference to review.*\$-9\.00/);
+    paint(saveRentalDraws(withTotal, {total:''}), true);
+    assert.match(summary(), /Statement total<\/span><strong>Not entered/);
+    const next = rollForwardWorkspace(withTotal);
+    paint(next, true);
+    assert.equal(get('rw-e-total').value, '');
+    assert.deepEqual(individualSummary(next)?.rentalDraws, {total:undefined, assigned:0, unassigned:undefined});
+  });
+
+  it('rejects malformed draw amounts without modifying a previous statement', () => {
+    const ws = saveRentalDraws(rentals(), {total:'250'});
+    for (const total of [null, undefined, false, {}, '$', '-', '5.123', '2,00', '8'.repeat(400)]) {
+      assert.throws(() => saveRentalDraws(ws, {total}));
+      if (total !== undefined) assert.throws(() => upsertScheduleEProperty(ws, {...north, draws:total}));
+    }
+    assert.equal(ws.individual.rentalDrawsTotalCents, 25000);
+    assert.throws(() => saveRentalDraws(emptyReturnWorkspace('1065', 2025), {total:'1'}));
+  });
+
   it('keeps all cash categories, excludes draws, estimates and register-only assets from expense', () => {
     const entered = upsertScheduleC(start, shop);
     const ws = addAsset(entered, { ...machine, deferDepreciation: true });

@@ -145,9 +145,11 @@ describe('Consent7216Gate adversarial cases A1-A26', () => {
   it('A11 OpenRouter routed to an unnamed downstream provider is denied', () => {
     const d = tmp();
     recordSignedConsent(d, signed({}, { recipients: ['OpenRouter, Inc.', 'Meta Platforms, Inc.'] }));
-    assert.equal(reason(d, { provider: 'openrouter', downstreamRecipients: ['Meta Platforms, Inc.'] }), 'valid-consent');
-    assert.equal(reason(d, { provider: 'openrouter', downstreamRecipients: ['Mistral AI'] }), 'recipient-not-covered');
-    assert.equal(reason(d, { provider: 'openrouter', downstreamRecipients: 'x' as unknown as string[] }), 'recipient-not-covered');
+    const router = { provider: 'openrouter', endpointHost: 'openrouter.ai' };
+    assert.equal(reason(d, { ...router, downstreamRecipients: ['Meta Platforms, Inc.'] }), 'valid-consent');
+    assert.equal(reason(d, { ...router, downstreamRecipients: ['Mistral AI'] }), 'recipient-not-covered');
+    assert.equal(reason(d, { ...router, downstreamRecipients: 'x' as unknown as string[] }), 'recipient-not-covered');
+    assert.equal(reason(d, { provider: 'openrouter', downstreamRecipients: ['Meta Platforms, Inc.'] }), 'recipient-not-covered');
   });
   it('A12 stored consent text edited after signing is denied as altered', () => {
     const d = tmp();
@@ -304,8 +306,29 @@ describe('Consent7216Gate edge cases, prototype pollution, and status', () => {
   it('OpenRouter call that omits its downstream provider is denied (FM-C5)', () => {
     const d = tmp();
     recordSignedConsent(d, signed({}, { recipients: ['OpenRouter, Inc.', 'Meta Platforms, Inc.'] }));
-    assert.equal(reason(d, { provider: 'openrouter' }), 'recipient-not-covered');
-    assert.equal(reason(d, { provider: 'openrouter', downstreamRecipients: [] }), 'recipient-not-covered');
+    assert.equal(reason(d, { provider: 'openrouter', endpointHost: 'openrouter.ai' }), 'recipient-not-covered');
+    assert.equal(reason(d, { provider: 'openrouter', endpointHost: 'openrouter.ai', downstreamRecipients: [] }), 'recipient-not-covered');
+  });
+  it('checks actual choices for both spouses and rejects substituted terms even when mandatory paragraphs remain', () => {
+    const source = signed().signers[0]!;
+    const joint = tmp();
+    recordSignedConsent(joint, signed({ signers: [
+      source, { ...source, role: 'spouse', name: 'Taylor Doe', affirmativeSelections: [] },
+    ] }, { spouseName: 'Taylor Doe' }));
+    assert.equal(reason(joint), 'not-affirmative');
+    const alternate = tmp();
+    recordSignedConsent(alternate, signed({}, { selections: [{ itemId: 'review', label: 'Review wage totals' }] }));
+    assert.equal(reason(alternate), 'not-affirmative');
+    const substituted = tmp();
+    const displayedText = generate7216Consent(consentInput({ recipients: ['Other Processor'] })).canonicalText;
+    recordSignedConsent(substituted, signed({ displayedText }));
+    assert.equal(reason(substituted), 'altered-consent-text');
+    const genuine = tmp();
+    recordSignedConsent(genuine, signed());
+    assert.equal(reason(genuine, { endpointHost: 'other.example.invalid' }), 'recipient-not-covered');
+    assert.equal(reason(genuine, { now: '2026-02-30' }), 'invalid-request');
+    assert.equal(reason(genuine, { now: '2026-01-09' }), 'future-signature');
+    assert.equal(reason(genuine, { taxpayerKind: 'entity' }), 'wrong-taxpayer-kind');
   });
   it('picks a valid consent when an earlier one is expired', () => {
     const d = tmp();
@@ -321,7 +344,9 @@ describe('Consent7216Gate edge cases, prototype pollution, and status', () => {
     revokeConsent(d, { firmId: 'f1', clientId: 'c1', consentId: (e.payload as Consent7216Record).consentId, revokedAt: '2026-05-01' });
     const s = listConsentStatus(d, 'f1', undefined, '2026-06-01');
     assert.deepEqual(s.rows.map((r) => r.status), ['Revoked', 'Expiring within 30 days', 'Expired']);
-    assert.equal(listConsentStatus(d, 'f1', 'c2', '2026-01-01').rows[0]?.status, 'Valid');
+    assert.equal(listConsentStatus(d, 'f1', 'c2', '2026-01-01').rows[0]?.status, 'Review required');
+    assert.equal(listConsentStatus(d, 'f1', 'c2', '2026-01-10').rows[0]?.status, 'Valid');
+    assert.equal(listConsentStatus(d, 'f1', 'c2', '2026-06-21').rows[0]?.status, 'Expired');
     assert.equal(listConsentStatus(d, 'other-firm', undefined, '2026-06-01').rows.length, 0);
     writeFileSync(ledgerFile(d), 'garbage\n');
     assert.equal(listConsentStatus(d, 'f1', undefined, '2026-06-01').integrityOk, false);

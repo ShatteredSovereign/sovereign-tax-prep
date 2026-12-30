@@ -159,6 +159,8 @@ export interface ScheduleEPropertyInput {
     readonly taxesInsuranceCents: Cents;
     readonly sharedCents: Cents;
     readonly directCents: Cents;
+    /** Older zeroes may have come from a blank input. Only explicit entries confirm zero. */
+    readonly drawsEntered?: boolean;
     readonly drawsCents: Cents;
   };
   readonly propertyAddress: string;

@@ -1,9 +1,10 @@
 /**
  * Zero-dependency browser script for Sovereign Tax Prep Flagship UI:
  * Dark Obsidian / Crisp Paper-Light theme (localStorage), Ctrl+K Quick Jump,
- * Deadline Board filters, 1-click Extension Draft preview, Form 8879 E-Sign filter,
+ * Deadline Board filters, extension estimates, Form 8879 E-Sign filter,
  * Quick Compute, Terms gate, and Replayable Onboarding Tutorial.
  */
+import { WORKSPACE_SCRIPT } from './workspace-views.ts';
 import type { TaxPrepTutorialStep } from './brand.ts';
 import { WORKSHEETS_CLIENT_SCRIPT } from './worksheet-panel.ts';
 import { ENTITY_PROFILE_CLIENT_SCRIPT } from './entity-profile-panel.ts';
@@ -207,27 +208,6 @@ const TABS_AND_FILTERS_JS = `
   document.querySelectorAll('.tab').forEach(function (b) {
     b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab') || 'deadlines'); });
   });
-  function applyBoardFilters() {
-    var risk = (document.getElementById('filter-risk') || {}).value || 'all';
-    var rtype = (document.getElementById('filter-type') || {}).value || 'all';
-    var stage = (document.getElementById('filter-stage') || {}).value || 'all';
-    var partner = (document.getElementById('filter-partner') || {}).value || 'all';
-    document.querySelectorAll('#board-tbody tr[data-risk]').forEach(function (tr) {
-      var okRisk = risk === 'all' || tr.getAttribute('data-risk') === risk;
-      var okType = rtype === 'all' || tr.getAttribute('data-type') === rtype;
-      var okStage = stage === 'all' || tr.getAttribute('data-stage') === stage;
-      var okPartner = partner === 'all' || tr.getAttribute('data-partner') === partner || tr.getAttribute('data-reviewer') === partner;
-      tr.classList.toggle('hidden', !(okRisk && okType && okStage && okPartner));
-    });
-    document.querySelectorAll('#partner-review-queue .review-item').forEach(function (el) {
-      var okP = partner === 'all' || el.getAttribute('data-partner') === partner || el.getAttribute('data-reviewer') === partner;
-      el.classList.toggle('hidden', !okP);
-    });
-  }
-  ['filter-risk', 'filter-type', 'filter-stage', 'filter-partner'].forEach(function (id) {
-    var el = document.getElementById(id);
-    if (el) el.addEventListener('change', applyBoardFilters);
-  });
   var whatsNewDismiss = document.getElementById('whats-new-dismiss');
   if (whatsNewDismiss) {
     whatsNewDismiss.addEventListener('click', function () {
@@ -239,48 +219,9 @@ const TABS_AND_FILTERS_JS = `
         .catch(function () {});
     });
   }
-  var esignFilter = document.getElementById('filter-esign-status');
-  if (esignFilter) {
-    esignFilter.addEventListener('change', function () {
-      var want = esignFilter.value || 'all';
-      document.querySelectorAll('#esign-list .esign-card').forEach(function (card) {
-        card.classList.toggle('hidden', want !== 'all' && card.getAttribute('data-status') !== want);
-      });
-    });
-  }
 `;
 
-const EXTENSION_AND_COMPUTE_JS = `
-  var extModal = document.getElementById('ext-modal');
-  var extBody = document.getElementById('ext-body');
-  function closeExtModal() { if (extModal) extModal.classList.remove('open'); }
-  if (extModal) extModal.addEventListener('click', function (e) { if (e.target === extModal) closeExtModal(); });
-  document.addEventListener('click', async function (e) {
-    var btn = e.target && e.target.closest ? e.target.closest('.ext-draft-btn') : null;
-    if (!btn || !extModal || !extBody) return;
-    var payload = {
-      clientName: btn.getAttribute('data-client') || 'Client',
-      returnType: btn.getAttribute('data-type') || '1040',
-      taxYear: Number(btn.getAttribute('data-year') || 2025),
-      estimatedTaxLiabilityDollars: 18500,
-      paymentsToDateDollars: 14000,
-      includeLouisiana: btn.getAttribute('data-type') === '1040'
-    };
-    var res = await fetch('/api/deadlines/extension-draft', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload)
-    });
-    var data = await res.json();
-    var drafts = Array.isArray(data.drafts) ? data.drafts : [];
-    extBody.innerHTML = drafts.map(function (d) {
-      var notices = (d.notices || []).map(function (n) { return '<div class="notice">' + esc(n) + '</div>'; }).join('');
-      return '<div class="item"><div class="item-head"><strong>Form ' + esc(d.form) + ' (' + esc(d.jurisdiction) + ' · ' + esc(d.returnType) + ')</strong><span class="pill pill-gold">TY ' + esc(d.taxYear) + ' · DRAFT</span></div>'
-        + '<div class="mono">Client: ' + esc(d.clientName) + '</div>'
-        + '<div class="mono">Original Due: ' + esc(d.originalDueDate) + ' · Extended Due: ' + esc(d.extendedDueDate) + ' · Payment Due: ' + esc(d.paymentDueDate) + '</div>'
-        + '<div class="mono">Est. Liability: ' + fmtUsd(d.estimatedTaxLiabilityCents) + ' · Payments: ' + fmtUsd(d.paymentsToDateCents) + ' · Balance Due: ' + fmtUsd(d.balanceDueWithExtensionCents) + '</div>'
-        + notices + '</div>';
-    }).join('') || '<div class="mono">Unable to generate extension draft.</div>';
-    extModal.classList.add('open');
-  });
+const COMPUTE_AND_TERMS_JS = `
   var computeBtn = document.getElementById('compute-btn');
   if (computeBtn) {
     computeBtn.addEventListener('click', async function () {
@@ -297,32 +238,6 @@ const EXTENSION_AND_COMPUTE_JS = `
         })
       });
       renderComputeSummary(await res.json());
-    });
-  }
-  function localCalendarDate() {
-    var now = new Date();
-    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
-  }
-  var cmpBtn = document.getElementById('cmpGateBtn');
-  if (cmpBtn) {
-    cmpBtn.addEventListener('click', async function () {
-      var out = document.getElementById('cmp-out');
-      try {
-      var res = await fetch('/api/compliance/gate', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          firmId: (document.getElementById('cmp-firm') || {}).value || 'firm-1',
-          clientId: (document.getElementById('cmp-client') || {}).value || 'client-1',
-          providerId: (document.getElementById('cmp-provider') || {}).value || 'openai',
-          purpose: 'disclosure',
-          now: localCalendarDate()
-        })
-      });
-      var data = await res.json();
-      if (out) out.textContent = (res.ok || (data && typeof data.allowed === 'boolean')) ? JSON.stringify(data, null, 2) : 'The consent check could not be completed. Do not share client information until the check succeeds.';
-      } catch (_) {
-        if (out) out.textContent = 'The consent check could not be completed. Do not share client information until the check succeeds.';
-      }
     });
   }
   var termsBtn = document.getElementById('terms-accept-btn');
@@ -429,7 +344,7 @@ const PALETTE_AND_TUTORIAL_JS = `
   if (tutModal) tutModal.addEventListener('click', function (e) { if (e.target === tutModal) closeTutorial(); });
   document.addEventListener('keydown', function (e) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
-    if (e.key === 'Escape') { closePalette(); closeTutorial(); closeExtModal(); }
+    if (e.key === 'Escape') { closePalette(); closeTutorial(); }
   });
 `;
 
@@ -441,7 +356,8 @@ export function renderClientScript(steps: readonly TaxPrepTutorialStep[]): strin
     `  var tutorialSteps = ${stepsJson};`,
     CORE_HELPERS_JS,
     TABS_AND_FILTERS_JS,
-    EXTENSION_AND_COMPUTE_JS,
+    WORKSPACE_SCRIPT,
+    COMPUTE_AND_TERMS_JS,
     PALETTE_AND_TUTORIAL_JS,
     WORKSHEETS_CLIENT_SCRIPT,
     GOVERNMENT_FORM_CLIENT_SCRIPT,

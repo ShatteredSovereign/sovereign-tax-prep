@@ -58,15 +58,17 @@ export const ASSET_CLIENT = `
   function rwAssetPicker(picker, rows, key, fresh) {
     var selected = picker.value;
     picker.replaceChildren(new Option(fresh, ''));
-    rows.forEach(function (row) {
-      picker.add(new Option(row.description + ' · ' + (row.dateSold || row.placedInService) +
-        ' · ' + gfMoney(row.costCents) + ' · ' + row[key], row[key]));
+    rows.forEach(function (row, index) {
+      var detail = row.propertyId ? ' · ' + row.propertyId : '';
+      picker.add(new Option((index + 1) + '. ' + row.description + detail + ' · ' + (row.dateSold || row.placedInService) +
+        ' · ' + gfMoney(row.costCents), row[key]));
     });
     picker.value = rows.some(function (row) { return row[key] === selected; }) ? selected : '';
   }
   function rwLoadAsset(item) {
     var a = item || {};
-    rwAssetField('a-property').value = a.propertyId || '';
+    var picker = rwAssetField('a-property');
+    if (item) picker.value = a.propertyId ? 'E:' + a.propertyId : 'C';
     rwAssetField('a-acquired').value = a.acquisitionDate || '';
     rwAssetField('a-date').value = a.placedInService || '';
     rwAssetField('a-desc').value = a.description || '';
@@ -130,17 +132,28 @@ export const ASSET_CLIENT = `
       field.value = !form.hidden && row ? rwContractDollars(row.amountCents) : '';
     }
   }
+  function rwActivityChoices(picker, ws) {
+    var scope = [ws.returnId || 'original', ws.form, ws.taxYear].join('/');
+    var previous = picker.returnScope === scope ? picker.value : '';
+    picker.returnScope = scope;
+    var rentals = ws.form === '1040' ? ws.individual.scheduleEProperties : [];
+    var general = new Option(ws.form === '1040' ? 'Schedule C' : 'Business', 'C');
+    if (!rentals.length) { picker.hasRentalChoice = false; picker.replaceChildren(general); picker.value = 'C'; return; }
+    picker.replaceChildren(new Option('Choose activity or property', ''));
+    picker.add(general);
+    rentals.forEach(function (p) {
+      picker.add(new Option('Schedule E · ' + p.propertyAddress, 'E:' + p.propertyAddress));
+    });
+    var retained = rentals.some(function (p) { return 'E:' + p.propertyAddress === previous; });
+    picker.value = retained || (previous === 'C' && picker.hasRentalChoice) ? previous : '';
+    picker.hasRentalChoice = true;
+  }
   function rwAssetOptions(ws) {
     var property = rwAssetField('a-property');
     var editor = rwAssetField('a-edit');
     var sales = rwAssetField('d-edit');
     if (!property || !editor || !sales) return;
-    var previous = property.value;
-    property.replaceChildren(new Option(ws.form === '1040' ? 'Schedule C' : 'Business', ''));
-    if (ws.form === '1040') ws.individual.scheduleEProperties.forEach(function (p) {
-      property.add(new Option('Schedule E · ' + p.propertyAddress, p.propertyAddress));
-    });
-    property.value = previous;
+    rwActivityChoices(property, ws);
     var opening = new Set(((ws.businessOpening || {}).assets || []).map(function (a) { return a.assetId; }));
     var editable = ws.assets.filter(function (a) { return a.originalMidQuarter == null && !opening.has(a.assetId); });
     rwAssetPicker(editor, editable, 'assetId', 'New asset');
@@ -160,7 +173,7 @@ export const ASSET_CLIENT = `
     var details = new Map((ws.businessRegister || []).map(function (r) { return [r.assetId, r]; }));
     rwAssetField('asset-list').innerHTML = ws.assets.map(function (a) {
       var kind = a.disposed ? 'Sold' : a.deferDepreciation ? 'Register only' : a.propertyId || (ws.form === '1040' ? 'Schedule C' : 'Business');
-      var out = '<div class="sum-row"><span>' + esc(a.description + ' · ' + kind + ' · ' + a.assetId) +
+      var out = '<div class="sum-row"><span>' + esc(a.description + ' · ' + kind) +
         '</span><strong>' + gfMoney(a.costCents) + '</strong></div>';
       var info = details.get(a.assetId);
       var label = 'Acquired ' + (a.acquisitionDate || 'unknown') + ' · Service ' + a.placedInService + ' · ' + a.recoveryYears + ' years';
@@ -250,10 +263,13 @@ export const ASSET_CLIENT = `
       rwPostRegister({action:'section-1231', losses:losses}, '1231','save-1231');
     });
     rwBind('rw-add-asset', function () {
+      var choice = rwVal('rw-a-property');
+      if (!choice) { rwError('rw-a-error', 'Choose Schedule C or the rental property before saving this asset.'); return; }
+      var address = choice.startsWith('E:') ? choice.slice(2) : '';
       rwPostRegister({ action:'asset', editAsset:rwVal('rw-a-edit'), description:rwVal('rw-a-desc'),
         placedInService:rwVal('rw-a-date'), cost:rwVal('rw-a-cost'), recoveryYears:rwVal('rw-a-life'),
         section179:rwVal('rw-a-179'), electOutOfBonus:rwChecked('rw-a-bonus-out'),
-        activity:rwVal('rw-a-property') ? 'schedule-e' : 'schedule-c', propertyId:rwVal('rw-a-property'),
+        activity:address ? 'schedule-e' : 'schedule-c', propertyId:address,
         acquisitionDate:rwVal('rw-a-acquired'), priorAccumulated:rwVal('rw-a-prior'), deferDepreciation:rwChecked('rw-a-defer'),
         allowDuplicate:rwChecked('rw-a-duplicate'), applyToClass:rwChecked('rw-a-class') }, 'a','add-asset');
     });

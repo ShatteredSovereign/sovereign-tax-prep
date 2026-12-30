@@ -37,6 +37,7 @@ import {
   saveSupportAmounts,
   summarizeActivityImport,
   upsertScheduleC,
+  saveRentalDraws,
   upsertScheduleEProperty,
 } from '../return-workspace/actions.ts';
 import { changeReturnYear, checkedReturn, loadReturnWorkspace, openSavedYear, readSavedYear, reopenReturn, saveReturnWorkspace, startSavedReturn } from '../return-workspace/store.ts';
@@ -109,6 +110,7 @@ const ACTIONS: ReadonlyMap<string, ActionFn> = new Map<string, ActionFn>([
     estimatedPayments: body['estimatedPayments'] ?? '0',
     nondeductible: body['nondeductible'], draws: body['draws'],
   })],
+  ['rental-draws', saveRentalDraws],
   ['schedule-e', (ws, body) => upsertScheduleEProperty(ws, {
     rentalId: body['rentalId'], stayCount: body['stayCount'], participationEvidence: body['participationEvidence'],
     participationReviewed: body['participationReviewed'],

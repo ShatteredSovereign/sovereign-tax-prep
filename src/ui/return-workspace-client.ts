@@ -211,6 +211,10 @@ export const RETURN_WORKSPACE_CLIENT_SCRIPT = IDENTITY_CLIENT + ASSET_CLIENT + B
     rwPost('/api/return-workspace/action', { action: 'schedule-c', businessName: rwVal('rw-c-name'), grossReceipts: rwVal('rw-c-gross'), returnsAndAllowances: rwVal('rw-c-returns'), operatingExpenses: rwVal('rw-c-exp'), meals: rwVal('rw-c-meals'), gifts: rwVal('rw-c-gifts'), interest: rwVal('rw-c-int'), rent: rwVal('rw-c-rent'), estimatedPayments: rwVal('rw-c-est'),
         nondeductible: rwVal('rw-c-nondeductible'), draws: rwVal('rw-c-draws') }).then(function (data) { rwRefresh(data, 'rw-c-error'); });
   });
+  rwBind('rw-e-save-total', function () {
+    rwPost('/api/return-workspace/action', { action: 'rental-draws', total: rwVal('rw-e-total') })
+      .then(function (data) { rwRefresh(data, 'rw-e-total-error'); });
+  });
   rwBind('rw-add-e', function () {
     rwPost('/api/return-workspace/action', { action: 'schedule-e', originalAddress: rwVal('rw-e-edit'), draws: rwVal('rw-e-draws'), propertyAddress: rwVal('rw-e-addr'), rents: rwVal('rw-e-rents'), expenses: rwVal('rw-e-exp'), mortgageInterest: rwVal('rw-e-mort'), taxesInsurance: rwVal('rw-e-tax'), depreciation: rwVal('rw-e-dep'), passive: rwChecked('rw-e-passive'), activeParticipation: rwChecked('rw-e-active'),
           rentalId: rwVal('rw-e-id'), stayCount: rwVal('rw-e-stays'), participationEvidence: rwVal('rw-e-evidence'),

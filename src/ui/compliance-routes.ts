@@ -3,6 +3,7 @@
  * Generated documents are returned as text (PDF as base64). Nothing is signed automatically.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { reviewConsent, reviewDate } from '../compliance/consent/consent-review.ts';
 import {
   appendGateAudit, assertFormat, evaluateConsent7216Gate, generate7216Consent, generateEngagementLetter,
   generateGlbaPrivacyNotice, listConsentStatus, listProviders, recordEngagementAcceptance, recordSignedConsent,
@@ -58,7 +59,7 @@ function generateHandler(deps: ComplianceRouteDeps, kind: 'engagement' | 'consen
 
 async function handleGate(deps: ComplianceRouteDeps, req: IncomingMessage, res: ServerResponse, dataDir: string): Promise<void> {
   const body = await deps.readBodyJson(req);
-  const gateReq = payloadOf(body) as GateRequest;
+  const gateReq: GateRequest = { ...payloadOf(body) as GateRequest, now: reviewDate(), containsTaxpayerReturnInfo: true };
   const decision = evaluateConsent7216Gate(gateReq, dataDir);
   appendGateAudit(dataDir, gateReq, decision);
   deps.sendJson(res, decision.allowed ? HTTP_OK : HTTP_FORBIDDEN, decision);
@@ -75,6 +76,12 @@ function handleStatus(deps: ComplianceRouteDeps, req: IncomingMessage, res: Serv
 /** Build the compliance route table. */
 export function complianceRoutes(deps: ComplianceRouteDeps): ReadonlyMap<string, ComplianceRouteHandler> {
   return new Map<string, ComplianceRouteHandler>([
+    ['POST /api/compliance/review', async (req, res, dataDir) => {
+      const body = await deps.readBodyJson(req);
+      const response = reviewConsent(dataDir, body);
+      const denied = 'decision' in response && !response.decision.allowed;
+      deps.sendJson(res, denied ? HTTP_FORBIDDEN : HTTP_OK, response);
+    }],
     ['POST /api/compliance/engagement', generateHandler(deps, 'engagement')],
     ['POST /api/compliance/consent', generateHandler(deps, 'consent')],
     ['POST /api/compliance/glba', generateHandler(deps, 'glba')],
