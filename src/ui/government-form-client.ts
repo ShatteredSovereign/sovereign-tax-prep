@@ -32,8 +32,14 @@ const GF_IRS_JS = `
     schE: 'Schedule E', schF: 'Schedule F', schSE: 'Schedule SE',
     f1116: 'Form 1116', f4562: 'Form 4562', f4797: 'Form 4797', f6251: 'Form 6251',
     f8582: 'Form 8582', f8949: 'Form 8949', f8959: 'Form 8959', f8960: 'Form 8960',
-    f8995A: 'Form 8995-A', los: 'Oil & Gas LOS', statements: 'Non-Standard Statements',
-    'cpa-queue': 'CPA Review Queue'
+    f8995A: 'Form 8995-A', f6781: 'Form 6781', f7203: 'Form 7203',
+    f1120s: 'Form 1120-S', f1120sK: '1120-S Schedule K', f1120sL: '1120-S Schedule L', f1120sM2: 'Schedule M-2',
+    f1065: 'Form 1065', f1065K: '1065 Schedule K', f1065L: '1065 Schedule L', partnerBasis: 'Partner Outside Basis',
+    'wp-identity': 'Identity', 'wp-w2': 'W-2 / wages', 'wp-schc': 'Schedule C workpaper', 'wp-sche': 'Schedule E workpaper',
+    'wp-4562': 'Form 4562 assets', 'wp-4797': 'Form 4797 sales', 'wp-invest': 'Brokerage / crypto',
+    'wp-8582': 'Form 8582 inputs', 'wp-biz': 'Business amounts', 'wp-schl': 'Schedule L workpaper',
+    'wp-owner': 'Owners and basis', 'wp-takeover': 'Prior-year takeover', 'wp-tieout': 'Internal checks',
+    los: 'Oil & Gas LOS', statements: 'Non-Standard Statements', 'cpa-queue': 'CPA Review Queue'
   };
   function gfShowPy() {
     return !!(document.getElementById('gf-py-toggle') || {}).checked;
@@ -140,7 +146,7 @@ const GF_IRS_JS = `
       btn.classList.toggle('active', id === gfState.formId);
       var dot = btn.querySelector('.gov-nav-dot');
       if (!dot) return;
-      var support = id === 'los' || id === 'statements' || id === 'cpa-queue';
+      var support = id === 'los' || id === 'statements' || id === 'cpa-queue' || (id && id.indexOf('wp-') === 0);
       var on = support || gfFormHasValues(id);
       dot.classList.toggle('empty', !on);
       dot.classList.toggle('override', gfFormHasOverride(id));
@@ -367,88 +373,6 @@ const GF_MAP_JS = `
   }
 `;
 
-const GF_LOAD_JS = `
-  function gfPaint() {
-    if (!gfState.data) return;
-    gfFillIdentity();
-    gfFillAmounts();
-    gfShowForm(gfState.formId);
-    gfRender1116();
-    gfRenderLos();
-    gfRenderQueue();
-    var tpls = document.getElementById('gf-templates');
-    if (tpls) tpls.textContent = ((gfState.data.payerTemplates) || []).map(function (t) { return t.payerName; }).join(', ') || 'No payer templates saved.';
-    var stmt = document.getElementById('gf-statement');
-    if (stmt && !stmt.value) stmt.value = gfState.data.sampleStatement || '';
-  }
-  function gfLoad() {
-    return gfPost('/api/govform/workstation', {}).then(function (data) { gfState.data = data; gfPaint(); });
-  }
-  function gfPopout(view) {
-    window.open('/gov/popout?view=' + encodeURIComponent(view), 'sovereign-' + view, 'width=900,height=1000');
-  }
-  function gfBindChrome() {
-    document.body.classList.toggle('govform-open', false);
-    document.querySelectorAll('.gov-nav-item').forEach(function (btn) {
-      btn.addEventListener('click', function () { gfShowForm(btn.getAttribute('data-form')); });
-    });
-    document.querySelectorAll('.gov-nav-label').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var group = btn.parentElement;
-        if (group) group.classList.toggle('collapsed');
-      });
-    });
-    var py = document.getElementById('gf-py-toggle');
-    if (py) py.addEventListener('change', function () { gfFillAmounts(); });
-    var cmp = document.getElementById('gf-compare-btn');
-    if (cmp) cmp.addEventListener('click', function () {
-      var pane = document.getElementById('gf-compare');
-      var desk = document.getElementById('gf-form-pane');
-      var drawer = document.getElementById('gf-detail-pane');
-      if (pane) pane.classList.toggle('hidden');
-      var comparing = !!(pane && !pane.classList.contains('hidden'));
-      if (desk) desk.classList.toggle('hidden', comparing);
-      if (drawer && comparing) drawer.classList.add('hidden');
-      gfRenderCompare();
-    });
-    var split = document.getElementById('gf-split-btn');
-    if (split) split.addEventListener('click', function () {
-      gfState.split = !gfState.split;
-      var shell = document.getElementById('gf-shell');
-      if (shell) shell.classList.toggle('gov-split', gfState.split);
-      if (gfState.split) gfOpenDrawer();
-    });
-    var pf = document.getElementById('gf-popout-form'); if (pf) pf.addEventListener('click', function () { gfPopout('form'); });
-    var pw = document.getElementById('gf-popout-wp'); if (pw) pw.addEventListener('click', function () { gfPopout('workpaper'); });
-    var ps = document.getElementById('gf-popout-src'); if (ps) ps.addEventListener('click', function () { gfPopout('source'); });
-    var exp = document.getElementById('gf-export-xlsx');
-    if (exp) exp.addEventListener('click', function () {
-      fetch('/api/govform/export-xlsx', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
-        .then(function (r) { return r.blob(); }).then(function (blob) {
-          var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'sovereign-workpaper-binder.xlsx'; a.click();
-        });
-    });
-    var tok = document.getElementById('gf-tokenize'); if (tok) tok.addEventListener('click', gfTokenize);
-    var sav = document.getElementById('gf-save-template'); if (sav) sav.addEventListener('click', gfSaveTemplate);
-    document.querySelectorAll('.tab[data-tab="govform"]').forEach(function (t) {
-      t.addEventListener('click', function () { document.body.classList.add('govform-open'); gfLoad(); });
-    });
-    document.querySelectorAll('.tab[data-tab]').forEach(function (t) {
-      t.addEventListener('click', function () {
-        if (t.getAttribute('data-tab') !== 'govform') document.body.classList.remove('govform-open');
-      });
-    });
-    gfBindAmountBoxes();
-    gfShowForm('1040');
-    if (gfChannel) gfChannel.onmessage = function (ev) {
-      var msg = ev.data || {};
-      if (msg.formId) gfShowForm(msg.formId);
-      if (msg.boxId) gfOpenBox(msg.boxId);
-    };
-  }
-  gfBindChrome();
-`;
-
 /** Inline client script for the Government Form workstation. */
 export const GOVERNMENT_FORM_CLIENT_SCRIPT = [
   GF_CORE_JS,
@@ -457,5 +381,4 @@ export const GOVERNMENT_FORM_CLIENT_SCRIPT = [
   GF_ACTIONS_JS,
   GF_SIDE_JS,
   GF_MAP_JS,
-  GF_LOAD_JS,
 ].join('\n');

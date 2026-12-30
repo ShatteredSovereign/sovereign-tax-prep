@@ -9,7 +9,9 @@ import { WORKSHEETS_CLIENT_SCRIPT } from './worksheet-panel.ts';
 import { ENTITY_PROFILE_CLIENT_SCRIPT } from './entity-profile-panel.ts';
 import { LICENSE_CLIENT_SCRIPT } from './license-panel.ts';
 import { GOVERNMENT_FORM_CLIENT_SCRIPT } from './government-form-client.ts';
+import { GF_LOAD_JS } from './government-form-load-client.ts';
 import { CLIENT_RETURN_CLIENT_SCRIPT } from './client-return-panel.ts';
+import { RETURN_WORKSPACE_CLIENT_SCRIPT } from './return-workspace-client.ts';
 
 const PLANNING_CLIENT_SCRIPT = `
   function fieldVal(id, fallback) {
@@ -429,7 +431,9 @@ export function renderClientScript(steps: readonly TaxPrepTutorialStep[]): strin
     PALETTE_AND_TUTORIAL_JS,
     WORKSHEETS_CLIENT_SCRIPT,
     GOVERNMENT_FORM_CLIENT_SCRIPT,
+    GF_LOAD_JS,
     CLIENT_RETURN_CLIENT_SCRIPT,
+    RETURN_WORKSPACE_CLIENT_SCRIPT,
     ENTITY_PROFILE_CLIENT_SCRIPT,
     LICENSE_CLIENT_SCRIPT,
     PLANNING_CLIENT_SCRIPT,

@@ -270,7 +270,7 @@ export function renderWebUiHtml(
     '<button type="button" class="tab" data-tab="esign">Form 8879 &amp; E-Sign Packets</button>',
     '<button type="button" class="tab" data-tab="entity">Entity Profile</button>',
     '<button type="button" class="tab" data-tab="govform">Government Form Workstation</button>',
-    '<button type="button" class="tab" data-tab="clientreturn">Client Return &amp; Tax Packet</button>',
+    '<button type="button" class="tab" data-tab="clientreturn">Return Setup &amp; Tax Packet</button>',
     '<button type="button" class="tab" data-tab="compute">Quick Compute (1040 + State)</button>',
     '<button type="button" class="tab" data-tab="package">Delivery Package</button>',
     '<button type="button" class="tab" data-tab="whatif">What-If Tax Planning</button>',

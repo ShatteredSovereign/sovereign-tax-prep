@@ -78,7 +78,17 @@ export type GovernmentFormId =
   | 'f8949'
   | 'f8959'
   | 'f8960'
-  | 'f8995A';
+  | 'f8995A'
+  | 'f1120s'
+  | 'f1120sK'
+  | 'f1120sL'
+  | 'f1120sM2'
+  | 'f7203'
+  | 'f1065'
+  | 'f1065K'
+  | 'f1065L'
+  | 'partnerBasis'
+  | 'f6781';
 
 /** One numbered box on a government form. */
 export interface GovernmentFormBox {

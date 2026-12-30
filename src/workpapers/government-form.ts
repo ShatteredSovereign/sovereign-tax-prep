@@ -39,6 +39,7 @@ export interface WorkstationBuildInput {
   readonly audit: readonly WorkpaperAuditEvent[];
   readonly payerTemplates: readonly PayerTemplate[];
   readonly showPyColumn: boolean;
+  readonly allowIncompleteIdentity?: boolean;
 }
 
 const FORM_ORDER: readonly GovernmentFormId[] = [
@@ -48,7 +49,7 @@ const FORM_ORDER: readonly GovernmentFormId[] = [
 
 /** Assemble the full Government Form workstation from deterministic local inputs. */
 export function buildGovernmentFormWorkstation(input: WorkstationBuildInput): GovernmentFormWorkstation {
-  const result = computeForm1040(input.current);
+  const result = computeForm1040(input.current, { allowIncompleteIdentity: input.allowIncompleteIdentity === true });
   const oilGas = input.oilGas.map(computeOilGasLos);
   const form1116 = buildForm1116Reconciliation({
     taxYear: input.current.taxYear,

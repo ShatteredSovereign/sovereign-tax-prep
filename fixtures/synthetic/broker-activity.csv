@@ -1,0 +1,4 @@
+txn_id,date,account,action,symbol,quantity,price_usd,commission_fees_usd,net_cash_change_usd,notes
+syn_b_001,2025-01-03,*1001,BUY,ACME,10,20.00,1.00,-201.00,Limit fill
+syn_b_002,2025-02-10,*1001,SELL,ACME,10,25.00,1.00,249.00,Limit fill
+syn_b_003,2025-03-01,*1001,BUY,ACME,10,24.00,1.00,-241.00,Replacement lot

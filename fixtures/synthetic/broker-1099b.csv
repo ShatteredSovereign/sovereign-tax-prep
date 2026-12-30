@@ -1,0 +1,2 @@
+sale_txn_id,symbol,quantity,date_acquired,date_sold,term,basis_reported_to_irs,proceeds_box_1d,cost_basis_box_1e,wash_sale_disallowed_box_1g
+syn_s_001,ACME,10,2025-01-03,2025-02-10,SHORT_TERM,YES (BOX A),249.00,201.00,0.00
