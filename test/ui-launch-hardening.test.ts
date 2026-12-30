@@ -25,11 +25,17 @@ describe('Local UI launch hardening', () => {
     assert.throws(() => assertSafeUiOpenUrl('http://0.0.0.0:4173'), /non-loopback/);
     assert.throws(() => planBrowserOpen('https://example.com', 'linux'), /non-loopback/);
     assert.throws(() => planBrowserOpen('http://127.0.0.1:4173 & calc.exe', 'win32'), /non-loopback/);
-    try {
-      openLocalUiBrowser('http://127.0.0.1:9');
-    } catch {
-      // xdg-open may be absent in CI; defaultSpawn still ran.
-    }
+    let detached = false;
+    openLocalUiBrowser(url, {
+      platform: 'win32',
+      spawnFn: (file, args, options) => {
+        assert.equal(file, 'cmd.exe');
+        assert.deepEqual(args, ['/d', '/s', '/c', 'start', '', url]);
+        assert.equal(options.shell, false);
+        return { unref: () => { detached = true; } };
+      },
+    });
+    assert.equal(detached, true);
   });
 
   it('opens the browser with spawn options that disable the shell and detach the child', () => {

@@ -3,7 +3,7 @@
  * Money is integer cents internally; the UI always shows dollars.
  */
 import type { Cents } from '../core/money.ts';
-import type { OwnerShareInput, ScheduleLColumnInput, ScheduleM2Input } from '../federal/business-types.ts';
+import type { OwnerShareInput, ScheduleLColumnInput, ScheduleM2Input, SeparateItems } from '../federal/business-types.ts';
 import type { FilingStatus, TaxYear } from '../tax-packs/types.ts';
 import type {
   FilingMode,
@@ -26,6 +26,10 @@ export type ReturnFormKind = '1040' | '1120-S' | '1065' | '1120';
 
 /** MACRS / §179 / bonus asset entered on the Form 4562 workpaper. */
 export interface WorkspaceAsset {
+  readonly originalMidQuarter?: boolean;
+  readonly acquisitionDate?: string;
+  readonly dateSold?: string;
+  readonly deferDepreciation?: boolean;
   readonly assetId: string;
   readonly description: string;
   readonly placedInService: string;
@@ -41,6 +45,7 @@ export interface WorkspaceAsset {
 
 /** Form 4797 disposition of business property. */
 export interface WorkspaceDisposition {
+  readonly assetId?: string;
   readonly dispositionId: string;
   readonly description: string;
   readonly dateSold: string;
@@ -59,6 +64,7 @@ export interface WorkspaceAccount {
 /** Opening or remaining tax lot. Quantity is a decimal string to preserve crypto units. */
 export interface WorkspaceLot {
   readonly lotId: string;
+  readonly digitalAsset?: boolean;
   readonly accountId: string;
   readonly symbol: string;
   readonly quantity: string;
@@ -70,6 +76,10 @@ export interface WorkspaceLot {
 /** Normalized activity row imported from a source CSV or typed by the preparer. */
 export interface WorkspaceActivity {
   readonly txnId: string;
+  readonly digitalAsset?: boolean;
+  readonly transferReference?: string;
+  readonly marketValueCents?: Cents;
+  readonly swapQuote?: 'USDC';
   readonly date: string;
   readonly accountId: string;
   readonly action: string;
@@ -104,6 +114,7 @@ export interface WorkspaceStakingReward {
 
 /** Individual Form 1040 working papers. */
 export interface IndividualReturnPapers {
+  readonly filing4952?: boolean;
   readonly filingStatus: FilingStatus;
   readonly filingMode: FilingMode;
   readonly taxpayer: TaxpayerIdentity;
@@ -129,7 +140,15 @@ export interface IndividualReturnPapers {
 }
 
 /** Entity Form 1120-S / 1065 / 1120 working papers. */
-export interface BusinessReturnPapers {
+export interface BusinessReturnPapers extends SeparateItems {
+  readonly businessOtherIncomeCents?: Cents;
+  readonly otherPartnershipIncomeCents?: Cents;
+  readonly farmProfitCents?: Cents;
+  readonly depreciationElsewhereCents?: Cents;
+  readonly depletionCents?: Cents;
+  readonly energyBuildingsCents?: Cents;
+  readonly separatelyStatedTaxExemptInterestCents?: Cents;
+  readonly selectedOwner?: number;
   readonly entityName: string;
   readonly ein: string;
   readonly grossReceiptsCents: Cents;
@@ -147,6 +166,7 @@ export interface BusinessReturnPapers {
   readonly employeeBenefitsCents?: Cents;
   readonly mealsCents?: Cents;
   readonly depreciationForm4562Cents: Cents;
+  readonly depreciationOverride?: boolean;
   readonly otherDeductionsCents: Cents;
   readonly separatelyStatedInterestCents: Cents;
   readonly separatelyStatedDividendsCents: Cents;
@@ -182,6 +202,9 @@ export interface WorkspaceAuditEvent {
 
 /** Complete persisted working return. */
 export interface ReturnWorkspace {
+  readonly savedYears?: readonly { readonly taxYear: TaxYear; readonly snapshotId: string }[];
+  /** Deferred security losses attached to next January's actual purchases by transaction ID. */
+  readonly replacementBasis?: readonly { readonly txnId: string; readonly extraCents: Cents }[];
   readonly schemaVersion: typeof RETURN_WORKSPACE_SCHEMA;
   readonly form: ReturnFormKind;
   readonly taxYear: TaxYear;
@@ -198,8 +221,27 @@ export interface ReturnWorkspace {
   readonly audit: readonly WorkspaceAuditEvent[];
 }
 
+type Kind = 'deposit' | 'withdrawal' | 'staking';
+
+/** Wallet activity awaiting clarification, with a null amount when valuation is still missing. */
+export interface WalletQuestion {
+  readonly kind: Kind;
+  readonly txnId: string;
+  readonly date: string;
+  readonly accountId: string;
+  readonly symbol: string;
+  readonly quantity: string;
+  readonly amountCents: Cents | null;
+  readonly question: string;
+}
+
 /** Honest internal check. Never a hardcoded pass. */
 export interface InternalTieOut {
+  readonly wallet?: {
+    readonly suspenseCents: Cents | null;
+    readonly stakingCents: Cents;
+    readonly questions: readonly WalletQuestion[];
+  };
   readonly form: ReturnFormKind;
   readonly taxYear: number;
   readonly entityName: string;

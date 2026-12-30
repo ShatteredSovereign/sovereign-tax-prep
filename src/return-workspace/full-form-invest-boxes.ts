@@ -1,6 +1,8 @@
 /**
  * Fill Forms 4562, 4797, 8582, 6781, and 8949 from the live Form 1040 return.
  */
+import { dispositionRows, type DispositionRow } from '../federal/dispositions.ts';
+import { computeForm8582 } from '../federal/form-8582.ts';
 import type { Form1040Result } from '../federal/types.ts';
 import type { GovernmentFormBox } from '../workpapers/types.ts';
 import {
@@ -22,15 +24,20 @@ function investmentAmounts(workspace: ReturnWorkspace, result: Form1040Result): 
   readonly f8949: AmountMap;
 } {
   const dep = result.form4562TotalDepreciationCents;
-  const gain = workspace.dispositions.reduce(
-    (sum, row) => sum + (row.proceedsCents - (row.costCents - row.accumulatedDepreciationCents)),
-    0,
-  );
+  const input = workspaceToForm1040Input(workspace);
+  const gain = input.form4797OrdinaryGainLossCents ?? 0;
+  const passive = computeForm8582(input, input.form8582?.magiCents ?? result.agiCents);
+  const fixed = input.fixedAssets ?? [];
+  const elected = fixed.reduce((total, asset) => total + asset.section179Cents, 0);
+  const bonus = fixed.reduce((total, asset) => total + asset.bonusDepreciationCents, 0);
   const section1256 = workspace.individual.form6781?.section1256GainLossCents ?? 0;
   return {
-    f4562: new Map([['12', 0], ['14', 0], ['22', dep]]),
+    f4562: new Map([['12', elected], ['14', bonus], ['22', dep]]),
     f4797: new Map([['17', gain], ['18b', gain]]),
-    f8582: new Map([['6', workspace.individual.form8582?.magiCents ?? 0], ['11', 0]]),
+    f8582: new Map(passive ? [
+      ['3', passive.netPassiveCents], ['6', passive.magiCents], ['9', passive.specialAllowanceCents],
+      ['10', passive.passiveIncomeCents], ['11', passive.allowedPassiveLossCents],
+    ] : []),
     f6781: new Map([
       ['3', section1256],
       ['5', section1256],
@@ -38,25 +45,21 @@ function investmentAmounts(workspace: ReturnWorkspace, result: Form1040Result): 
       ['8', result.form6781ShortTermCents],
       ['9', result.form6781LongTermCents],
     ]),
-    f8949: form8949Totals(workspace),
+    f8949: form8949Totals(dispositionRows(input)),
   };
 }
 
-function form8949Totals(workspace: ReturnWorkspace): AmountMap {
+function form8949Totals(lots: readonly DispositionRow[]): AmountMap {
   const map = new Map<string, number>();
-  const lots = workspaceToForm1040Input(workspace).forms1099B ?? [];
-  const short = lots.filter((lot) => lot.term !== 'long');
-  const long = lots.filter((lot) => lot.term === 'long');
-  const sum = (rows: typeof lots, pick: (lot: (typeof lots)[number]) => number): number => rows.reduce((total, lot) => total + pick(lot), 0);
-  map.set( 'I-2d', sum(short, (lot) => lot.proceedsCents));
-  map.set( 'I-2e', sum(short, (lot) => lot.costBasisCents));
-  map.set( 'I-2g', sum(short, (lot) => lot.washSaleDisallowedCents ?? 0));
-  map.set( 'I-2h', sum(short, (lot) => lot.proceedsCents - lot.costBasisCents + (lot.washSaleDisallowedCents ?? 0)));
-  map.set( 'II-2d', sum(long, (lot) => lot.proceedsCents));
-  map.set( 'II-2e', sum(long, (lot) => lot.costBasisCents));
-  map.set( 'II-2g', sum(long, (lot) => lot.washSaleDisallowedCents ?? 0));
-  map.set( 'II-2h', sum(long, (lot) => lot.proceedsCents - lot.costBasisCents + (lot.washSaleDisallowedCents ?? 0)));
-  map.set( 'gain', sum(lots, (lot) => lot.proceedsCents - lot.costBasisCents + (lot.washSaleDisallowedCents ?? 0)));
+  const sum = (rows: typeof lots, pick: (lot: DispositionRow) => number) => rows.reduce((n, row) => n + pick(row), 0);
+  for (const part of ['I', 'II']) {
+    const rows = lots.filter((lot) => lot.term === (part === 'I' ? 'short' : 'long'));
+    map.set(part + '-2d', sum(rows, (lot) => lot.proceedsCents));
+    map.set(part + '-2e', sum(rows, (lot) => lot.costBasisCents));
+    map.set(part + '-2g', sum(rows, (lot) => lot.adjustmentCents));
+    map.set(part + '-2h', sum(rows, (lot) => lot.gainOrLossCents));
+  }
+  map.set('gain', sum(lots, (lot) => lot.gainOrLossCents));
   return map;
 }
 

@@ -1,6 +1,9 @@
 /**
  * Apply ordinary dollar and identity edits from the form screens onto the working return.
  */
+import { isCalendarDate } from '../core/identity.ts';
+import { rentalShare } from '../federal/rental-assets.ts';
+import { assetDepreciationSchedule } from './business-assets.ts';
 import { fail } from '../core/errors.ts';
 import { parseDollarAmountToCents } from '../core/dollars-parse.ts';
 import { sanitizeText } from '../core/sanitizer.ts';
@@ -110,17 +113,24 @@ export function upsertScheduleEProperty(workspace: ReturnWorkspace, input: {
   readonly taxesInsurance?: unknown;
   readonly depreciation?: unknown;
   readonly passive: boolean;
+  readonly activeParticipation?: boolean;
+  readonly rentalDays?: unknown;
+  readonly personalDays?: unknown;
+  readonly directExpenses?: unknown;
 }): ReturnWorkspace {
+  const usage = { rentalDays: Number(input.rentalDays ?? 0), personalDays: Number(input.personalDays ?? 0) };
+  const manualDepreciationCents = parseDollarAmountToCents(input.depreciation, 'depreciation');
   const expenses = parseDollarAmountToCents(input.expenses, 'expenses')
     + parseDollarAmountToCents(input.mortgageInterest, 'mortgage interest')
     + parseDollarAmountToCents(input.taxesInsurance, 'taxes and insurance')
-    + parseDollarAmountToCents(input.depreciation, 'depreciation');
+    + manualDepreciationCents;
   const next = {
     propertyAddress: sanitizeText(input.propertyAddress) || 'Rental property',
     rentsReceivedCents: parseDollarAmountToCents(input.rents, 'rents'),
-    expensesCents: expenses,
+    expensesCents: rentalShare(expenses, usage) + parseDollarAmountToCents(input.directExpenses, 'rental-only expenses'),
+    ...usage, manualDepreciationCents,
     passiveActivity: input.passive,
-    activeParticipation: input.passive,
+    activeParticipation: input.passive && (input.activeParticipation ?? true),
   };
   const others = workspace.individual.scheduleEProperties.filter((row) => row.propertyAddress !== next.propertyAddress);
   return stamp({
@@ -169,6 +179,8 @@ function assetActivity(workspace: ReturnWorkspace, input: AssetDollarInput): Wor
 export interface AssetDollarInput {
   readonly description?: unknown;
   readonly placedInService?: unknown;
+  readonly acquisitionDate?: unknown;
+  readonly deferDepreciation?: unknown;
   readonly cost?: unknown;
   readonly recoveryYears?: unknown;
   readonly section179?: unknown;
@@ -180,8 +192,13 @@ export interface AssetDollarInput {
 
 /** Add a Form 4562 asset. */
 export function addAsset(workspace: ReturnWorkspace, input: AssetDollarInput): ReturnWorkspace {
+  const existing = new Set(workspace.assets.map((a) => a.assetId));
+  let id = existing.size + 1;
+  while (existing.has('asset-' + String(id))) id += 1;
   const asset: WorkspaceAsset = {
-    assetId: `asset-${String(workspace.assets.length + 1)}`,
+    assetId: 'asset-' + String(id),
+    acquisitionDate: readText(input.acquisitionDate) || undefined,
+    deferDepreciation: readFlag(input.deferDepreciation),
     description: sanitizeText(readText(input.description, 'Asset')),
     placedInService: sanitizeText(readText(input.placedInService, `${String(workspace.taxYear)}-01-01`)),
     costCents: parseDollarAmountToCents(input.cost, 'asset cost'),
@@ -193,11 +210,15 @@ export function addAsset(workspace: ReturnWorkspace, input: AssetDollarInput): R
     priorAccumulatedCents: parseDollarAmountToCents(input.priorAccumulated, 'prior depreciation'),
     disposed: false,
   };
-  return stamp({ ...workspace, assets: [...workspace.assets, asset] }, 'edit', 'Form 4562 asset');
+  validateAsset(workspace, asset);
+  const next = { ...workspace, assets: [...workspace.assets, asset] };
+  assetDepreciationSchedule(next);
+  return stamp(next, 'edit', 'Form 4562 asset');
 }
 
 /** Dollar fields accepted when adding a Form 4797 disposition. */
 export interface DispositionDollarInput {
+  readonly assetId?: unknown;
   readonly description?: unknown;
   readonly dateSold?: unknown;
   readonly proceeds?: unknown;
@@ -205,8 +226,41 @@ export interface DispositionDollarInput {
   readonly accumulated?: unknown;
 }
 
+function validateAsset(workspace: ReturnWorkspace, asset: WorkspaceAsset): void {
+  if (!isCalendarDate(asset.placedInService) || asset.costCents <= 0) fail('INVALID_INPUT', 'Enter a valid service date and positive cost.');
+  const acquired = asset.acquisitionDate;
+  if (acquired && (!isCalendarDate(acquired) || acquired > asset.placedInService)) fail('INVALID_INPUT', 'Check the acquisition date.');
+  if (asset.activity === 'schedule-e') validatePropertyLink(workspace, asset);
+}
+
+function validatePropertyLink(workspace: ReturnWorkspace, asset: WorkspaceAsset): void {
+  const property = workspace.individual.scheduleEProperties.find((p) => p.propertyAddress === asset.propertyId);
+  if (!property || property.manualDepreciationCents) fail('INVALID_INPUT', 'Choose a rental property without manual depreciation.');
+}
+
+function sellRegisteredAsset(workspace: ReturnWorkspace, id: string, input: DispositionDollarInput): ReturnWorkspace {
+  const asset = workspace.assets.find((item) => item.assetId === id);
+  if (!asset || asset.disposed) fail('INVALID_INPUT', 'Choose an unsold asset.');
+  const dateSold = readText(input.dateSold);
+  if (!isCalendarDate(dateSold) || dateSold < asset.placedInService || !dateSold.startsWith(String(workspace.taxYear))) {
+    fail('INVALID_INPUT', 'Enter the sale date in the return year, on or after placement in service.');
+  }
+  const assets = workspace.assets.map((a) => a === asset ? { ...a, disposed: true, dateSold } : a);
+  const schedule = assetDepreciationSchedule({ ...workspace, assets });
+  const current = schedule.find(({ asset: a }) => a.assetId === id)?.computed.totalCents ?? 0;
+  const row: WorkspaceDisposition = {
+    assetId: id, dispositionId: 'disp-' + String(workspace.dispositions.length + 1),
+    description: asset.description, dateSold, costCents: asset.costCents,
+    proceedsCents: parseDollarAmountToCents(input.proceeds, 'proceeds'),
+    accumulatedDepreciationCents: asset.priorAccumulatedCents + current,
+  };
+  return stamp({ ...workspace, assets, dispositions: [...workspace.dispositions, row] }, 'edit', 'Form 4797 registered asset sale');
+}
+
 /** Add a Form 4797 disposition. */
 export function addDisposition(workspace: ReturnWorkspace, input: DispositionDollarInput): ReturnWorkspace {
+  const id = readText(input.assetId);
+  if (id) return sellRegisteredAsset(workspace, id, input);
   const row: WorkspaceDisposition = {
     dispositionId: `disp-${String(workspace.dispositions.length + 1)}`,
     description: sanitizeText(readText(input.description, 'Disposition')),

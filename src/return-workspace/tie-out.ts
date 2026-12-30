@@ -2,6 +2,9 @@
  * Honest internal tie-out checks. A check that does not apply is labeled as such.
  * Never hardcode a balanced pass.
  */
+import { walletReview } from '../activity/wallet-review.ts';
+import { workspaceToForm1040Input } from './map-input.ts';
+import { scheduleDTotals } from '../federal/dispositions.ts';
 import type { BusinessReturnResult } from '../federal/business-types.ts';
 import type { Form1040Result } from '../federal/types.ts';
 import type { InternalCheck, InternalTieOut, ReturnWorkspace } from './types.ts';
@@ -62,26 +65,54 @@ function m2Check(result: BusinessReturnResult): InternalCheck {
   });
 }
 
+function investmentCheck(workspace: ReturnWorkspace, result: Form1040Result) {
+  const d = scheduleDTotals(workspaceToForm1040Input(workspace));
+  const short = d.shortCovered + d.shortNoncovered + d.shortOther + result.form6781ShortTermCents;
+  const long = d.longCovered + d.longNoncovered + d.longOther + d.distributions + result.form6781LongTermCents;
+  const papers = workspace.individual;
+  const net = short + long - papers.shortTermCapitalLossCarryforwardCents - papers.longTermCapitalLossCarryforwardCents;
+  const carried = result.salyCarryforwards.shortTermCapitalLossCents + result.salyCarryforwards.longTermCapitalLossCents;
+  const accounted = result.capitalGainOrLossCents - carried;
+  const applies = Boolean(workspace.activity.length || papers.forms1099B.length || net || accounted);
+  const reconciliation = check({
+    checkId: 'capital', label: 'Schedule D to Form 1040 and next year',
+    applies, passed: applies ? net === accounted : null,
+    detail: 'Net dispositions, distributions and contracts less prior losses compared with the amount on Form 1040 less losses carried forward.',
+    leftCents: net, rightCents: accounted, differenceCents: net - accounted,
+  });
+  return { net, reconciliation };
+}
+
 /** Build the 1040 internal tie-out. Schedule L does not apply. */
 export function build1040InternalTieOut(workspace: ReturnWorkspace, result: Form1040Result): InternalTieOut {
+  const wallet = walletReview(workspace);
+  const capital = investmentCheck(workspace, result);
   return {
+    wallet,
     form: '1040',
     taxYear: result.taxYear,
     entityName: `${workspace.individual.taxpayer.firstName} ${workspace.individual.taxpayer.lastName}`.trim() || 'Individual return',
     rows: [
       row('Form 1040', '1a', 'Wages', result.wagesCents),
+      row('Form 1040', '2b', 'Taxable interest', result.taxableInterestCents),
+      row('Form 1040', '3b', 'Ordinary dividends', result.ordinaryDividendsCents),
+      row('Form 1040', '7a', 'Capital gain or deductible loss', result.capitalGainOrLossCents),
+      row('Schedule 1', '8z', 'Staking included in other income', wallet.stakingCents),
       row('Form 1040', '11', 'Adjusted gross income', result.agiCents),
       row('Form 1040', '15', 'Taxable income', result.taxableIncomeCents),
       row('Form 1040', '24', 'Total tax', result.totalTaxCents),
       row('Schedule C', '31', 'Net profit or (loss)', result.scheduleCNetProfitCents),
       row('Schedule E', '26', 'Rental income or (loss)', result.scheduleENetIncomeCents),
-      row('Schedule D', '16', 'Capital gain or (loss)', result.capitalGainOrLossCents),
+      row('Schedule D', '16', 'Net capital gain or (loss)', capital.net),
+      row('Next year', '6', 'Short-term loss carryforward', result.salyCarryforwards.shortTermCapitalLossCents),
+      row('Next year', '14', 'Long-term loss carryforward', result.salyCarryforwards.longTermCapitalLossCents),
       row('Form 8582', 'CF', 'Disallowed passive loss carryforward', result.form8582DisallowedLossCents),
       row('Form 6781', '8', 'Section 1256 short-term (40%)', result.form6781ShortTermCents),
       row('Form 6781', '9', 'Section 1256 long-term (60%)', result.form6781LongTermCents),
     ],
     checks: [
       notApplicable('schedule-l', 'Schedule L balance sheet', 'Schedule L does not apply to Form 1040.'),
+      capital.reconciliation,
       check({
         checkId: 'agi-taxable',
         label: 'Internal check: taxable income does not exceed AGI',
@@ -96,16 +127,22 @@ export function build1040InternalTieOut(workspace: ReturnWorkspace, result: Form
   };
 }
 
-/** Build the business-return internal tie-out. */
-export function buildBusinessInternalTieOut(workspace: ReturnWorkspace, result: BusinessReturnResult): InternalTieOut {
+function businessRows(result: BusinessReturnResult) {
+  const partnership = result.form === '1065';
   const rows = [
-    row(`Form ${result.form}`, '21', 'Ordinary business income / (loss)', result.ordinaryBusinessIncomeCents),
-    row(`Form ${result.form}`, 'GP', 'Gross profit / total income', result.grossProfitCents),
+    row(`Form ${result.form}`, partnership ? '23' : '22', 'Ordinary business income (loss)', result.ordinaryBusinessIncomeCents),
+    row(`Form ${result.form}`, '3', 'Gross profit', result.grossProfitCents),
   ];
   if (result.scheduleL?.ending) {
-    rows.push(row('Schedule L', '15', 'Total assets (12/31)', result.scheduleL.ending.totalAssetsCents));
-    rows.push(row('Schedule L', '27', 'Total liabilities and equity (12/31)', result.scheduleL.ending.totalLiabilitiesAndEquityCents));
+    rows.push(row('Schedule L', partnership ? '14' : '15', 'Total assets (12/31)', result.scheduleL.ending.totalAssetsCents));
+    rows.push(row('Schedule L', partnership ? '22' : '27', 'Total liabilities and equity (12/31)', result.scheduleL.ending.totalLiabilitiesAndEquityCents));
   }
+  return rows;
+}
+
+/** Build the business-return internal tie-out. */
+export function buildBusinessInternalTieOut(workspace: ReturnWorkspace, result: BusinessReturnResult): InternalTieOut {
+  const rows = businessRows(result);
   for (const owner of result.form7203) {
     rows.push(row('Form 7203', '15', `Ending stock basis (${owner.ownerName})`, owner.endingStockBasisCents));
     rows.push(row('Form 7203', '31', `Ending debt basis (${owner.ownerName})`, owner.endingDebtBasisCents));

@@ -127,7 +127,7 @@ export function buildReturnFace(input: Form1040Input): ReturnFace {
     taxpayer: personFromIdentity(input.taxpayer, input.taxYear),
     spouse: input.spouse === undefined ? null : personFromIdentity(input.spouse, input.taxYear),
     dependents: (input.dependents ?? []).map(dependentRow),
-    digitalAssetsYes: false,
+    digitalAssetsYes: input.forms1099B?.some((lot) => lot.digitalAsset === true || lot.statement === '1099-DA') ?? false,
     presidentialCampaignYou: false,
     presidentialCampaignSpouse: false,
     claimedAsDependent: false,

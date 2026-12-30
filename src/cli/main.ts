@@ -6,7 +6,7 @@ import { TaxPrepError } from '../core/errors.ts';
 import { TAX_PREP_MODULE_MANIFEST } from '../module/contract.ts';
 import { listAllStates, listImplementedStateCodes } from '../states/catalog.ts';
 import { listFederalTaxPacks } from '../tax-packs/registry.ts';
-import { formatInteractiveHelpFooter } from './help-links.ts';
+import { formatInteractiveHelpFooter, MAINTENANCE_HELP } from './help-links.ts';
 import {
   executeComplianceCommand,
   executeDeadlinesCommand,
@@ -99,9 +99,7 @@ function renderHelp(interactive: boolean): string {
     '  compliance <sub> ...                         Engagement letters, 7216 consents, GLBA, consent gate',
     '  ui --data-dir <dir> [--port 4173] [--host 127.0.0.1] [--entity-profile <path>] [--open|--no-open]  Start loopback-only Flagship Web UI',
     LICENSE_HELP,
-    '  check-update [--from <version>]              Show zero-telemetry update guide + local changelog delta',
-    '  whats-new [--all] [--peek] [--json]          Show dismissible local What\'s New notes',
-    '  feedback                                     Print feedback & bug report link',
+    ...MAINTENANCE_HELP,
     SUPPORT_INFO_HELP,
     BILLING_HELP,
     formatInteractiveHelpFooter(interactive),

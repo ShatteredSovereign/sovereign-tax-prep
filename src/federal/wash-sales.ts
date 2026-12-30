@@ -10,8 +10,9 @@
  */
 import { isCalendarDate } from '../core/identity.ts';
 import { fail } from '../core/errors.ts';
-import type { Cents } from '../core/money.ts';
-import { securitiesAreSubstantiallyIdentical } from './security-identity.ts';
+import { assertCents, type Cents } from '../core/money.ts';
+import { allocate, units } from '../activity/lot-units.ts';
+import { normalizeSecurityDescription, type SecurityIdentity } from './security-identity.ts';
 import type { Form1099B, OpenSecurityLotInput } from './types.ts';
 
 export {
@@ -24,7 +25,7 @@ const WASH_WINDOW_DAYS = 30;
 const MS_PER_DAY = 86_400_000;
 
 /** Form 8949 column (f) codes produced by wash-sale and market-discount adjustments. */
-export type Form8949AdjustmentCode = '' | 'W' | 'D' | 'WD';
+export type Form8949AdjustmentCode = '' | 'W' | 'D' | 'WD' | 'B' | 'BW' | 'BD' | 'BWD';
 
 /** Form 8949 row after wash-sale and market-discount adjustments. */
 export interface Form8949AdjustedRow {
@@ -53,24 +54,25 @@ export interface WashSaleResult {
   readonly marketDiscountInterestCents: Cents;
 }
 
-interface MutableLot {
-  description: string;
+interface MutableLot extends SecurityIdentity {
   dateAcquired: string;
   dateSold: string | null;
   proceedsCents: Cents;
   costBasisCents: Cents;
   adjustmentCents: Cents;
   quantity: number;
+  replacementUnits: bigint;
+  digitalAsset: boolean;
+  ira: boolean;
+  basisCorrected: boolean;
   term: 'short' | 'long';
   basisReportedToIrs: boolean;
-  soldIndex: number | null;
+  acquiredDay: number;
+  soldDay: number;
   brokerWashReported: boolean;
   washSaleDisallowedCents: Cents;
   marketDiscountCents: Cents;
   marketDiscountOrdinaryIncomeCents: Cents;
-  ticker?: string;
-  cusip?: string;
-  isin?: string;
 }
 
 function utcDay(iso: string, field: string): number {
@@ -79,17 +81,6 @@ function utcDay(iso: string, field: string): number {
   const month = Number(iso.slice(5, 7));
   const day = Number(iso.slice(8, 10));
   return Date.UTC(year, month - 1, day) / MS_PER_DAY;
-}
-
-function copyIdentifiers(row: { readonly ticker?: string; readonly cusip?: string; readonly isin?: string }): Pick<
-  MutableLot,
-  'ticker' | 'cusip' | 'isin'
-> {
-  return {
-    ...(row.ticker !== undefined ? { ticker: row.ticker } : {}),
-    ...(row.cusip !== undefined ? { cusip: row.cusip } : {}),
-    ...(row.isin !== undefined ? { isin: row.isin } : {}),
-  };
 }
 
 function codeHas(code: string | undefined, letter: string): boolean {
@@ -103,19 +94,12 @@ function nonNegativeCents(value: Cents | undefined): Cents {
 
 /** True when the broker already reported Box 1g / code W for this lot. */
 export function lotHasBrokerReportedWashSale(row: Form1099B): boolean {
-  if (row.washSaleDisallowedCents !== undefined) return true;
-  if (codeHas(row.adjustmentCode, 'W')) return true;
-  return false;
-}
-
-function brokerWashCents(row: Form1099B): Cents {
-  if (row.washSaleDisallowedCents !== undefined) return nonNegativeCents(row.washSaleDisallowedCents);
-  return nonNegativeCents(row.adjustmentCents);
+  return row.washSaleDisallowedCents !== undefined || codeHas(row.adjustmentCode, 'W');
 }
 
 function initialAdjustmentCents(row: Form1099B, reported: boolean, brokerWash: Cents): Cents {
   if (row.adjustmentCents !== undefined) {
-    if (reported && row.adjustmentCents === 0 && brokerWash > 0) return brokerWash;
+    if (reported && row.adjustmentCents === 0 && brokerWash > 0 && !codeHas(row.adjustmentCode, 'B')) return brokerWash;
     return row.adjustmentCents;
   }
   return reported ? brokerWash : 0;
@@ -126,99 +110,166 @@ function rawGain(lot: MutableLot): Cents {
   return lot.proceedsCents - lot.costBasisCents + lot.adjustmentCents;
 }
 
-function toMutableSold(row: Form1099B, index: number): MutableLot {
-  const reported = lotHasBrokerReportedWashSale(row);
-  const brokerWash = reported ? brokerWashCents(row) : 0;
-  return {
-    description: row.description,
-    dateAcquired: row.dateAcquired,
-    dateSold: row.dateSold,
-    proceedsCents: row.proceedsCents,
-    costBasisCents: row.costBasisCents,
-    adjustmentCents: initialAdjustmentCents(row, reported, brokerWash),
-    quantity: row.quantity ?? 1,
-    term: row.term,
-    basisReportedToIrs: row.basisReportedToIrs,
-    soldIndex: index,
-    brokerWashReported: reported,
-    washSaleDisallowedCents: brokerWash,
-    marketDiscountCents: nonNegativeCents(row.marketDiscountCents),
-    marketDiscountOrdinaryIncomeCents: 0,
-    ...copyIdentifiers(row),
-  };
+function replacementUnits(row: { quantity?: number; digitalAsset?: boolean }): bigint {
+  if (row.digitalAsset) return 0n;
+  const quantity = row.quantity ?? 1;
+  if (!Number.isFinite(quantity) || quantity <= 0 || quantity > Number.MAX_SAFE_INTEGER) {
+    fail('INVALID_INPUT', 'Check the security lot quantity.');
+  }
+  const exact = quantity.toFixed(8);
+  if (Number(exact) !== quantity) fail('INVALID_INPUT', 'Lot quantities support up to eight decimal places.');
+  return units(exact);
 }
 
 function toMutableOpen(row: OpenSecurityLotInput): MutableLot {
   return {
     description: row.description,
+    ticker: row.ticker,
+    cusip: row.cusip,
+    isin: row.isin,
     dateAcquired: row.dateAcquired,
+    costBasisCents: row.costBasisCents,
     dateSold: null,
     proceedsCents: 0,
-    costBasisCents: row.costBasisCents,
     adjustmentCents: 0,
     quantity: row.quantity ?? 1,
+    replacementUnits: replacementUnits(row),
+    digitalAsset: row.digitalAsset === true,
+    ira: row.ira === true,
+    basisCorrected: false,
     term: 'short',
     basisReportedToIrs: false,
-    soldIndex: null,
+    acquiredDay: utcDay(row.dateAcquired, 'dateAcquired'),
+    soldDay: Number.POSITIVE_INFINITY,
     brokerWashReported: false,
     washSaleDisallowedCents: 0,
     marketDiscountCents: 0,
     marketDiscountOrdinaryIncomeCents: 0,
-    ...copyIdentifiers(row),
   };
 }
 
-function withinWashWindow(saleDay: number, acquireDay: number): boolean {
-  return Math.abs(acquireDay - saleDay) <= WASH_WINDOW_DAYS;
+/** A sold lot also participates as a replacement up to its sale date. */
+function toMutableSold(row: Form1099B): MutableLot {
+  const reported = lotHasBrokerReportedWashSale(row);
+  const brokerWash = reported ? nonNegativeCents(row.washSaleDisallowedCents ?? row.adjustmentCents) : 0;
+  return {
+    ...toMutableOpen(row),
+    dateSold: row.dateSold,
+    proceedsCents: row.proceedsCents,
+    adjustmentCents: initialAdjustmentCents(row, reported, brokerWash),
+    ira: false,
+    basisCorrected: codeHas(row.adjustmentCode, 'B'),
+    term: row.term,
+    basisReportedToIrs: row.basisReportedToIrs,
+    soldDay: utcDay(row.dateSold, 'dateSold'),
+    brokerWashReported: reported,
+    washSaleDisallowedCents: brokerWash,
+    marketDiscountCents: nonNegativeCents(row.marketDiscountCents),
+  };
 }
 
-function isReplacementCandidate(sold: MutableLot, candidate: MutableLot, soldIdx: number, candIdx: number): boolean {
-  if (soldIdx === candIdx) return false;
-  if (!securitiesAreSubstantiallyIdentical(sold, candidate)) return false;
-  if (candidate.quantity <= 0) return false;
-  if (sold.dateSold === null) return false;
-  const saleDay = utcDay(sold.dateSold, 'dateSold');
-  const acquireDay = utcDay(candidate.dateAcquired, 'dateAcquired');
-  if (candidate.dateSold !== null && candidate.dateSold < sold.dateAcquired) return false;
-  return withinWashWindow(saleDay, acquireDay);
+const ID_FIELDS = ['ticker', 'cusip', 'isin'] as const;
+type Identifier = typeof ID_FIELDS[number];
+
+interface Queue {
+  readonly acquisitions: MutableLot[];
+  head: number;
 }
 
-function applyWashToPair(sold: MutableLot, replacement: MutableLot, lossCents: Cents, remainingSoldQty: number): {
-  readonly disallowed: Cents;
-  readonly washedQty: number;
-} {
-  const washQty = Math.min(remainingSoldQty, replacement.quantity);
-  if (washQty <= 0 || remainingSoldQty <= 0 || lossCents <= 0) return { disallowed: 0, washedQty: 0 };
-  const disallowed = Math.round((lossCents * washQty) / remainingSoldQty);
-  sold.adjustmentCents += disallowed;
-  sold.washSaleDisallowedCents += disallowed;
-  replacement.costBasisCents += disallowed;
-  replacement.quantity -= washQty;
-  return { disallowed, washedQty: washQty };
+interface SecurityGroup {
+  readonly fields: readonly Identifier[];
+  readonly lots: MutableLot[];
+  readonly indexes: Map<string, Map<string, Queue>>;
 }
 
-function washSoldLot(lots: MutableLot[], sold: MutableLot, soldIdx: number): Cents {
-  let remainingLoss = -rawGain(sold);
-  let remainingQty = sold.quantity;
-  let disallowedTotal = 0;
-  for (let i = 0; i < lots.length; i += 1) {
-    const candidate = lots[i];
-    if (candidate === undefined || !isReplacementCandidate(sold, candidate, soldIdx, i)) continue;
-    const applied = applyWashToPair(sold, candidate, remainingLoss, remainingQty);
-    disallowedTotal += applied.disallowed;
-    remainingQty -= applied.washedQty;
-    remainingLoss = -rawGain(sold);
-    if (remainingLoss <= 0 || remainingQty <= 0) break;
+function identifiers(lot: MutableLot): Identifier[] {
+  return ID_FIELDS.filter((field) => lot[field]?.trim());
+}
+
+/** Group by which identifiers exist. Three optional identifiers give at most eight groups. */
+function groupAcquisitions(lots: MutableLot[]): SecurityGroup[] {
+  const groups = new Map<string, SecurityGroup>();
+  const ordered = lots.filter((lot) => !lot.digitalAsset).sort((a, b) => a.acquiredDay - b.acquiredDay);
+  for (const lot of ordered) {
+    const fields = identifiers(lot);
+    const key = fields.join();
+    const group: SecurityGroup = groups.get(key) ?? { fields, lots: [], indexes: new Map<string, Map<string, Queue>>() };
+    group.lots.push(lot);
+    groups.set(key, group);
   }
-  return disallowedTotal;
+  return [...groups.values()];
 }
 
-function washOneLossLot(lots: MutableLot[], soldIdx: number): Cents {
-  const sold = lots[soldIdx];
-  if (sold === undefined || sold.dateSold === null) return 0;
-  if (sold.brokerWashReported) return 0;
-  if (-rawGain(sold) <= 0) return 0;
-  return washSoldLot(lots, sold, soldIdx);
+/** Every shared identifier must agree. Only fall back to the name if none are shared. */
+function identityKey(lot: MutableLot, fields: readonly Identifier[]): string {
+  if (!fields.length) return normalizeSecurityDescription(lot.description);
+  return JSON.stringify(fields.map((field) => lot[field]?.trim().replace(/\s+/g, ' ').toUpperCase()));
+}
+
+function matchingQueue(group: SecurityGroup, sold: MutableLot): Queue | undefined {
+  const shared = group.fields.filter((field) => sold[field]?.trim());
+  const projection = shared.join();
+  let index = group.indexes.get(projection);
+  if (!index) {
+    index = new Map<string, Queue>();
+    for (const lot of group.lots) {
+      const key = identityKey(lot, shared);
+      const queue: Queue = index.get(key) ?? { acquisitions: [], head: 0 };
+      queue.acquisitions.push(lot);
+      index.set(key, queue);
+    }
+    group.indexes.set(projection, index);
+  }
+  return index.get(identityKey(sold, shared));
+}
+
+/**
+ * Sales are processed in date order. An expired, fully matched or already disposed
+ * purchase can never be used again. With date-only records, ignore lots also
+ * closed on the sale date, including other slices of this very disposition.
+ */
+function firstEligible(queue: Queue, saleDay: number): MutableLot | undefined {
+  while (queue.head < queue.acquisitions.length) {
+    const item = queue.acquisitions[queue.head];
+    if (!item || item.acquiredDay > saleDay + WASH_WINDOW_DAYS) return undefined;
+    if (item.soldDay > saleDay && item.replacementUnits > 0n && item.acquiredDay >= saleDay - WASH_WINDOW_DAYS) return item;
+    queue.head += 1;
+  }
+  return undefined;
+}
+
+function earliest(queues: readonly Queue[], day: number): MutableLot | undefined {
+  let first: MutableLot | undefined;
+  for (const queue of queues) {
+    const item = firstEligible(queue, day);
+    if (item && (!first || item.acquiredDay < first.acquiredDay)) first = item;
+  }
+  return first;
+}
+
+/** Even a sub-cent allocation consumes replacement capacity for those shares. */
+function matchReplacement(sold: MutableLot, candidate: MutableLot, remaining: bigint): bigint {
+  const size = remaining < candidate.replacementUnits ? remaining : candidate.replacementUnits;
+  const disallowed = allocate(-rawGain(sold), size, remaining);
+  sold.adjustmentCents = assertCents(sold.adjustmentCents + disallowed);
+  sold.washSaleDisallowedCents += disallowed;
+  // Rev. Rul. 2008-5 disallows the loss without increasing an IRA's basis.
+  if (!candidate.ira) candidate.costBasisCents = assertCents(candidate.costBasisCents + disallowed);
+  candidate.replacementUnits -= size;
+  return size;
+}
+
+function washOneLossLot(groups: readonly SecurityGroup[], sold: MutableLot): Cents {
+  if (sold.digitalAsset || sold.brokerWashReported || rawGain(sold) >= 0) return 0;
+  const queues = groups.map((group) => matchingQueue(group, sold)).filter((q): q is Queue => q !== undefined);
+  // A lot can have been a replacement itself. Its current sale still covers all units.
+  let remaining = replacementUnits(sold);
+  while (remaining > 0n) {
+    const candidate = earliest(queues, sold.soldDay);
+    if (!candidate) break;
+    remaining -= matchReplacement(sold, candidate, remaining);
+  }
+  return sold.washSaleDisallowedCents;
 }
 
 function applyMarketDiscount(lot: MutableLot): Cents {
@@ -231,9 +282,15 @@ function applyMarketDiscount(lot: MutableLot): Cents {
   return recognized;
 }
 
+function basisCode(wash: boolean, discount: boolean): Form8949AdjustmentCode {
+  if (wash) return discount ? 'BWD' : 'BW';
+  return discount ? 'BD' : 'B';
+}
+
 function form8949Code(lot: MutableLot): Form8949AdjustmentCode {
   const wash = lot.washSaleDisallowedCents > 0;
   const discount = lot.marketDiscountCents > 0;
+  if (lot.basisCorrected) return basisCode(wash, discount);
   if (wash && discount) return 'WD';
   if (wash) return 'W';
   if (discount) return 'D';
@@ -272,25 +329,24 @@ export function detectWashSales(
 ): WashSaleResult {
   const sold = (soldLots ?? []).map(toMutableSold);
   const open = (openLots ?? []).map(toMutableOpen);
-  const lots = [...sold, ...open];
-  const lossOrder = sold
-    .map((lot, i) => ({ i, day: lot.dateSold === null ? 0 : utcDay(lot.dateSold, 'dateSold') }))
-    .sort((a, b) => a.day - b.day || a.i - b.i);
+  const groups = groupAcquisitions([...sold, ...open]);
+  // 26 CFR 1.1091-1(b)-(d): unknown same-day disposal order follows acquisition order.
+  const lossOrder = [...sold].sort((a, b) => a.soldDay - b.soldDay || a.acquiredDay - b.acquiredDay);
   let inferredWashSaleDisallowedCents = 0;
   for (const item of lossOrder) {
-    inferredWashSaleDisallowedCents += washOneLossLot(lots, item.i);
+    inferredWashSaleDisallowedCents = assertCents(inferredWashSaleDisallowedCents + washOneLossLot(groups, item));
   }
   let marketDiscountInterestCents = 0;
   for (const lot of sold) marketDiscountInterestCents += applyMarketDiscount(lot);
   const brokerWashSaleDisallowedCents = sumLotField(sold, (lot) => (lot.brokerWashReported ? lot.washSaleDisallowedCents : 0));
   return {
     rows: sold.map(to8949Row),
-    openLots: open.map((lot) => ({
+    openLots: open.map((lot, index) => ({
+      ...openLots?.[index],
       description: lot.description,
       dateAcquired: lot.dateAcquired,
       costBasisCents: lot.costBasisCents,
       quantity: lot.quantity,
-      ...copyIdentifiers(lot),
     })),
     totalDisallowedCents: brokerWashSaleDisallowedCents + inferredWashSaleDisallowedCents,
     brokerWashSaleDisallowedCents,

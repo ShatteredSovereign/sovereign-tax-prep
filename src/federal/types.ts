@@ -1,6 +1,8 @@
 /**
  * Federal Individual (Form 1040) & Business (1120-S, 1065, 1120) Input/Output Models.
  */
+import type { Form1099B, OpenSecurityLotInput } from './investment-types.ts';
+export type { Form1099B, OpenSecurityLotInput } from './investment-types.ts';
 import type { Cents } from '../core/money.ts';
 import type { FilingStatus, FormPackMeta, TaxYear } from '../tax-packs/types.ts';
 import type { ScheduleFInput } from './schedule-f.ts';
@@ -93,39 +95,6 @@ export interface Form1099Div {
   readonly federalWithheldCents?: Cents;
 }
 
-/** Type `Form1099B`. */
-export interface Form1099B {
-  readonly description: string;
-  readonly dateAcquired: string;
-  readonly dateSold: string;
-  readonly proceedsCents: Cents;
-  readonly costBasisCents: Cents;
-  readonly adjustmentCents?: Cents;
-  /** IRS Form 8949 column (f) code, such as `W` (wash sale) or `D` (market discount). */
-  readonly adjustmentCode?: string;
-  /** Form 1099-B Box 1g wash-sale loss disallowed. When present, §1091 is not recomputed on this lot. */
-  readonly washSaleDisallowedCents?: Cents;
-  /** Form 1099-B Box 1f accrued market discount (IRS adjustment code `D`). */
-  readonly marketDiscountCents?: Cents;
-  readonly term: 'short' | 'long';
-  readonly basisReportedToIrs: boolean;
-  readonly quantity?: number;
-  readonly ticker?: string;
-  readonly cusip?: string;
-  readonly isin?: string;
-}
-
-/** Unsold replacement lot used for IRC §1091 wash-sale basis adjustments. */
-export interface OpenSecurityLotInput {
-  readonly description: string;
-  readonly dateAcquired: string;
-  readonly costBasisCents: Cents;
-  readonly quantity?: number;
-  readonly ticker?: string;
-  readonly cusip?: string;
-  readonly isin?: string;
-}
-
 /** Type `Form1099Nec`. */
 export interface Form1099Nec {
   readonly payerName: string;
@@ -168,6 +137,7 @@ export interface Form5498Input {
 
 /** Form 4562 depreciation summary bolted in from sovereign-fixed-assets. */
 export interface FixedAssetDepreciationInput {
+  readonly propertyId?: string;
   readonly assetDescription: string;
   readonly section179Cents: Cents;
   readonly bonusDepreciationCents: Cents;
@@ -188,6 +158,9 @@ export interface ScheduleCInput {
 
 /** Type `ScheduleEPropertyInput`. */
 export interface ScheduleEPropertyInput {
+  readonly rentalDays?: number;
+  readonly personalDays?: number;
+  readonly manualDepreciationCents?: Cents;
   readonly propertyAddress: string;
   readonly rentsReceivedCents: Cents;
   readonly expensesCents: Cents;

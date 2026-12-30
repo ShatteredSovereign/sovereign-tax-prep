@@ -2,6 +2,7 @@
  * IRC §705 / §752 partner outside basis, §731 excess-distribution gain,
  * and §704(d) loss limitation with suspended-loss carryforward.
  */
+import { positiveItems, negativeItems } from './separate-items.ts';
 import { clampMinZero, type Cents } from '../core/money.ts';
 import type { GeneratedK1, OwnerShareInput, PartnerBasisResult } from './business-types.ts';
 
@@ -45,7 +46,7 @@ function incomeIncreases(k1: GeneratedK1): Cents {
     clampMinZero(k1.interestIncomeCents) +
     clampMinZero(k1.dividendsCents) +
     clampMinZero(k1.taxExemptInterestCents) +
-    clampMinZero(k1.guaranteedPaymentsCents)
+    positiveItems(k1) + clampMinZero(k1.otherTaxExemptCents ?? 0)
   );
 }
 
@@ -54,7 +55,7 @@ function currentYearLosses(k1: GeneratedK1, nondeductibleShare: Cents, priorSusp
     clampMinZero(-k1.ordinaryBusinessIncomeCents) +
     clampMinZero(-k1.interestIncomeCents) +
     clampMinZero(-k1.dividendsCents) +
-    nondeductibleShare +
+    negativeItems(k1) + nondeductibleShare +
     priorSuspended
   );
 }

@@ -4,7 +4,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fail } from '../core/errors.ts';
 import { parseDollarAmountToCents } from '../core/dollars-parse.ts';
+import { newActivityRows } from '../activity/statements.ts';
 import { computeReturnWorkspace } from '../return-workspace/compute.ts';
+import { saveBusinessAmounts, selectOwner } from '../return-workspace/business-fields.ts';
 import { workingReturnFromHandoffBody } from './handoff-routes.ts';
 import {
   addAsset,
@@ -25,9 +27,8 @@ import {
   upsertScheduleC,
   upsertScheduleEProperty,
 } from '../return-workspace/actions.ts';
-import { loadReturnWorkspace, saveReturnWorkspace } from '../return-workspace/store.ts';
+import { changeReturnYear, loadReturnWorkspace, openSavedYear, saveReturnWorkspace } from '../return-workspace/store.ts';
 import type { PriorYearTakeover, ReturnFormKind, ReturnWorkspace } from '../return-workspace/types.ts';
-import type { TaxYear } from '../tax-packs/types.ts';
 import type { CoreRouteDeps } from './compute-routes.ts';
 
 const HTTP_OK = 200;
@@ -44,7 +45,7 @@ const YEAR_2024 = 2024;
 const YEAR_2025 = 2025;
 const YEAR_2026 = 2026;
 
-function asYear(raw: unknown): TaxYear {
+function asYear(raw: unknown): ReturnWorkspace['taxYear'] {
   const year = Number(raw ?? YEAR_2025);
   if (year === YEAR_2024 || year === YEAR_2025 || year === YEAR_2026) return year;
   fail('INVALID_INPUT', 'Tax year must be 2024, 2025, or 2026.');
@@ -86,6 +87,8 @@ const ACTIONS: ReadonlyMap<string, ActionFn> = new Map<string, ActionFn>([
     taxesInsurance: body['taxesInsurance'] ?? '0',
     depreciation: body['depreciation'] ?? '0',
     passive: body['passive'] !== false,
+    activeParticipation: body['activeParticipation'] !== false,
+    rentalDays: body['rentalDays'], personalDays: body['personalDays'], directExpenses: body['directExpenses'],
   })],
   ['w2', (ws, body) => addW2(ws, {
     employerName: readText(body['employerName']),
@@ -95,6 +98,8 @@ const ACTIONS: ReadonlyMap<string, ActionFn> = new Map<string, ActionFn>([
   ['asset', addAsset],
   ['disposition', addDisposition],
   ['owner', addOwner],
+  ['select-owner', selectOwner],
+  ['business', saveBusinessAmounts],
   ['schedule-l', (ws, body) => saveScheduleL(ws, body['column'] === 'beginning' ? 'beginning' : 'ending', body)],
   ['support', saveSupportAmounts],
   ['lot', addOpeningLot],
@@ -129,19 +134,19 @@ async function handleImportCsv(req: IncomingMessage, res: ServerResponse, dataDi
   const body = await deps.readBodyJson(req);
   const workspace = requireWorkspace(dataDir);
   const filename = readText(body['filename'], 'activity.csv');
-  const parsed = parseActivityCsv({
+  const parsed = newActivityRows(workspace, parseActivityCsv({
     text: readText(body['text']),
     filename,
     accountId: readText(body['accountId'], 'taxable'),
     ira: body['ira'] === true,
-  });
+  }));
   const next = {
     ...workspace,
     individual: {
       ...workspace.individual,
       forms1099B: parsed.lots.length > 0 ? [...workspace.individual.forms1099B, ...parsed.lots] : workspace.individual.forms1099B,
     },
-    activity: [...workspace.activity, ...parsed.activity.filter((row) => !workspace.activity.some((saved) => saved.txnId === row.txnId))],
+    activity: [...workspace.activity, ...parsed.activity],
     audit: [...workspace.audit, { at: new Date().toISOString(), actor: 'preparer', action: 'import-csv', detail: `Imported ${parsed.kind} from ${filename}.` }],
   };
   saveReturnWorkspace(dataDir, next);
@@ -155,10 +160,19 @@ async function handleHandoff(req: IncomingMessage, res: ServerResponse, dataDir:
 
 async function handleRoll(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
   await deps.readBodyJson(req);
-  persist(dataDir, rollForwardWorkspace(requireWorkspace(dataDir)), deps, res);
+  const ws = requireWorkspace(dataDir);
+  if (ws.savedYears?.some((record) => record.taxYear === ws.taxYear + 1)) {
+    fail('INVALID_INPUT', 'The next year already exists. Open the saved year to preserve its entries.');
+  }
+  persist(dataDir, changeReturnYear(dataDir, ws, rollForwardWorkspace(ws)), deps, res);
 }
 
-function takeoverFromBody(body: Record<string, unknown>): PriorYearTakeover {
+async function handleOpenYear(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
+  const body = await deps.readBodyJson(req);
+  persist(dataDir, openSavedYear(dataDir, requireWorkspace(dataDir), asYear(body['taxYear'])), deps, res);
+}
+
+function takeoverFromBody(body: Record<string, unknown>, partnership: boolean): PriorYearTakeover {
   return {
     sourceYear: Number(body['sourceYear'] ?? YEAR_2024),
     notes: readText(body['notes']),
@@ -169,8 +183,7 @@ function takeoverFromBody(body: Record<string, unknown>): PriorYearTakeover {
     passiveActivityLossCarryforwardCents: parseDollarAmountToCents(body['pal'], 'PAL'),
     scheduleL: {
       cashCents: parseDollarAmountToCents(body['cash'], 'cash'),
-      retainedEarningsCents: parseDollarAmountToCents(body['retainedEarnings'], 'retained earnings'),
-      partnersCapitalCents: parseDollarAmountToCents(body['retainedEarnings'], 'partners capital'),
+      [partnership ? 'partnersCapitalCents' : 'retainedEarningsCents']: parseDollarAmountToCents(body['retainedEarnings'], 'equity'),
     },
     scheduleM2: {
       beginningAaaCents: parseDollarAmountToCents(body['aaa'], 'AAA'),
@@ -181,7 +194,8 @@ function takeoverFromBody(body: Record<string, unknown>): PriorYearTakeover {
 
 async function handleTakeover(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
   const body = await deps.readBodyJson(req);
-  persist(dataDir, applyPriorYearTakeover(requireWorkspace(dataDir), takeoverFromBody(body)), deps, res);
+  const ws = requireWorkspace(dataDir);
+  persist(dataDir, applyPriorYearTakeover(ws, takeoverFromBody(body, ws.form === '1065')), deps, res);
 }
 
 /** Working-return routes used by the Government Form screens. */
@@ -193,6 +207,7 @@ export function returnWorkspaceRoutes(deps: CoreRouteDeps): readonly (readonly [
     ['POST /api/return-workspace/action', (req, res, dir) => handleAction(req, res, dir, deps)],
     ['POST /api/return-workspace/import-csv', (req, res, dir) => handleImportCsv(req, res, dir, deps)],
     ['POST /api/return-workspace/import-handoff', (req, res, dir) => handleHandoff(req, res, dir, deps)],
+    ['POST /api/return-workspace/open-year', (req, res, dir) => handleOpenYear(req, res, dir, deps)],
     ['POST /api/return-workspace/roll-forward', (req, res, dir) => handleRoll(req, res, dir, deps)],
     ['POST /api/return-workspace/takeover', (req, res, dir) => handleTakeover(req, res, dir, deps)],
   ];

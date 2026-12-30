@@ -15,7 +15,7 @@ export function renderClientReturnPanelHtml(): string {
     '<div><label>Tax year<select id="cr-year-select"><option value="2025">2025</option><option value="2026">2026</option><option value="2024">2024</option></select></label></div>',
     '<div><button id="cr-start-btn" type="button" class="btn-accent">Start return</button></div>',
     '</div>',
-    '<div id="cr-status" class="mono" style="margin-top:8px;"></div>',
+    '<div id="cr-years" class="actions"></div><div id="cr-status" class="mono" style="margin-top:8px;"></div>',
     '</div>',
     '<div class="card" style="margin-bottom:14px;">',
     '<div class="item-head"><div><h2 style="margin:0;">Import Tax Packet from Sovereign Accounting</h2>',
@@ -65,10 +65,15 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
     if (!box || !tieOut) return;
     if (titleEl) titleEl.textContent = 'Form ' + tieOut.form + ' — ' + tieOut.entityName + ' (TY ' + tieOut.taxYear + ')';
     var checks = tieOut.checks || [];
+    var questions = tieOut.wallet && tieOut.wallet.questions.length;
     var failed = checks.filter(function (c) { return c.applies && c.passed === false; });
     if (badgeEl) {
       badgeEl.textContent = failed.length ? (failed.length + ' internal check(s) out of balance') : 'Internal checks reviewed';
       badgeEl.className = failed.length ? 'pill pill-warn' : 'pill pill-ok';
+    }
+    if (badgeEl && questions && !failed.length) {
+      badgeEl.textContent = 'Client questions pending';
+      badgeEl.className = 'pill pill-warn';
     }
     var rowsHtml = (tieOut.rows || []).map(function (r) {
       return '<tr><td>' + esc(r.section) + '</td><td class="mono">' + esc(r.line) + '</td><td>' + esc(r.label) + '</td>'
@@ -79,15 +84,36 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
       return '<tr><td>' + esc(c.label) + '</td><td>' + esc(status) + '</td><td>' + esc(c.detail) + '</td>'
         + '<td class="num" style="text-align:right;font-variant-numeric:tabular-nums;">' + (c.differenceCents === null ? '—' : esc(fmtAlignedUsd(c.differenceCents))) + '</td></tr>';
     }).join('');
-    box.innerHTML = '<table style="width:100%;table-layout:fixed;border-collapse:collapse;"><thead><tr>'
+    box.innerHTML = rwWalletHtml(tieOut.wallet) + '<table style="width:100%;table-layout:fixed;border-collapse:collapse;"><thead><tr>'
       + '<th>Schedule / Form</th><th>Line</th><th>Description</th><th style="text-align:right;">Amount</th></tr></thead><tbody>'
       + rowsHtml + '</tbody></table><h3 style="margin-top:12px;">Internal checks</h3>'
       + '<table style="width:100%;table-layout:fixed;border-collapse:collapse;"><thead><tr><th>Check</th><th>Result</th><th>Detail</th><th style="text-align:right;">Difference</th></tr></thead><tbody>'
       + checkHtml + '</tbody></table>';
   }
+  function crYears(ws) {
+    var box = document.getElementById('cr-years');
+    if (!ws || !box) return;
+    box.replaceChildren();
+    document.getElementById('cr-form-select').value = ws.form;
+    document.getElementById('cr-year-select').value = String(ws.taxYear);
+    (ws.savedYears || []).forEach(function (copy) {
+      if (copy.taxYear === ws.taxYear) return;
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Open saved ' + copy.taxYear + ' return';
+      button.addEventListener('click', function () {
+        crApiPost('/api/return-workspace/open-year', { taxYear: copy.taxYear }).then(function (data) {
+          crShow(data, document.getElementById('cr-status'), 'Opened the saved return.');
+        });
+      });
+      box.appendChild(button);
+    });
+  }
   function crShow(data, statusEl, okText) {
     if (data && data.tieOut) {
       renderTieOutTable(data.tieOut);
+      crYears(data.workspace);
+      if (typeof gfLoad === 'function') gfLoad();
       if (statusEl) statusEl.textContent = okText;
     } else if (statusEl) statusEl.textContent = (data && data.error) ? data.error : 'Request failed.';
   }
@@ -127,7 +153,7 @@ export const CLIENT_RETURN_CLIENT_SCRIPT = `
   });
   function crReload() {
     fetch('/api/return-workspace').then(function (r) { return r.json(); }).then(function (data) {
-      if (data && data.tieOut) renderTieOutTable(data.tieOut);
+      if (data && data.tieOut) { renderTieOutTable(data.tieOut); crYears(data.workspace); }
     }).catch(function () { /* first visit has no return yet */ });
   }
   document.querySelectorAll('.tab[data-tab="clientreturn"]').forEach(function (t) {

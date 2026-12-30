@@ -120,7 +120,14 @@ const GF_IRS_JS = `
   function gfFillAmounts() {
     var showPy = gfShowPy();
     document.querySelectorAll('.irs-sheet').forEach(function (sheet) {
-      sheet.classList.toggle('gov-nopy', !showPy);
+      var beginning = sheet.classList.contains('irs-boy-eoy');
+      var hasPrior = Array.from(sheet.querySelectorAll('[data-py]')).some(function (cell) {
+        var b = gfFindBox(cell.getAttribute('data-py'));
+        return b && b.columns.pyCents != null;
+      });
+      sheet.classList.toggle('gov-nopy', !beginning && (!showPy || !hasPrior));
+      var title = sheet.querySelector('.irs-title');
+      if (title) title.textContent = GF_TITLES[sheet.getAttribute('data-form-sheet')] || 'Tax worksheet';
     });
     document.querySelectorAll('.irs-amt[data-box]').forEach(function (el) {
       var box = gfFindBox(el.getAttribute('data-box'));
@@ -128,6 +135,15 @@ const GF_IRS_JS = `
       el.textContent = !box ? (full ? 'Unsupported' : '') : (box.unsupported ? 'Unsupported' : gfMoney(box.columns.finalCents));
       el.classList.toggle('override', !!(box && box.reviewBadge));
       el.classList.toggle('unsupported', !box || !!box.unsupported);
+    });
+    if (typeof gfScheduleAnswers === 'function') gfScheduleAnswers();
+    var year = gfState.data.workspace ? gfState.data.workspace.taxYear : gfState.data.returnFace && gfState.data.returnFace.taxYear;
+    if (year) document.querySelectorAll('.irs-year,.irs-tax-year,.irs-year-span,.irs-page2-head span:first-child,.irs-page-break,.irs-foot span:last-child,[data-box-row="1040:26"] .lbl,.irs-q').forEach(function (el) {
+      Array.from(el.childNodes).forEach(function (node) {
+        if (node.nodeType !== 3) return;
+        if (!node.originalYearText) node.originalYearText = node.textContent;
+        node.textContent = node.originalYearText.replace(/2025/g, String(year)).replace(/2024/g, String(year - 1));
+      });
     });
     document.querySelectorAll('.irs-py[data-py]').forEach(function (el) {
       var box = gfFindBox(el.getAttribute('data-py'));
@@ -192,7 +208,9 @@ const GF_IRS_JS = `
   function gfFillSheetYear(root, py) {
     root.querySelectorAll('.irs-amt[data-box]').forEach(function (el) {
       var box = gfFindBox(el.getAttribute('data-box'));
-      el.textContent = box ? gfMoney(py ? box.columns.pyCents : box.columns.finalCents) : '';
+      if (!box) { el.textContent = el.closest('[data-full-form]') ? 'Unsupported' : ''; return; }
+      var missing = box.unsupported && (!py || box.columns.pyCents == null);
+      el.textContent = missing ? 'Unsupported' : gfMoney(py ? box.columns.pyCents : box.columns.finalCents);
     });
   }
   function gfCloneFormSheets(py) {
@@ -319,6 +337,10 @@ const GF_SIDE_JS = `
   function gfRender1116() {
     var box = document.getElementById('gf-1116'); if (!box || !gfState.data) return;
     var rec = gfState.data.form1116 || { rows: [] };
+    if (gfState.data.liveReturn && !rec.rows.length) {
+      box.textContent = 'No foreign tax credit workpaper for this return.';
+      return;
+    }
     box.innerHTML = '<table class="f1116-table"><thead><tr><th>BASKET</th><th>COUNTRY</th><th>SOURCE</th><th class="num">GROSS</th><th class="num">DED</th><th class="num">TAX PAID</th><th class="num">PY</th><th class="num">AUTO-FLOW</th><th class="num">OVERRIDE</th><th class="num">DELTA</th><th class="num">FINAL</th><th class="num">CF</th></tr></thead><tbody>'
       + (rec.rows || []).map(function (r) {
         return '<tr><td>' + esc(r.basket) + '</td><td>' + esc(r.countryCode) + '</td><td><button type="button" class="btn-sm gf-jump" data-src="' + esc(r.jumpSourceId) + '">' + esc(r.sourceLabel) + '</button></td>'

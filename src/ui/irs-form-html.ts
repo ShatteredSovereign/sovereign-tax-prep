@@ -49,7 +49,7 @@ function scheduleMast(schedule: string, title: string, year: string): string {
 
 function sheet(formId: string, header: string, sections: readonly { readonly title: string; readonly lines: readonly IrsLineSpec[] }[]): string {
   const body = sections.map((sec) => `<div class="irs-sec">${escapeHtml(sec.title)}</div>${irsLines(sec.lines)}`).join('');
-  return `<article class="irs-sheet" data-form-sheet="${escapeHtml(formId)}" style="display:none">${header}${body}<div class="irs-foot"><span>${escapeHtml(formId)}</span><span>2025</span></div></article>`;
+  return `<article class="irs-sheet" data-form-sheet="${escapeHtml(formId)}" style="display:none">${header}${body}<div class="irs-foot"><span class="irs-title"></span><span class="irs-tax-year">2025</span></div></article>`;
 }
 
 function L(formId: string, line: string, label: string, emph = false): IrsLineSpec {
@@ -85,7 +85,7 @@ function renderSchedulesAtoCHtml(): string {
       { title: 'Part II — Ordinary Dividends', lines: [L('schB', '6', 'Add the amounts on line 5', true)] },
     ]),
     sheet('schC', scheduleMast('SCHEDULE C', 'Profit or Loss From Business', '2025'), [
-      { title: 'Part I — Income', lines: [L('schC', '1', 'Gross receipts or sales'), L('schC', '2', 'Returns and allowances'), L('schC', '3', 'Subtract line 2 from line 1'), L('schC', '5', 'Gross profit'), L('schC', '7', 'Gross income', true)] },
+      { title: 'Part I — Income', lines: [L('schC', '1', 'Gross receipts or sales'), L('schC', '2', 'Returns and allowances'), L('schC', '3', 'Subtract line 2 from line 1'), L('schC', '4', 'Cost of goods sold'), L('schC', '5', 'Gross profit'), L('schC', '7', 'Gross income', true)] },
       { title: 'Part II — Expenses / Net Profit', lines: [L('schC', '28', 'Total expenses'), L('schC', '31', 'Net profit or (loss)', true)] },
     ]),
   ].join('');
@@ -96,9 +96,9 @@ function renderSchedulesDtoSeHtml(): string {
     sheet('schD', scheduleMast('SCHEDULE D', 'Capital Gains and Losses', '2025'), [
       { title: 'Part I — Short-Term Capital Gains and Losses', lines: [
         L('schD', '1a', 'Totals for all short-term transactions reported on Form 1099-B for which basis was reported to the IRS and for which you have no adjustments'),
-        L('schD', '1b', 'Totals for all transactions reported on Form 8949 with Box A checked'),
-        L('schD', '2', 'Totals for all transactions reported on Form 8949 with Box B checked'),
-        L('schD', '3', 'Totals for all transactions reported on Form 8949 with Box C checked'),
+        L('schD', '1b', 'Totals for all transactions reported on Form 8949 with Box A or G checked'),
+        L('schD', '2', 'Totals for all transactions reported on Form 8949 with Box B or H checked'),
+        L('schD', '3', 'Totals for all transactions reported on Form 8949 with Box C or I checked'),
         L('schD', '4', 'Short-term gain from Form 6252 and short-term gain or (loss) from Forms 4684, 6781, and 8824'),
         L('schD', '5', 'Net short-term gain or (loss) from partnerships, S corporations, estates, and trusts from Schedule(s) K-1'),
         L('schD', '6', 'Short-term capital loss carryover'),
@@ -106,9 +106,9 @@ function renderSchedulesDtoSeHtml(): string {
       ] },
       { title: 'Part II — Long-Term Capital Gains and Losses', lines: [
         L('schD', '8a', 'Totals for all long-term transactions reported on Form 1099-B for which basis was reported to the IRS and for which you have no adjustments'),
-        L('schD', '8b', 'Totals for all transactions reported on Form 8949 with Box D checked'),
-        L('schD', '9', 'Totals for all transactions reported on Form 8949 with Box E checked'),
-        L('schD', '10', 'Totals for all transactions reported on Form 8949 with Box F checked'),
+        L('schD', '8b', 'Totals for all transactions reported on Form 8949 with Box D or J checked'),
+        L('schD', '9', 'Totals for all transactions reported on Form 8949 with Box E or K checked'),
+        L('schD', '10', 'Totals for all transactions reported on Form 8949 with Box F or L checked'),
         L('schD', '11', 'Gain from Form 4797, Part I; long-term gain from Forms 2439 and 6252; and long-term gain or (loss) from Forms 4684, 6781, and 8824'),
         L('schD', '12', 'Net long-term gain or (loss) from partnerships, S corporations, estates, and trusts from Schedule(s) K-1'),
         L('schD', '13', 'Capital gain distributions'),
@@ -120,7 +120,7 @@ function renderSchedulesDtoSeHtml(): string {
         L('schD', '17', 'Are lines 15 and 16 both gains?'),
         L('schD', '18', '28% rate gain'),
         L('schD', '19', 'Unrecaptured section 1250 gain'),
-        L('schD', '20', 'Are lines 18 and 19 both zero or blank?'),
+        L('schD', '20', 'Are lines 18 and 19 both zero or blank, with no Form 4952 filed?'),
         L('schD', '21', 'If line 16 is a loss, enter the smaller of the loss or ($3,000)'),
         L('schD', '22', 'Qualified dividends on Form 1040 line 3a?'),
       ] },

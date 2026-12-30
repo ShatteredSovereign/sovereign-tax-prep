@@ -1,170 +1,145 @@
 /**
- * Form 7203 — S Corporation Shareholder Stock and Debt Basis Limitations.
- * Ordering: income increases, distributions, nondeductible expenses, then losses.
- * Excess distributions over stock basis are capital gain under IRC §1368(b)(2).
+ * S corporation shareholder basis, default ordering and one debt per owner.
+ * IRS Form 7203 (Rev. December 2022), https://www.irs.gov/instructions/i7203
  */
-import { clampMinZero, type Cents } from '../core/money.ts';
-import type { Form7203Result, GeneratedK1, OwnerShareInput, ScheduleM2Result } from './business-types.ts';
-
-const FULL_OWNERSHIP_BPS = 10_000;
+import { fail } from '../core/errors.ts';
+import { clampMinZero, sumCents, type Cents } from '../core/money.ts';
+import { FULL_OWNERSHIP_BPS, type Form7203Result, type GeneratedK1, type OwnerShareInput, type ScheduleM2Result } from './business-types.ts';
+import { currentLosses, lossSchedule, priorLosses } from './form-7203-losses.ts';
+import { netRental, nonnegative } from './separate-items.ts';
 
 function hasBasisInputs(owner: OwnerShareInput): boolean {
-  return (
-    owner.beginningStockBasisCents !== undefined ||
-    owner.beginningDebtBasisCents !== undefined ||
-    owner.capitalContributionsCents !== undefined
-  );
+  return owner.beginningStockBasisCents !== undefined || owner.beginningDebtBasisCents !== undefined ||
+    owner.capitalContributionsCents !== undefined || owner.shareholderLoanAdvancesCents !== undefined ||
+    owner.beginningLoanBalanceCents !== undefined;
 }
 
-function incomeIncreases(k1: GeneratedK1): Cents {
-  return (
-    clampMinZero(k1.ordinaryBusinessIncomeCents) +
-    clampMinZero(k1.interestIncomeCents) +
-    clampMinZero(k1.dividendsCents) +
-    clampMinZero(k1.taxExemptInterestCents)
-  );
+function positive(value: Cents | undefined): Cents {
+  return clampMinZero(value ?? 0);
 }
 
-function deductibleLossItems(k1: GeneratedK1, priorSuspended: Cents): Cents {
-  return (
-    clampMinZero(-k1.ordinaryBusinessIncomeCents) +
-    clampMinZero(-k1.interestIncomeCents) +
-    clampMinZero(-k1.dividendsCents) +
-    priorSuspended
-  );
+/** Lines 3a–3m. Separate positive K-1 items from Part III losses. */
+function increases(owner: OwnerShareInput, k1: GeneratedK1): Cents[] {
+  return [
+    positive(k1.ordinaryBusinessIncomeCents), positive(k1.rentalRealEstateCents), positive(netRental(k1)),
+    positive(k1.interestIncomeCents), positive(k1.dividendsCents), positive(k1.royaltiesCents),
+    positive(k1.shortTermGainCents) + positive(k1.longTermGainCents), positive(k1.section1231Cents),
+    positive(k1.separateOtherIncomeCents), nonnegative(owner.excessDepletionCents, 'Excess depletion'),
+    positive(k1.taxExemptInterestCents) + positive(k1.otherTaxExemptCents),
+    nonnegative(owner.creditRecaptureCents, 'Credit recapture'), nonnegative(owner.stockBasisIncreaseCents, 'Other increases'),
+  ];
 }
 
-function shareholderDistribution(owner: OwnerShareInput, k1: GeneratedK1): Cents {
-  return owner.distributionsCents ?? k1.distributionsCents;
+/** Round once, to the nearest cent, without rounding line 25 first. */
+function proportion(amount: Cents, part: Cents, whole: Cents): Cents {
+  if (whole === 0) return 0;
+  return Number((BigInt(amount) * BigInt(part) + BigInt(whole) / 2n) / BigInt(whole));
 }
 
-interface DistSplit {
-  readonly nontaxableDistributionsCents: Cents;
-  readonly dividendDistributionsCents: Cents;
-  readonly excessDistributionGainCents: Cents;
+function loanActivity(owner: OwnerShareInput) {
+  const advances = nonnegative(owner.shareholderLoanAdvancesCents, 'Loan advances');
+  const repayments = nonnegative(owner.shareholderLoanRepaymentsCents, 'Principal repayments');
+  const net = owner.openAccountDebt ? Math.min(advances, repayments) : 0;
+  return { advancesCents: advances - net, repaymentsCents: repayments - net };
 }
 
-function splitDistributions(
-  distributionCents: Cents,
-  basisBeforeDist: Cents,
-  aaaShareCents: Cents,
-  aepShareCents: Cents,
-): DistSplit {
-  const taxFreeAaa = Math.min(distributionCents, clampMinZero(aaaShareCents), clampMinZero(basisBeforeDist));
-  let remaining = distributionCents - taxFreeAaa;
-  const dividend = Math.min(remaining, clampMinZero(aepShareCents));
-  remaining -= dividend;
-  const basisAfterAaa = clampMinZero(basisBeforeDist - taxFreeAaa);
-  const taxFreeBasis = Math.min(remaining, basisAfterAaa);
-  remaining -= taxFreeBasis;
+function loanSchedule(owner: OwnerShareInput, netIncrease: Cents) {
+  const beginningDebtBasisCents = nonnegative(owner.beginningDebtBasisCents, 'Beginning debt basis');
+  // Legacy workpapers recorded basis and the amount of unrecovered reductions.
+  const beginningLoanBalanceCents = owner.beginningLoanBalanceCents ??
+    sumCents([beginningDebtBasisCents, nonnegative(owner.debtBasisReductionCarryforwardCents, 'Debt basis reduction')]);
+  const capacity = beginningLoanBalanceCents - beginningDebtBasisCents;
+  if (capacity < 0) fail('INVALID_INPUT', 'Beginning debt basis exceeds outstanding principal.');
+  const { advancesCents, repaymentsCents } = loanActivity(owner);
+  const face = sumCents([beginningLoanBalanceCents, advancesCents]);
+  if (repaymentsCents > face) fail('INVALID_INPUT', 'Principal repayments exceed the outstanding loan.');
+  const debtBasisRestorationCents = Math.min(capacity, clampMinZero(netIncrease));
+  const basis = sumCents([beginningDebtBasisCents, advancesCents, debtBasisRestorationCents]);
+  const nontaxableRepaymentCents = proportion(repaymentsCents, basis, face);
   return {
-    nontaxableDistributionsCents: taxFreeAaa + taxFreeBasis,
+    beginningDebtBasisCents, beginningLoanBalanceCents, advancesCents, repaymentsCents,
+    endingLoanBalanceCents: face - repaymentsCents, debtBasisRestorationCents, nontaxableRepaymentCents,
+    basisAfterRepayment: basis - nontaxableRepaymentCents,
+  };
+}
+
+function stockSchedule(owner: OwnerShareInput, k1: GeneratedK1, nondeductible: Cents, dividend: Cents) {
+  const beginningStockBasisCents = nonnegative(owner.beginningStockBasisCents, 'Beginning stock basis');
+  const capitalContributionsCents = nonnegative(owner.capitalContributionsCents, 'Contributions');
+  const income = increases(owner, k1);
+  const incomeIncreasesCents = sumCents(income);
+  const stockBasisBeforeDistributionsCents = sumCents([beginningStockBasisCents, capitalContributionsCents, incomeIncreasesCents]);
+  const distributions = nonnegative(k1.distributionsCents - dividend, 'Nondividend distributions');
+  const reductions = [
+    nonnegative(nondeductible, 'Nondeductible expenses'), nonnegative(owner.oilGasDepletionCents, 'Oil and gas depletion'),
+    nonnegative(owner.businessCreditReductionCents, 'Credit reduction'),
+  ];
+  const afterDistribution = clampMinZero(stockBasisBeforeDistributionsCents - distributions);
+  const applied = Math.min(afterDistribution, sumCents(reductions));
+  const stockBasisDecreaseCents = nonnegative(owner.stockBasisDecreaseCents, 'Other decreases');
+  return {
+    beginningStockBasisCents, capitalContributionsCents, incomeIncreasesCents, stockBasisBeforeDistributionsCents,
+    increases: income, reductions, stockBasisDecreaseCents,
+    nontaxableDistributionsCents: Math.min(stockBasisBeforeDistributionsCents, distributions),
     dividendDistributionsCents: dividend,
-    excessDistributionGainCents: remaining,
+    excessDistributionGainCents: clampMinZero(distributions - stockBasisBeforeDistributionsCents),
+    stockBeforeLosses: afterDistribution - applied, applied,
+    // Line 23. Contributions do not restore basis. Subtract Part III losses before restoring.
+    netBeforeLosses: incomeIncreasesCents - distributions - sumCents(reductions) - stockBasisDecreaseCents,
+    excessNondeductible: clampMinZero(sumCents(reductions) - afterDistribution),
   };
 }
 
-function aaaShareForOwner(m2: ScheduleM2Result | null, ownershipBps: number, fallbackAaa: Cents): Cents {
-  if (m2 === null) return fallbackAaa;
-  return Math.round((clampMinZero(m2.aaaBeforeDistributionsCents) * ownershipBps) / FULL_OWNERSHIP_BPS);
-}
-
-function aepShareForOwner(m2: ScheduleM2Result | null, ownershipBps: number): Cents {
-  if (m2 === null) return 0;
-  return Math.round((clampMinZero(m2.accumulatedEarningsAndProfitsCents) * ownershipBps) / FULL_OWNERSHIP_BPS);
-}
-
-interface LossApplication {
-  readonly allowableLossCents: Cents;
-  readonly endingStockBasisCents: Cents;
-  readonly debtBasisAfterLossesCents: Cents;
-  readonly suspendedLossCarryforwardCents: Cents;
-}
-
-function applyLosses(stockAfterNonded: Cents, debtBasis: Cents, totalLossCents: Cents): LossApplication {
-  const stockLoss = Math.min(stockAfterNonded, totalLossCents);
-  const remainingAfterStock = totalLossCents - stockLoss;
-  const debtLoss = Math.min(debtBasis, remainingAfterStock);
-  return {
-    allowableLossCents: stockLoss + debtLoss,
-    endingStockBasisCents: stockAfterNonded - stockLoss,
-    debtBasisAfterLossesCents: debtBasis - debtLoss,
-    suspendedLossCarryforwardCents: remainingAfterStock - debtLoss,
-  };
-}
-
-function restoreDebtBasis(beginningDebt: Cents, carryforward: Cents, netIncrease: Cents): {
-  readonly restorationCents: Cents;
-  readonly stockIncreaseCents: Cents;
-  readonly restoredDebtCents: Cents;
-} {
-  const restorationCents = Math.min(clampMinZero(carryforward), clampMinZero(netIncrease));
-  return {
-    restorationCents,
-    stockIncreaseCents: clampMinZero(netIncrease) - restorationCents,
-    restoredDebtCents: beginningDebt + restorationCents,
-  };
-}
-
-function restoreOwnerDebt(owner: OwnerShareInput, netIncrease: Cents): {
-  readonly restorationCents: Cents;
-  readonly stockIncreaseCents: Cents;
-  readonly restoredDebtCents: Cents;
-} {
-  const beginningDebt = (owner.beginningDebtBasisCents ?? 0) + (owner.shareholderLoanAdvancesCents ?? 0);
-  return restoreDebtBasis(beginningDebt, owner.debtBasisReductionCarryforwardCents ?? 0, netIncrease);
-}
-
-/** Compute Form 7203 for one shareholder when basis inputs are present. */
+/** Compute the stock, debt, and loss schedules together for one shareholder. */
 export function computeForm7203ForOwner(
   owner: OwnerShareInput,
   k1: GeneratedK1,
   nondeductibleShareCents: Cents,
   m2: ScheduleM2Result | null,
 ): Form7203Result | null {
+  const dividend = proportion(m2?.dividendDistributionsCents ?? 0, owner.ownershipBps, FULL_OWNERSHIP_BPS);
+  return shareholderBasis(owner, k1, nondeductibleShareCents, dividend);
+}
+
+function shareholderBasis(
+  owner: OwnerShareInput,
+  k1: GeneratedK1,
+  nondeductibleShareCents: Cents,
+  dividend: Cents,
+): Form7203Result | null {
   if (!hasBasisInputs(owner)) return null;
-  const beginningStockBasisCents = owner.beginningStockBasisCents ?? 0;
-  const capitalContributionsCents = owner.capitalContributionsCents ?? 0;
-  const incomeIncreasesCents = incomeIncreases(k1);
-  const dist = shareholderDistribution(owner, k1);
-  const nondeductibleExpensesCents = nondeductibleShareCents;
-  const restored = restoreOwnerDebt(owner, capitalContributionsCents + incomeIncreasesCents - dist - nondeductibleExpensesCents);
-  const stockBasisBeforeDistributionsCents = beginningStockBasisCents + capitalContributionsCents + incomeIncreasesCents - restored.restorationCents;
-  const split = splitDistributions(
-    dist,
-    stockBasisBeforeDistributionsCents,
-    aaaShareForOwner(m2, owner.ownershipBps, stockBasisBeforeDistributionsCents),
-    aepShareForOwner(m2, owner.ownershipBps),
-  );
-  const afterDist = clampMinZero(stockBasisBeforeDistributionsCents - split.nontaxableDistributionsCents);
-  const nondedStock = Math.min(afterDist, nondeductibleExpensesCents);
-  const afterNonded = afterDist - nondedStock;
-  // IRC §1367(b)(2)(A): nondeductible expenses exceeding remaining stock basis reduce debt basis (not below zero).
-  const nondedDebt = Math.min(restored.restoredDebtCents, nondeductibleExpensesCents - nondedStock);
-  const nondedApplied = nondedStock + nondedDebt;
-  const debtAfterNonded = restored.restoredDebtCents - nondedDebt;
-  const priorSuspended = owner.priorYearSuspendedLossCents ?? 0;
-  const losses = applyLosses(afterNonded, debtAfterNonded, deductibleLossItems(k1, priorSuspended));
-  const repayments = owner.shareholderLoanRepaymentsCents ?? 0;
+  const { stockBeforeLosses, applied, netBeforeLosses, excessNondeductible, ...stock } =
+    stockSchedule(owner, k1, nondeductibleShareCents, dividend);
+  const current = currentLosses(k1);
+  const prior = priorLosses(owner);
+  const { basisAfterRepayment, ...loan } = loanSchedule(owner, netBeforeLosses - sumCents(current) - sumCents(prior));
+  const nondeductibleDebtCents = Math.min(basisAfterRepayment, excessNondeductible);
+  const debtBeforeLosses = basisAfterRepayment - nondeductibleDebtCents;
+  const losses = lossSchedule(current, prior, stockBeforeLosses, debtBeforeLosses);
+  const totals = losses.at(-1);
+  if (!totals) fail('INVALID_INPUT', 'Loss columns are incomplete.');
+  const endingStockBasisCents = clampMinZero(stockBeforeLosses - totals.stock - loan.debtBasisRestorationCents - stock.stockBasisDecreaseCents);
+  const endingDebtBasisCents = debtBeforeLosses - totals.debt;
   return {
-    ownerName: owner.name,
-    ownerTin: owner.tin,
-    beginningStockBasisCents,
-    capitalContributionsCents,
-    incomeIncreasesCents,
-    stockBasisBeforeDistributionsCents,
-    nontaxableDistributionsCents: split.nontaxableDistributionsCents,
-    dividendDistributionsCents: split.dividendDistributionsCents,
-    excessDistributionGainCents: split.excessDistributionGainCents,
-    nondeductibleExpensesCents: nondedApplied,
-    allowableLossCents: losses.allowableLossCents,
-    endingStockBasisCents: losses.endingStockBasisCents,
-    beginningDebtBasisCents: owner.beginningDebtBasisCents ?? 0,
-    debtBasisRestorationCents: restored.restorationCents,
-    debtBasisAfterLossesCents: losses.debtBasisAfterLossesCents,
-    endingDebtBasisCents: clampMinZero(losses.debtBasisAfterLossesCents - repayments),
-    suspendedLossCarryforwardCents: losses.suspendedLossCarryforwardCents,
+    ...stock, ...loan, ownerName: owner.name, ownerTin: owner.tin, losses, nondeductibleDebtCents,
+    nondeductibleExpensesCents: applied + nondeductibleDebtCents,
+    allowableLossCents: totals.stock + totals.debt,
+    endingStockBasisCents, endingDebtBasisCents, debtBasisAfterLossesCents: endingDebtBasisCents,
+    suspendedLossCarryforwardCents: totals.carry,
   };
+}
+
+/** Allocate the dividend tier by actual distributions without losing a rounding cent. */
+export function dividendShares(k1s: readonly GeneratedK1[], dividend: Cents): Cents[] {
+  const total = sumCents(k1s.map(k1 => nonnegative(k1.distributionsCents, 'Distributions')));
+  let cumulative = 0;
+  let assigned = 0;
+  return k1s.map(k1 => {
+    cumulative += k1.distributionsCents;
+    const share = proportion(dividend, cumulative, total) - assigned;
+    assigned += share;
+    return share;
+  });
 }
 
 /** Compute Form 7203 for every shareholder that supplied basis inputs. */
@@ -174,11 +149,12 @@ export function computeForm7203Batch(
   nondeductibleShares: readonly Cents[],
   m2: ScheduleM2Result | null,
 ): Form7203Result[] {
+  const dividends = dividendShares(k1s, m2?.dividendDistributionsCents ?? 0);
   const out: Form7203Result[] = [];
   for (const [i, owner] of owners.entries()) {
     const k1 = k1s[i];
     if (k1 === undefined) continue;
-    const row = computeForm7203ForOwner(owner, k1, nondeductibleShares[i] ?? 0, m2);
+    const row = shareholderBasis(owner, k1, nondeductibleShares[i] ?? 0, dividends[i] ?? 0);
     if (row) out.push(row);
   }
   return out;

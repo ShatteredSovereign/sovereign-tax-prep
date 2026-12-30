@@ -3,11 +3,10 @@
  * Actual per-owner distributions win over ownership-percentage pro-rata.
  * Tax-exempt interest is never mixed into taxable interest.
  */
+import { SEPARATE_KEYS } from './separate-items.ts';
 import { fail } from '../core/errors.ts';
 import { assertCents, sumCents, type Cents } from '../core/money.ts';
-import type { BusinessIncomeInput, GeneratedK1, OwnerShareInput } from './business-types.ts';
-
-const FULL_OWNERSHIP_BPS = 10_000;
+import { FULL_OWNERSHIP_BPS, type BusinessIncomeInput, type GeneratedK1, type OwnerShareInput } from './business-types.ts';
 
 /** Validate that owner basis points sum to 100.00%. */
 export function validateOwnershipBps(owners: readonly OwnerShareInput[]): void {
@@ -65,6 +64,14 @@ function shareAt(shares: readonly Cents[], index: number): Cents {
   return shares[index] ?? 0;
 }
 
+function investmentShares(input: BusinessIncomeInput, owners: readonly OwnerShareInput[]) {
+  return {
+    interest: allocateByOwnershipBps(input.separatelyStatedInterestCents ?? 0, owners),
+    dividends: allocateByOwnershipBps(input.separatelyStatedDividendsCents ?? 0, owners),
+    taxExempt: allocateByOwnershipBps(input.separatelyStatedTaxExemptInterestCents ?? 0, owners),
+  };
+}
+
 /** Build Schedule K-1s for every owner. */
 export function allocateK1s(
   input: BusinessIncomeInput,
@@ -74,14 +81,14 @@ export function allocateK1s(
   const owners = input.owners ?? [];
   validateOwnershipBps(owners);
   const ordinary = allocateByOwnershipBps(ordinaryIncomeCents, owners);
-  const interest = allocateByOwnershipBps(input.separatelyStatedInterestCents ?? 0, owners);
-  const dividends = allocateByOwnershipBps(input.separatelyStatedDividendsCents ?? 0, owners);
-  const taxExempt = allocateByOwnershipBps(input.separatelyStatedTaxExemptInterestCents ?? 0, owners);
+  const { interest, dividends, taxExempt } = investmentShares(input, owners);
+  const separate = SEPARATE_KEYS.map(key => [key, allocateByOwnershipBps(input[key] ?? 0, owners)] as const);
   const distributions = ownerDistributions(owners, input.distributionsCents ?? 0);
   return owners.map((o, i) => {
     const shareOrdinary = shareAt(ordinary, i);
     const gp = isPartnership ? (o.guaranteedPaymentsCents ?? 0) : 0;
     return {
+      ...Object.fromEntries(separate.map(([key, values]) => [key, shareAt(values, i)])),
       ownerName: o.name,
       ownerTin: o.tin,
       ownershipBps: o.ownershipBps,

@@ -3,6 +3,7 @@
  * Nets Schedule E rentals and passive K-1s, applies the $25,000 active-participation
  * rental real estate special allowance, and tracks suspended PAL carryforward.
  */
+import { rentalsForPassiveLoss } from './rental-assets.ts';
 import { clampMinZero, type Cents } from '../core/money.ts';
 import type { FilingStatus } from '../tax-packs/types.ts';
 import type { Form1040Input, ScheduleEPropertyInput, ScheduleK1Input } from './types.ts';
@@ -80,7 +81,7 @@ function collectPassiveBuckets(input: Form1040Input): {
   readonly activeRentalLoss: Cents;
 } {
   return {
-    ...collectRentalBuckets(input.scheduleEProperties ?? []),
+    ...collectRentalBuckets(rentalsForPassiveLoss(input)),
     ...collectK1Buckets(input.scheduleK1s ?? []),
   };
 }
@@ -198,7 +199,7 @@ function addPassiveK1Net(k1s: readonly ScheduleK1Input[]): Cents {
 
 /** Current-year passive net already included in AGI before Form 8582 limitation. */
 export function passiveNetIncludedInAgi(input: Form1040Input): Cents {
-  return addPassiveRentalNet(input.scheduleEProperties ?? []) + addPassiveK1Net(input.scheduleK1s ?? []);
+  return addPassiveRentalNet(rentalsForPassiveLoss(input)) + addPassiveK1Net(input.scheduleK1s ?? []);
 }
 
 /** MAGI for Form 8582: AGI with current-year passive losses added back. */

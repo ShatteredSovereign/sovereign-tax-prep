@@ -6,6 +6,13 @@ import type { Cents } from '../core/money.ts';
 import type { TaxYear } from '../tax-packs/types.ts';
 import type { TaxDiagnostic } from './types.ts';
 
+/** One hundred percent expressed in the ownership units used on K-1s. */
+export const FULL_OWNERSHIP_BPS = 10_000;
+
+/** Form 7203 Part III lists each loss category before a separate total row. */
+export const FIRST_LOSS_LINE = 35;
+export const TOTAL_LOSS_LINE = 47;
+
 /** Type `OwnerShareInput`. */
 export interface OwnerShareInput {
   readonly name: string;
@@ -17,6 +24,16 @@ export interface OwnerShareInput {
   readonly distributionsCents?: Cents;
   readonly beginningStockBasisCents?: Cents;
   readonly beginningDebtBasisCents?: Cents;
+  /** Principal is distinct from adjusted debt basis. One formal note or one open account. */
+  readonly beginningLoanBalanceCents?: Cents;
+  readonly openAccountDebt?: boolean;
+  readonly oilGasDepletionCents?: Cents;
+  readonly businessCreditReductionCents?: Cents;
+  readonly stockBasisDecreaseCents?: Cents;
+  readonly excessDepletionCents?: Cents;
+  readonly creditRecaptureCents?: Cents;
+  readonly stockBasisIncreaseCents?: Cents;
+  readonly suspendedLossesByLine?: readonly Cents[];
   readonly capitalContributionsCents?: Cents;
   readonly shareholderLoanAdvancesCents?: Cents;
   readonly shareholderLoanRepaymentsCents?: Cents;
@@ -35,6 +52,16 @@ export interface OwnerShareInput {
 export interface ScheduleLColumnInput {
   readonly cashCents?: Cents;
   readonly tradeNotesReceivableCents?: Cents;
+  readonly badDebtAllowanceCents?: Cents;
+  readonly governmentObligationsCents?: Cents;
+  readonly taxExemptSecuritiesCents?: Cents;
+  readonly mortgageLoansCents?: Cents;
+  readonly otherInvestmentsCents?: Cents;
+  readonly depletableAssetsCents?: Cents;
+  readonly accumulatedDepletionCents?: Cents;
+  readonly shortTermDebtCents?: Cents;
+  readonly nonrecourseLoansCents?: Cents;
+  readonly treasuryStockCents?: Cents;
   readonly inventoriesCents?: Cents;
   readonly otherCurrentAssetsCents?: Cents;
   readonly loansToOwnersCents?: Cents;
@@ -72,12 +99,34 @@ export interface ScheduleM2Input {
   readonly accumulatedEarningsAndProfitsCents?: Cents;
 }
 
+/** Separately stated amounts. Losses are signed, deductions positive. */
+export interface SeparateItems {
+  readonly rentalRealEstateCents?: Cents;
+  readonly otherRentalIncomeCents?: Cents;
+  readonly otherRentalExpensesCents?: Cents;
+  readonly royaltiesCents?: Cents;
+  readonly shortTermGainCents?: Cents;
+  readonly longTermGainCents?: Cents;
+  readonly section1231Cents?: Cents;
+  readonly separateOtherIncomeCents?: Cents;
+  readonly otherTaxExemptCents?: Cents;
+  readonly section179DeductionCents?: Cents;
+  readonly charitableCashCents?: Cents;
+  readonly charitableNoncashCents?: Cents;
+  readonly investmentInterestCents?: Cents;
+  readonly section59eCents?: Cents;
+  readonly separateOtherDeductionsCents?: Cents;
+  readonly foreignTaxesCents?: Cents;
+}
+
 /** Type `BusinessIncomeInput`. */
-export interface BusinessIncomeInput {
+export interface BusinessIncomeInput extends SeparateItems {
   readonly taxYear: TaxYear;
   readonly entityName: string;
   readonly ein: string;
   readonly grossReceiptsCents: Cents;
+  readonly ordinaryDispositionCents?: Cents;
+  readonly businessOtherIncomeCents?: Cents;
   readonly returnsAndAllowancesCents?: Cents;
   readonly costOfGoodsSoldCents?: Cents;
   readonly officerCompensationCents?: Cents;
@@ -99,7 +148,7 @@ export interface BusinessIncomeInput {
 }
 
 /** Type `GeneratedK1`. */
-export interface GeneratedK1 {
+export interface GeneratedK1 extends SeparateItems {
   readonly ownerName: string;
   readonly ownerTin: string;
   readonly ownershipBps: number;
@@ -154,8 +203,27 @@ export interface ScheduleM2Result {
   readonly accumulatedEarningsAndProfitsCents: Cents;
 }
 
+/** The columns of a single Part III row, including line 47. */
+export interface BasisLossRow {
+  readonly current: Cents;
+  readonly prior: Cents;
+  readonly stock: Cents;
+  readonly debt: Cents;
+  readonly carry: Cents;
+}
+
 /** Form 7203 shareholder stock and debt basis. */
 export interface Form7203Result {
+  readonly increases: readonly Cents[];
+  readonly reductions: readonly Cents[];
+  readonly losses: readonly BasisLossRow[];
+  readonly beginningLoanBalanceCents: Cents;
+  readonly advancesCents: Cents;
+  readonly repaymentsCents: Cents;
+  readonly endingLoanBalanceCents: Cents;
+  readonly nontaxableRepaymentCents: Cents;
+  readonly nondeductibleDebtCents: Cents;
+  readonly stockBasisDecreaseCents: Cents;
   readonly ownerName: string;
   readonly ownerTin: string;
   readonly beginningStockBasisCents: Cents;

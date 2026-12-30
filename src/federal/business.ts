@@ -32,6 +32,10 @@ export type {
   ScheduleM2Result,
 } from './business-types.ts';
 
+function otherBusinessIncome(input: BusinessIncomeInput): Cents {
+  return sumCents([input.ordinaryDispositionCents ?? 0, input.businessOtherIncomeCents ?? 0]);
+}
+
 function computeCommonBusinessTotals(input: BusinessIncomeInput): {
   grossProfitCents: Cents;
   totalDeductionsCents: Cents;
@@ -48,7 +52,7 @@ function computeCommonBusinessTotals(input: BusinessIncomeInput): {
   return {
     grossProfitCents,
     totalDeductionsCents,
-    ordinaryBusinessIncomeCents: grossProfitCents - totalDeductionsCents,
+    ordinaryBusinessIncomeCents: sumCents([grossProfitCents, otherBusinessIncome(input), -totalDeductionsCents]),
   };
 }
 

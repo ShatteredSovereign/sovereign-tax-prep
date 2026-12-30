@@ -1,58 +1,46 @@
 /**
  * Map working papers into Form 1040 and business-engine inputs.
  */
-import { sumCents } from '../core/money.ts';
+import { reconcileSales } from '../activity/statements.ts';
+import { walletReview } from '../activity/wallet-review.ts';
 import { runFifoLots } from '../activity/fifo.ts';
-import { currentYearMacrsCents, midQuarterApplies } from '../federal/macrs.ts';
+import { rentalShare } from '../federal/rental-assets.ts';
+import { fail } from '../core/errors.ts';
 import { sumForm4797OrdinaryCents } from '../federal/form-4797.ts';
-import type { BusinessIncomeInput } from '../federal/business-types.ts';
-import type { FixedAssetDepreciationInput, Form1040Input, Form1099B } from '../federal/types.ts';
+import type { FixedAssetDepreciationInput, Form1040Input, ScheduleEPropertyInput } from '../federal/types.ts';
+import { assetDepreciationSchedule } from './business-assets.ts';
 import type { ReturnWorkspace, WorkspaceAsset } from './types.ts';
 
-const BPS_FULL = 10_000;
+export { workspaceToBusinessInput } from './business-input.ts';
 
-function assetDepreciation(workspace: ReturnWorkspace, asset: WorkspaceAsset): FixedAssetDepreciationInput | null {
-  if (asset.disposed) return null;
-  const midQuarter = midQuarterApplies(workspace.assets, workspace.taxYear);
-  const computed = currentYearMacrsCents({
-    taxYear: workspace.taxYear,
-    placedInService: asset.placedInService,
-    costCents: asset.costCents,
-    recoveryYears: asset.recoveryYears,
-    section179Cents: asset.section179Cents,
-    electOutOfBonus: asset.electOutOfBonus,
-    midQuarter,
-  });
-  if (asset.activity === 'business') return null;
-  return {
-    assetDescription: asset.description,
-    section179Cents: computed.section179Cents,
-    bonusDepreciationCents: computed.bonusCents,
-    macrsDepreciationCents: computed.macrsCents,
-    activity: asset.activity,
-  };
+function rentalUsage(asset: WorkspaceAsset, properties: ReadonlyMap<string, ScheduleEPropertyInput>) {
+  if (asset.activity !== 'schedule-e') return {};
+  const property = properties.get(asset.propertyId);
+  if (!property) fail('INVALID_INPUT', 'Choose the rental property for each Schedule E asset.');
+  if (property.manualDepreciationCents) fail('INVALID_INPUT', 'Remove manual depreciation before using the asset register for this property.');
+  return property;
 }
 
-function businessDepreciationCents(workspace: ReturnWorkspace): number {
-  const midQuarter = midQuarterApplies(workspace.assets, workspace.taxYear);
-  let total = 0;
-  for (const asset of workspace.assets) {
-    if (asset.disposed || asset.activity !== 'business') continue;
-    total += currentYearMacrsCents({
-      taxYear: workspace.taxYear,
-      placedInService: asset.placedInService,
-      costCents: asset.costCents,
-      recoveryYears: asset.recoveryYears,
-      section179Cents: asset.section179Cents,
-      electOutOfBonus: asset.electOutOfBonus,
-      midQuarter,
-    }).totalCents;
-  }
-  return total;
+function individualAssets(workspace: ReturnWorkspace): FixedAssetDepreciationInput[] {
+  const properties = new Map(workspace.individual.scheduleEProperties.map((row) => [row.propertyAddress, row]));
+  return assetDepreciationSchedule(workspace).map(({ asset, computed }) => {
+    const usage = rentalUsage(asset, properties);
+    return {
+      assetDescription: asset.description,
+      propertyId: asset.propertyId,
+      section179Cents: rentalShare(computed.section179Cents, usage),
+      bonusDepreciationCents: rentalShare(computed.bonusCents, usage),
+      macrsDepreciationCents: rentalShare(computed.macrsCents, usage),
+      activity: asset.activity === 'schedule-e' ? 'schedule-e' : 'schedule-c',
+    };
+  });
 }
 
 function activityWithRsuBasis(workspace: ReturnWorkspace): ReturnWorkspace['activity'] {
+  const carry = new Map(workspace.replacementBasis?.map((item) => [item.txnId, item.extraCents]));
   return workspace.activity.map((row) => {
+    const deferred = carry.get(row.txnId);
+    if (deferred) return { ...row, proceedsCents: -(Math.abs(row.proceedsCents) + deferred) };
     if (!row.action.includes('RSU')) return row;
     const vest = workspace.individual.rsuVests.find((item) => item.symbol === row.symbol && item.vestDate === row.date);
     if (vest === undefined) return row;
@@ -60,7 +48,8 @@ function activityWithRsuBasis(workspace: ReturnWorkspace): ReturnWorkspace['acti
   });
 }
 
-function mergedLots(workspace: ReturnWorkspace): { readonly forms1099B: readonly Form1099B[]; readonly openLots: Form1040Input['openSecurityLots'] } {
+/** Reconcile this year's sales while keeping January replacement purchases for wash-sale matching. */
+export function mergedLots(workspace: ReturnWorkspace) {
   const seen = new Set<string>();
   const yearEnd = `${String(workspace.taxYear)}-12-31`;
   const washEnd = `${String(workspace.taxYear + 1)}-01-31`;
@@ -68,26 +57,23 @@ function mergedLots(workspace: ReturnWorkspace): { readonly forms1099B: readonly
     if (seen.has(row.txnId)) return false;
     seen.add(row.txnId);
     if (row.date <= yearEnd) return true;
-    return row.date <= washEnd && row.action.includes('BUY');
+    return row.date <= washEnd && !row.digitalAsset && row.action.includes('BUY');
   });
   const fifo = activity.length > 0 || workspace.lots.length > 0
-    ? runFifoLots(workspace.lots, activity)
+    ? runFifoLots(workspace.lots.filter((lot) => lot.dateAcquired <= yearEnd), activity)
     : { dispositions: [], openLots: workspace.individual.openSecurityLots, remainingLots: [] };
   const year = String(workspace.taxYear);
   const computed = fifo.dispositions.filter((lot) => lot.dateSold.startsWith(year));
-  const forms1099B = workspace.activity.length > 0 ? computed : workspace.individual.forms1099B;
-  return { forms1099B, openLots: fifo.openLots };
-}
-
-function stakingIncomeCents(workspace: ReturnWorkspace): number {
-  return sumCents(workspace.individual.stakingRewards.map((row) => row.fmvCents));
+  const reports = workspace.individual.forms1099B.filter((row) => row.dateSold.startsWith(year));
+  const forms1099B = reconcileSales(computed, reports);
+  return { forms1099B, openLots: fifo.openLots, remainingLots: fifo.remainingLots };
 }
 
 function activityInterest(workspace: ReturnWorkspace): NonNullable<Form1040Input['forms1099Int']> {
   const year = String(workspace.taxYear);
   const cents = workspace.activity
-    .filter((row) => row.date.startsWith(year) && row.action.includes('INTEREST'))
-    .reduce((sum, row) => sum + Math.abs(row.proceedsCents), 0);
+    .filter((row) => row.date.startsWith(year) && row.action.includes('INTEREST') && !row.ira)
+    .reduce((sum, row) => sum + row.proceedsCents, 0);
   if (cents === 0) return [];
   return [{ payerName: 'Imported interest', taxableInterestCents: cents }];
 }
@@ -96,7 +82,7 @@ function activityDividends(workspace: ReturnWorkspace): NonNullable<Form1040Inpu
   const year = String(workspace.taxYear);
   const cents = workspace.activity
     .filter((row) => row.date.startsWith(year) && row.action.includes('DIVIDEND') && !row.ira)
-    .reduce((sum, row) => sum + Math.abs(row.proceedsCents), 0);
+    .reduce((sum, row) => sum + row.proceedsCents, 0);
   if (cents === 0) return [];
   return [{ payerName: 'Imported dividends', ordinaryDividendsCents: cents, qualifiedDividendsCents: 0 }];
 }
@@ -104,9 +90,7 @@ function activityDividends(workspace: ReturnWorkspace): NonNullable<Form1040Inpu
 /** Build Form 1040 engine input from the working return. */
 export function workspaceToForm1040Input(workspace: ReturnWorkspace): Form1040Input {
   const lots = mergedLots(workspace);
-  const assets = workspace.assets
-    .map((asset) => assetDepreciation(workspace, asset))
-    .filter((row): row is FixedAssetDepreciationInput => row !== null);
+  const assets = individualAssets(workspace);
   const papers = workspace.individual;
   return {
     taxYear: workspace.taxYear,
@@ -127,7 +111,7 @@ export function workspaceToForm1040Input(workspace: ReturnWorkspace): Form1040In
     }),
     ...(papers.form6781 !== undefined ? { form6781: papers.form6781 } : {}),
     ...(assets.length > 0 ? { fixedAssets: assets } : {}),
-    otherIncomeCents: papers.otherIncomeCents + stakingIncomeCents(workspace),
+    otherIncomeCents: papers.otherIncomeCents + walletReview(workspace).stakingCents,
     estimatedTaxPaymentsCents: papers.estimatedTaxPaymentsCents,
     form4797OrdinaryGainLossCents: sumForm4797OrdinaryCents(workspace.dispositions),
     priorYearSaly: {
@@ -135,53 +119,5 @@ export function workspaceToForm1040Input(workspace: ReturnWorkspace): Form1040In
       longTermCapitalLossCarryforwardCents: papers.longTermCapitalLossCarryforwardCents,
       passiveActivityLossCarryforwardCents: papers.passiveActivityLossCarryforwardCents,
     },
-  };
-}
-
-function ownersWithDistributions(papers: ReturnWorkspace['business']): ReturnWorkspace['business']['owners'] {
-  if (papers.owners.some((owner) => owner.distributionsCents !== undefined && owner.distributionsCents !== 0)) {
-    return papers.owners;
-  }
-  if (papers.distributionsCents === 0 || papers.owners.length === 0) return papers.owners;
-  return papers.owners.map((owner) => ({
-    ...owner,
-    distributionsCents: Math.round((papers.distributionsCents * owner.ownershipBps) / BPS_FULL),
-  }));
-}
-
-function detailDeductions(papers: ReturnWorkspace['business']): number {
-  const parts = [
-    papers.repairsCents, papers.badDebtsCents, papers.taxesAndLicensesCents, papers.interestExpenseCents,
-    papers.advertisingCents, papers.pensionCents, papers.employeeBenefitsCents, papers.mealsCents,
-  ];
-  return parts.reduce<number>((sum, value) => sum + (value ?? 0), 0);
-}
-
-/** Build 1120-S / 1065 / 1120 engine input from the working return. */
-export function workspaceToBusinessInput(workspace: ReturnWorkspace): BusinessIncomeInput {
-  const papers = workspace.business;
-  const dep = papers.depreciationForm4562Cents !== 0 ? papers.depreciationForm4562Cents : businessDepreciationCents(workspace);
-  const gain = sumForm4797OrdinaryCents(workspace.dispositions);
-  return {
-    taxYear: workspace.taxYear,
-    entityName: papers.entityName,
-    ein: papers.ein,
-    grossReceiptsCents: papers.grossReceiptsCents + (gain > 0 ? gain : 0),
-    returnsAndAllowancesCents: papers.returnsAndAllowancesCents,
-    costOfGoodsSoldCents: papers.costOfGoodsSoldCents,
-    officerCompensationCents: papers.officerCompensationCents,
-    salariesAndWagesCents: papers.salariesAndWagesCents,
-    rentExpenseCents: papers.rentExpenseCents,
-    depreciationForm4562Cents: dep,
-    otherDeductionsCents: papers.otherDeductionsCents + detailDeductions(papers) + (gain < 0 ? -gain : 0),
-    separatelyStatedInterestCents: papers.separatelyStatedInterestCents,
-    separatelyStatedDividendsCents: papers.separatelyStatedDividendsCents,
-    distributionsCents: papers.distributionsCents,
-    bookIncomeCents: papers.bookIncomeCents,
-    nondeductibleExpensesCents: papers.nondeductibleExpensesCents,
-    owners: ownersWithDistributions(papers),
-    ...(papers.scheduleLBeginning !== undefined ? { scheduleLBeginning: papers.scheduleLBeginning } : {}),
-    ...(papers.scheduleLEnding !== undefined ? { scheduleLEnding: papers.scheduleLEnding } : {}),
-    ...(papers.scheduleM2 !== undefined ? { scheduleM2: papers.scheduleM2 } : {}),
   };
 }

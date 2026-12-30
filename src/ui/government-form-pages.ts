@@ -33,11 +33,11 @@ const POPOUT_SCRIPT = `
     set('irs-street', t.streetAddress); set('irs-city', t.city); set('irs-state', t.state); set('irs-zip', t.zip);
     document.querySelectorAll('.irs-amt[data-box]').forEach(function (el) {
       var box = (data.boxes || []).filter(function (b) { return b.boxId === el.getAttribute('data-box'); })[0];
-      el.textContent = box ? money(box.columns.finalCents) : '';
+      el.textContent = box ? (box.unsupported ? 'Unsupported' : money(box.columns.finalCents)) : '';
     });
     document.querySelectorAll('.irs-py[data-py]').forEach(function (el) {
       var box = (data.boxes || []).filter(function (b) { return b.boxId === el.getAttribute('data-py'); })[0];
-      el.textContent = box ? money(box.columns.pyCents) : '';
+      el.textContent = box && box.columns.pyCents != null ? money(box.columns.pyCents) : '';
     });
   }
   function paint(data, sel) {

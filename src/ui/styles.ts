@@ -267,6 +267,17 @@ body.govform-open .stats{display:none}
 .irs-boy-eoy .irs-py{display:block !important}
 .irs-8949-head,.irs-8949-row{display:grid;grid-template-columns:1.4fr .8fr .8fr .9fr .9fr .5fr .8fr .9fr;gap:4px;font-size:10px;border-bottom:1px solid #ddd;padding:2px 0}
 .irs-8949-head{font-weight:800}
+.irs-sales summary{cursor:pointer;padding:8px 0;border-bottom:1px solid #cbd5e1;font-size:12px}
+.irs-sales summary strong{float:right;font-variant-numeric:tabular-nums}
+.irs-8949-row,.irs-8949-head{grid-template-columns:minmax(46px,1fr) 53px 53px 72px 72px 25px 64px 72px;gap:3px}
+.irs-8949-row span:first-child,.irs-8949-head span{overflow-wrap:anywhere}
+.irs-8949-row span:nth-child(n+2),.rw-questions strong,.sum-row strong,#cr-tieout-table td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.irs-8949-head span:nth-child(n+4){text-align:right}
+.rw-questions{color:#40280a;background:#fffbeb;border-left:3px solid #d97706;padding:10px;margin:10px 0}
+.rw-questions h3,.rw-questions p,.rw-questions strong,.rw-questions span,.support-sheet .sum-row{color:inherit}
+#rw-import-result details,.irs-sales{overflow-x:auto}
+@media(max-width:800px){.irs-sheet{padding:14px 10px}.irs-8949-row,.irs-8949-head{font-size:9px}.gov-desk{padding:10px 4px}}
+
 .irs-8949-row span:nth-child(n+4){text-align:right;font-variant-numeric:tabular-nums}
 .sov-license-billing a{color:#9ec1ff !important}
 .f1116-recon{margin-top:12px;background:#fff;color:#111;border:1px solid #111;padding:10px}

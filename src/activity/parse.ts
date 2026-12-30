@@ -7,11 +7,12 @@ import type { Form1099B } from '../federal/types.ts';
 import type { WorkspaceActivity } from '../return-workspace/types.ts';
 import { csvCell, parseCsvTable, type CsvTable } from './csv.ts';
 import { detectActivityCsvKind, type ActivityCsvKind } from './detect.ts';
+import { walletFields } from './wallet-review.ts';
 
 const MAX_SEEN_IDS = 20_000;
 
 function yesReported(raw: string): boolean {
-  return raw.toUpperCase().includes('YES');
+  return /^yes\b/i.test(raw.trim());
 }
 
 function termOf(raw: string): 'short' | 'long' {
@@ -22,8 +23,10 @@ function parseBroker1099B(table: CsvTable): Form1099B[] {
   return table.rows.map((row, idx) => {
     const wash = parseDollarAmountToCents(csvCell(table, row, 'wash_sale_disallowed_box_1g'), `1099-B wash ${String(idx)}`);
     return {
+      saleTxnId: csvCell(table, row, 'sale_txn_id'),
+      statement: '1099-B',
       description: csvCell(table, row, 'symbol'),
-      ticker: csvCell(table, row, 'symbol').split(' ')[0] ?? '',
+      ticker: csvCell(table, row, 'symbol'),
       dateAcquired: csvCell(table, row, 'date_acquired'),
       dateSold: csvCell(table, row, 'date_sold'),
       proceedsCents: parseDollarAmountToCents(csvCell(table, row, 'proceeds_box_1d'), 'proceeds'),
@@ -38,6 +41,9 @@ function parseBroker1099B(table: CsvTable): Form1099B[] {
 
 function parseCrypto1099Da(table: CsvTable): Form1099B[] {
   return table.rows.map((row) => ({
+    saleTxnId: csvCell(table, row, 'sale_txn_id'),
+    statement: '1099-DA',
+    digitalAsset: true,
     description: csvCell(table, row, 'digital_asset'),
     ticker: csvCell(table, row, 'digital_asset'),
     dateAcquired: csvCell(table, row, 'date_acquired'),
@@ -72,6 +78,7 @@ function parseBrokerActivity(table: CsvTable, accountId: string, sourceFile: str
 
 function parseCryptoExchange(table: CsvTable, accountId: string, sourceFile: string): WorkspaceActivity[] {
   return table.rows.map((row) => activityRow({
+    ...walletFields(table, row, 'exchange'),
     txnId: csvCell(table, row, 'txn_id'),
     date: csvCell(table, row, 'date'),
     accountId,
@@ -88,6 +95,7 @@ function parseCryptoExchange(table: CsvTable, accountId: string, sourceFile: str
 
 function parseOnchain(table: CsvTable, accountId: string, sourceFile: string): WorkspaceActivity[] {
   return table.rows.map((row) => activityRow({
+    ...walletFields(table, row, 'chain'),
     txnId: csvCell(table, row, 'txn_id'),
     date: csvCell(table, row, 'date'),
     accountId,
@@ -109,16 +117,24 @@ export interface ParsedActivityFile {
   readonly activity: readonly WorkspaceActivity[];
 }
 
-function dedupeActivity(rows: readonly WorkspaceActivity[]): WorkspaceActivity[] {
-  const seen = new Set<string>();
-  const out: WorkspaceActivity[] = [];
-  for (const row of rows) {
-    if (seen.has(row.txnId)) continue;
-    if (seen.size >= MAX_SEEN_IDS) fail('INVALID_INPUT', 'Too many unique transaction ids.');
-    seen.add(row.txnId);
-    out.push(row);
+function repeatedActivity(row: WorkspaceActivity, seen: ReadonlyMap<string, WorkspaceActivity>): boolean {
+  if (!row.txnId.trim()) fail('INVALID_INPUT', 'A transaction is missing its ID.');
+  const saved = seen.get(row.txnId);
+  if (!saved) return false;
+  if (JSON.stringify(saved) !== JSON.stringify(row)) {
+    fail('INVALID_INPUT', 'One transaction ID has conflicting details in this file. Review the source rows.');
   }
-  return out;
+  return true;
+}
+
+function dedupeActivity(rows: readonly WorkspaceActivity[]): WorkspaceActivity[] {
+  const seen = new Map<string, WorkspaceActivity>();
+  for (const row of rows) {
+    if (repeatedActivity(row, seen)) continue;
+    if (seen.size >= MAX_SEEN_IDS) fail('INVALID_INPUT', 'Too many unique transaction ids.');
+    seen.set(row.txnId, row);
+  }
+  return [...seen.values()];
 }
 
 /** Parse one source CSV. Unknown layouts fail closed. */

@@ -2,6 +2,8 @@
  * Full IRS paper-sheet facsimiles. Every official numbered line is rendered.
  * Unsupported amounts are marked on the sheet rather than omitted.
  */
+import { dispositionHeader } from './investment-client.ts';
+import { basisPages, ownerPicker } from './business-client.ts';
 import { escapeHtml } from './brand.ts';
 import { irsLine, type IrsLineSpec } from './irs-form-html.ts';
 import {
@@ -25,7 +27,6 @@ import {
   FORM_4562_LINES,
   FORM_4797_LINES,
   FORM_6781_LINES,
-  FORM_7203_LINES,
   FORM_8582_LINES,
   FORM_8949_LINES,
   PARTNER_BASIS_LINES,
@@ -53,7 +54,7 @@ function mast(formNo: string, title: string, schedule = false): string {
 }
 
 function sheet(formId: string, header: string, body: string, extraClass = ''): string {
-  return `<article class="irs-sheet${extraClass}" data-form-sheet="${formId}" data-full-form="1" style="display:none">${header}${body}<div class="irs-foot"><span>${escapeHtml(formId)}</span><span>Official numbered lines</span></div></article>`;
+  return `<article class="irs-sheet${extraClass}" data-form-sheet="${formId}" data-full-form="1" style="display:none">${header}${body}<div class="irs-foot"><span class="irs-title"></span><span class="irs-tax-year">2025</span></div></article>`;
 }
 
 function linesHtml(formId: string, title: string, lines: readonly IrsCatalogLine[]): string {
@@ -71,11 +72,11 @@ function scheduleLHtml(formId: string, lines: readonly IrsCatalogLine[]): string
 }
 
 function form8949Html(): string {
-  const cols = '<div class="irs-8949-head"><span>(a) Description</span><span>(b) Acquired</span><span>(c) Sold</span><span>(d) Proceeds</span><span>(e) Basis</span><span>(f) Code</span><span>(g) Adjustment</span><span>(h) Gain or (loss)</span></div>';
+  const cols = dispositionHeader();
   return [
     linesHtml('f8949', 'Part I — Short-term and Part II — Long-term totals', FORM_8949_LINES),
     '<div class="irs-sec">Transactions (columns a through h)</div>',
-    cols,
+    '<template id="gf-8949-head">' + cols + '</template>',
     '<div id="gf-8949-lots" class="irs-8949-lots">No dispositions yet.</div>',
   ].join('');
 }
@@ -87,16 +88,18 @@ export function renderFullBusinessFormsHtml(): string {
     sheet('f1120sK', mast('1120-S', 'Schedule K — Shareholders’ Pro Rata Share Items', true), linesHtml('f1120sK', 'Shareholders’ pro rata share items', FORM_1120S_K_LINES)),
     sheet('f1120sL', mast('1120-S', 'Schedule L — Balance Sheets per Books', true), scheduleLHtml('f1120sL', FORM_1120S_L_LINES), ' irs-boy-eoy'),
     sheet('f1120sM1', mast('1120-S', 'Schedule M-1 — Reconciliation of Income (Loss) per Books', true), linesHtml('f1120sM1', 'Book-to-tax reconciliation', FORM_1120S_M1_LINES)),
-    sheet('f1120sM2', mast('1120-S', 'Schedule M-2 — Analysis of AAA, PTI, AE&P, and OAA', true), linesHtml('f1120sM2', 'Accumulated adjustments account', FORM_1120S_M2_LINES)),
-    sheet('f1120sK1', mast('1120-S', 'Schedule K-1 — Shareholder’s Share of Income', true), linesHtml('f1120sK1', 'Shareholder K-1', FORM_1120S_K1_LINES)),
-    sheet('f7203', mast('7203', 'S Corporation Shareholder Stock and Debt Basis Limitations'), linesHtml('f7203', 'Part I stock basis, Part II debt basis, Part III allowable losses', FORM_7203_LINES)),
+    sheet('f1120sM2', mast('1120-S', 'Schedule M-2 — Analysis of AAA, PTI, AE&P, and OAA', true),
+      linesHtml('f1120sM2', 'Accumulated adjustments account', FORM_1120S_M2_LINES) +
+      '<div class="irs-sec">Accumulated earnings and profits</div><div data-aep-balances></div>'),
+    sheet('f1120sK1', mast('1120-S', 'Schedule K-1 — Shareholder’s Share of Income', true), ownerPicker() + linesHtml('f1120sK1', 'Shareholder K-1', FORM_1120S_K1_LINES)),
+    sheet('f7203', mast('7203', 'S Corporation Shareholder Stock and Debt Basis Limitations'), basisPages(linesHtml)),
     sheet('f1065', mast('1065', 'U.S. Return of Partnership Income'), linesHtml('f1065', 'Income, deductions, tax and payments', FORM_1065_LINES)),
     sheet('f1065K', mast('1065', 'Schedule K — Partners’ Distributive Share Items', true), linesHtml('f1065K', 'Partners’ distributive share items', FORM_1065_K_LINES)),
     sheet('f1065L', mast('1065', 'Schedule L — Balance Sheets per Books', true), scheduleLHtml('f1065L', FORM_1065_L_LINES), ' irs-boy-eoy'),
     sheet('f1065M1', mast('1065', 'Schedule M-1 — Reconciliation of Income (Loss) per Books', true), linesHtml('f1065M1', 'Book-to-tax reconciliation', FORM_1065_M1_LINES)),
     sheet('f1065M2', mast('1065', 'Schedule M-2 — Analysis of Partners’ Capital Accounts', true), linesHtml('f1065M2', 'Partners’ capital', FORM_1065_M2_LINES)),
-    sheet('f1065K1', mast('1065', 'Schedule K-1 — Partner’s Share of Income', true), linesHtml('f1065K1', 'Partner K-1', FORM_1065_K1_LINES)),
-    sheet('partnerBasis', mast('1065', 'Partner Outside Basis and §752 Liabilities'), linesHtml('partnerBasis', 'Outside basis rollforward', PARTNER_BASIS_LINES)),
+    sheet('f1065K1', mast('1065', 'Schedule K-1 — Partner’s Share of Income', true), ownerPicker() + linesHtml('f1065K1', 'Partner K-1', FORM_1065_K1_LINES)),
+    sheet('partnerBasis', mast('1065', 'Partner Outside Basis and §752 Liabilities'), ownerPicker() + linesHtml('partnerBasis', 'Outside basis rollforward', PARTNER_BASIS_LINES)),
   ].join('');
 }
 

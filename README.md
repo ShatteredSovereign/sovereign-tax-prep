@@ -10,6 +10,12 @@
 
 Zero-dependency TypeScript US federal (`1040`, `1120-S`, `1065`, `1120`) and 50-state tax preparation engine, CLI (`stax`), and local Web UI, built for **Node.js**, **Grok Build**, standalone local use, and bolting into `sovereign-accounting` via `sovereign.module.v1`.
 
+## Return workpapers
+
+For an individual return, enter opening lots before importing activity. Use consistent account names and transaction identifiers, include January replacement purchases and import broker statements after the activity. Review unmatched deposits, basis corrections and Form 8949 detail before rolling forward. Reopen either saved year to inspect the carried lots. Follow [Form 8949 instructions](https://www.irs.gov/instructions/i8949) and [IRS digital asset guidance](https://www.irs.gov/individuals/international-taxpayers/frequently-asked-questions-on-digital-asset-transactions) when reviewing statement coverage and fees.
+
+For an entity, enter owners, separately stated items and both Schedule L balances. A blank depreciation override uses the asset register. An explicit zero overrides page one only. Review special depreciation methods and short tax years separately. Form 7203 supports the default loss ordering and one debt per shareholder. Unsupported lines stay marked for review.
+
 ## Standalone & Suite Bolt-In
 
 - **100% Standalone**: Own CLI (`stax`), own local `127.0.0.1` Web UI, own user-chosen data directory, zero runtime dependencies, zero dependency on `sovereign-accounting`.

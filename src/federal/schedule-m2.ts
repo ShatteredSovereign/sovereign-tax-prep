@@ -3,25 +3,26 @@
  * Other Adjustments Account (OAA), and Previously Taxed Income (PTI).
  * Distribution ordering follows IRC §1368.
  */
+import { positiveItems, negativeItems } from './separate-items.ts';
 import { clampMinZero, type Cents } from '../core/money.ts';
 import type { BusinessIncomeInput, ScheduleM2Result } from './business-types.ts';
 
 function separatelyStatedIncome(input: BusinessIncomeInput): Cents {
   const interest = input.separatelyStatedInterestCents ?? 0;
   const dividends = input.separatelyStatedDividendsCents ?? 0;
-  return clampMinZero(interest) + clampMinZero(dividends);
+  return clampMinZero(interest) + clampMinZero(dividends) + positiveItems(input);
 }
 
 function separatelyStatedLoss(input: BusinessIncomeInput): Cents {
   const interest = input.separatelyStatedInterestCents ?? 0;
   const dividends = input.separatelyStatedDividendsCents ?? 0;
-  return clampMinZero(-interest) + clampMinZero(-dividends);
+  return clampMinZero(-interest) + clampMinZero(-dividends) + negativeItems(input);
 }
 
 function taxExemptIncome(input: BusinessIncomeInput): Cents {
   const m2 = input.scheduleM2?.taxExemptIncomeCents;
   if (m2 !== undefined) return m2;
-  return input.separatelyStatedTaxExemptInterestCents ?? 0;
+  return (input.separatelyStatedTaxExemptInterestCents ?? 0) + (input.otherTaxExemptCents ?? 0);
 }
 
 interface AaaOps {
@@ -82,7 +83,8 @@ export function computeScheduleM2(
   ordinaryBusinessIncomeCents: Cents,
 ): ScheduleM2Result {
   const ops = computeAaaOps(input, ordinaryBusinessIncomeCents);
-  const ordered = orderDistributions(input, ops.aaaBeforeDistributionsCents);
+  // Distributions draw on AAA before the year's net negative adjustment.
+  const ordered = orderDistributions(input, Math.max(ops.beginningAaaCents, ops.aaaBeforeDistributionsCents));
   return {
     ...ops,
     distributionsFromAaaCents: ordered.distributionsFromAaaCents,

@@ -8,6 +8,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Reconcile broker statements to account lots, show adjusted 8949 detail, separate wallet questions from income and preserve basis across saved years.
+- Link asset depreciation, sales and rental use to the return. Add shareholder stock and debt basis, owner-specific statements and opening and closing Schedule L detail.
+- Keep draft errors visible without substituting partial return totals. Opening a comparison or pop-out preserves unsupported lines.
+
 - Rebuilt Government Form sheets for Forms 1120-S, 1065, Schedules K, L, M-1, M-2, K-1, Schedule D, and Forms 7203, 4562, 4797, 8582, 6781, and 8949 as full official numbered line grids. Schedule L shows beginning and end of tax year. Lines the engine cannot fill stay on the form and are marked Unsupported.
 - Scoped the form navigator to the open return and stopped the 1120-S masthead from wrapping.
 - Stopped the What's New banner from rewriting changelog text as a JSON read error. Import and save errors now appear next to the control that failed.
