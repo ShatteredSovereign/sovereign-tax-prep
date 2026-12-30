@@ -3,6 +3,7 @@
  * to the live working return.
  */
 import { BUSINESS_CLIENT } from './business-client.ts';
+import { IDENTITY_CLIENT } from './identity-client.ts';
 import { ASSET_CLIENT } from './asset-client.ts';
 import { RENTAL_CLIENT } from './rental-client.ts';
 import { SPECIAL_GAINS_CLIENT } from './special-gains.ts';
@@ -11,7 +12,7 @@ import { INDIVIDUAL_K1_CLIENT } from './individual-k1.ts';
 import { ITEMIZED_CLIENT } from './itemized-client.ts';
 import { SELF_EMPLOYED_CLIENT } from './self-employed-client.ts';
 
-export const RETURN_WORKSPACE_CLIENT_SCRIPT = ASSET_CLIENT + BUSINESS_CLIENT + RENTAL_CLIENT + INVESTMENT_CLIENT + SPECIAL_GAINS_CLIENT + INDIVIDUAL_K1_CLIENT + ITEMIZED_CLIENT + SELF_EMPLOYED_CLIENT + `
+export const RETURN_WORKSPACE_CLIENT_SCRIPT = IDENTITY_CLIENT + ASSET_CLIENT + BUSINESS_CLIENT + RENTAL_CLIENT + INVESTMENT_CLIENT + SPECIAL_GAINS_CLIENT + INDIVIDUAL_K1_CLIENT + ITEMIZED_CLIENT + SELF_EMPLOYED_CLIENT + `
   function rwVal(id) { var el = document.getElementById(id); return el ? el.value : ''; }
   function rwChecked(id) { var el = document.getElementById(id); return !!(el && el.checked); }
   function rwPost(path, body, scope) {
@@ -126,14 +127,9 @@ export const RETURN_WORKSPACE_CLIENT_SCRIPT = ASSET_CLIENT + BUSINESS_CLIENT + R
     document.querySelectorAll('.support-sheet .rw-error,#rw-import-result,#rw-batch-result,#rw-invest-save-status,#gf-detail').forEach(function (el) {
       el.replaceChildren();
     });
-    var t = ws.individual.taxpayer;
-    var fields = { first:t.firstName, last:t.lastName, ssn:t.ssn, street:t.streetAddress, city:t.city,
-      state:t.state, zip:t.zip, fs:ws.individual.filingStatus, entity:ws.business.entityName, ein:ws.business.ein,
-      'to-year':String(ws.taxYear - 1) };
-    Object.keys(fields).forEach(function (id) {
-      var el = document.getElementById('rw-' + id);
-      if (el) el.value = fields[id] || '';
-    });
+    rwShowIdentity(ws);
+    var prior = document.getElementById('rw-to-year');
+    if (prior) prior.value = String(ws.taxYear - 1);
     rwLoadIndividualPapers(ws);
     rwRateFields(ws);
     rwLoadItemized(ws);
@@ -193,18 +189,7 @@ export const RETURN_WORKSPACE_CLIENT_SCRIPT = ASSET_CLIENT + BUSINESS_CLIENT + R
     }).join('');
   }
   function rwBind(id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); }
-  rwBind('rw-save-identity', function () {
-    rwPost('/api/return-workspace/action', {
-      action:'identity', 'individual.taxpayer.firstName':rwVal('rw-first'), 'individual.taxpayer.lastName':rwVal('rw-last'),
-      'individual.taxpayer.ssn':rwVal('rw-ssn'), 'individual.taxpayer.streetAddress':rwVal('rw-street'),
-      'individual.taxpayer.city':rwVal('rw-city'), 'individual.taxpayer.state':rwVal('rw-state'),
-      'individual.taxpayer.zip':rwVal('rw-zip'), 'individual.filingStatus':rwVal('rw-fs'),
-      'business.entityName':rwVal('rw-entity'), 'business.ein':rwVal('rw-ein')
-    }).then(function (data) {
-      rwRefresh(data, 'rw-identity-error');
-      if (data && data.workspace) rwError('rw-identity-error', 'Identity saved.');
-    });
-  });
+  rwBind('rw-save-identity', rwSaveIdentity);
   rwBind('rw-add-w2', function () {
     rwSaveSource('w2', { action: 'w2', editIndex: rwVal('rw-w2-choice'), employerName: rwVal('rw-w2-emp'),
       wages: rwVal('rw-w2-wages'), federalWithheld: rwVal('rw-w2-wh'),

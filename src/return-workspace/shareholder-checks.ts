@@ -106,9 +106,5 @@ export function shareholderChecks(ws: ReturnWorkspace, result: BusinessReturnRes
   if (result.form7203.length === result.k1s.length) {
     checks.push(...loanDifferences(ws, result, true), ...loanDifferences(ws, result, false));
   }
-  const warnings = ws.businessOpening?.warnings;
-  if (warnings?.length) {
-    checks.push(review('prior-close', 'Prior close needs review', warnings.join(' ') + ' Correct the prior return and refresh the opening balances.'));
-  }
   return checks;
 }

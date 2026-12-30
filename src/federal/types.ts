@@ -238,6 +238,7 @@ export interface Form1040Input extends SecurityPositions {
   readonly form6781?: Form6781Input;
   readonly scheduleF?: ScheduleFInput; readonly form6251?: Form6251Input;
   readonly form4797OrdinaryGainLossCents?: Cents;
+  readonly form4797LongTermGainCents?: Cents;
   readonly otherIncomeCents?: Cents;
   /** Schedule 1 line 8v portion already included in otherIncomeCents. */
   readonly digitalAssetIncomeCents?: Cents;

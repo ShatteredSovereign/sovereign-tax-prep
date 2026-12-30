@@ -3,6 +3,7 @@ import { parseDollarAmountToCents } from '../core/dollars-parse.ts';
 import { fail } from '../core/errors.ts';
 import { isCalendarDate } from '../core/identity.ts';
 import { sanitizeText } from '../core/sanitizer.ts';
+import { canonicalJson } from '../compliance/consent/consent-record.ts';
 import { refreshRegisteredSales, validateSale } from './business-assets.ts';
 import type { ReturnWorkspace, WorkspaceAsset, WorkspaceDisposition } from './types.ts';
 
@@ -34,6 +35,9 @@ function required(raw: unknown, label: string) {
 
 function nextId(ws: ReturnWorkspace): string {
   const ids = new Set(ws.dispositions.map(row => row.dispositionId));
+  for (const event of ws.audit) {
+    if (event.reversedDisposition) ids.add(event.reversedDisposition.dispositionId);
+  }
   let index = ids.size + 1;
   while (ids.has('disp-' + String(index))) index += 1;
   return 'disp-' + String(index);
@@ -107,4 +111,51 @@ export function editSale(ws: ReturnWorkspace, input: DispositionDollarInput): Re
   if (!updated) fail('INVALID_INPUT', 'Select the sale again.');
   validateSale(next, updated);
   return next;
+}
+
+interface SaleReversal {
+  readonly confirmed?: unknown;
+  readonly editDisposition?: unknown;
+  readonly expectedSale?: unknown;
+}
+
+function confirmedSale(ws: ReturnWorkspace, body: SaleReversal) {
+  if (body.confirmed !== true) fail('INVALID_INPUT', 'Confirm that this sale was recorded in error.');
+  const id = text(body.editDisposition);
+  const matches = ws.dispositions.filter(row => row.dispositionId === id);
+  const sale = matches[0];
+  if (!id || !sale || matches.length !== 1 || canonicalJson(sale) !== canonicalJson(body.expectedSale)) {
+    fail('INVALID_INPUT', 'The selected sale is missing, ambiguous or has changed. Reopen the sale and review the original amounts.');
+  }
+  return sale;
+}
+
+/** Older registers marked the asset sold without recording the sale date on the asset itself. */
+function matchesDisposal(asset: WorkspaceAsset, sale: WorkspaceDisposition): boolean {
+  return asset.disposed && (!asset.dateSold || asset.dateSold === sale.dateSold);
+}
+
+function restoreRegister(ws: ReturnWorkspace, sale: WorkspaceDisposition) {
+  if (!sale.assetId) return ws.assets;
+  const matches = ws.assets.filter(item => item.assetId === sale.assetId);
+  const asset = matches[0];
+  const competing = ws.dispositions.some(other => other !== sale && other.assetId === sale.assetId);
+  if (!asset || matches.length !== 1 || competing || !matchesDisposal(asset, sale)) {
+    fail('INVALID_INPUT', 'Review the linked asset and its sale date. The register cannot be restored unambiguously.');
+  }
+  const restored = { ...asset, disposed: false };
+  delete restored.dateSold;
+  return ws.assets.map(item => item === asset ? restored : item);
+}
+
+/** A confirmed entry error remains in the audit. Never remove a sale as a side effect of calculation or rollover. */
+export function reverseDisposition(ws: ReturnWorkspace, body: SaleReversal): ReturnWorkspace {
+  const sale = confirmedSale(ws, body);
+  const assets = restoreRegister(ws, sale);
+  const dispositions = ws.dispositions.filter(item => item !== sale);
+  const event = {
+    at: new Date().toISOString(), actor: 'preparer', action: 'reverse-disposition',
+    detail: 'Confirmed erroneous Form 4797 sale ' + sale.dispositionId, reversedDisposition: sale,
+  };
+  return refreshRegisteredSales({ ...ws, assets, dispositions, audit: [...ws.audit, event] });
 }

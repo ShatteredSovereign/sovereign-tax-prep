@@ -11,10 +11,13 @@ import { workingReturnFromHandoffBody } from './handoff-routes.ts';
 import {
   addAsset,
   addDisposition,
+  reverseDisposition,
+  saveSection1231,
   addInvestmentIncome,
   addOpeningLot,
   addOwner,
   addW2,
+  BUSINESS_ADDRESS_FIELDS,
   applyOpeningRefresh,
   previewOpeningRefresh,
   applyPriorYearTakeover,
@@ -80,7 +83,7 @@ function persist(dataDir: string, workspace: ReturnWorkspace, deps: CoreRouteDep
 function saveIdentity(ws: ReturnWorkspace, body: Record<string, unknown>): ReturnWorkspace {
   const fields = ws.form === '1040'
     ? ['firstName', 'lastName', 'ssn', 'streetAddress', 'city', 'state', 'zip'].map((key) => 'individual.taxpayer.' + key).concat('individual.filingStatus')
-    : ['business.entityName', 'business.ein'];
+    : ['business.entityName', 'business.ein', ...BUSINESS_ADDRESS_FIELDS.filter((key) => Object.hasOwn(body, key))];
   return fields.reduce((next, field) => {
     if (typeof body[field] !== 'string') fail('INVALID_INPUT', 'Complete the identity workpaper before saving.');
     return applyWorkspaceField(next, field, body[field]);
@@ -129,6 +132,8 @@ const ACTIONS: ReadonlyMap<string, ActionFn> = new Map<string, ActionFn>([
   })],
   ['asset', addAsset],
   ['disposition', addDisposition],
+  ['reverse-disposition', reverseDisposition],
+  ['section-1231', saveSection1231],
   ['owner', addOwner],
   ['select-owner', selectOwner],
   ['business', saveBusinessAmounts],

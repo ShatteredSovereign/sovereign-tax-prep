@@ -3,6 +3,7 @@
  */
 import { incomeSchedules } from './rental-client.ts';
 import { itemizedPapers } from './itemized-client.ts';
+import { identityPaper } from './identity-client.ts';
 import { assetPapers } from './asset-client.ts';
 import { investmentPickers } from './investment-client.ts';
 import { custodyPapers } from './custodial-cash-client.ts';
@@ -26,19 +27,13 @@ export function renderIrsBusinessAndInvestmentHtml(): string {
 
 function identityAndIncomePapers(): string {
   return [
-    '<article class="support-sheet" data-form-sheet="wp-identity" style="display:none"><h2>Taxpayer / Entity Identity</h2>',
-    '<div class="form-grid">',
-    textField('rw-first', 'First name'), textField('rw-last', 'Last name'), textField('rw-ssn', 'SSN'),
-    textField('rw-street', 'Street'), textField('rw-city', 'City'), textField('rw-state', 'State'), textField('rw-zip', 'ZIP'),
-    '<div class="field"><label for="rw-fs">Filing status</label><select id="rw-fs"><option value="single">Single</option><option value="mfj">Married filing jointly</option><option value="mfs">Married filing separately</option><option value="hoh">Head of household</option><option value="qss">Qualifying surviving spouse</option></select></div>',
-    textField('rw-entity', 'Entity name'), textField('rw-ein', 'EIN'),
-    '</div><button id="rw-save-identity" type="button" class="btn-accent">Save identity</button><div class="rw-error" id="rw-identity-error" role="status"></div></article>',
+    identityPaper(),
     '<article class="support-sheet" data-form-sheet="wp-w2" style="display:none"><h2>Form W-2</h2><label>W-2 to edit<select id="rw-w2-choice"></select></label><div class="form-grid">',
     textField('rw-w2-emp', 'Employer'), dollarField('rw-w2-wages', 'Box 1 wages ($)'), dollarField('rw-w2-wh', 'Box 2 federal income tax withheld ($)'),
     dollarField('rw-w2-ss', 'Box 3 Social Security wages ($)'),
     dollarField('rw-w2-medicare', 'Box 5 Medicare wages and tips ($)'), dollarField('rw-w2-medicare-wh', 'Box 6 Medicare tax withheld ($)'),
     dollarField('rw-w2-tips', 'Box 7 Social Security tips, if reported ($)'),
-    '<p class="rw-help">Leave unknown amounts blank. Missing Box 2 leaves Form 1040 withholding and payments provisional. Schedule SE uses Box 1 provisionally for a missing Box 3 and adds reported Box 7 tips.</p>',
+    '<p class="rw-help">Leave unknown amounts blank. Missing Box 2 leaves Form 1040 withholding and payments provisional. Schedule SE adds Box 7 tips to a reported Box 3. A missing Box 3 uses Box 1 provisionally, including any reported tips.</p>',
     '<p class="rw-help">Blank Box 5 uses Box 1 for a provisional calculation. Enter Boxes 5 and 6 for every W-2 to reconcile Additional Medicare withholding on Form 8959. Enter zero only if reported.</p>',
     '</div><button id="rw-add-w2" type="button" class="btn-accent">Add W-2</button><div class="rw-error" id="rw-w2-error" role="alert"></div><div id="rw-w2-list" class="mono"></div></article>',
     itemizedPapers(dollarField),
@@ -107,7 +102,7 @@ function businessIncomePapers(): string {
 function businessBalancePapers(): string {
   return [
     '<article class="support-sheet" data-form-sheet="wp-schl" style="display:none"><h2>Schedule L dollar workpaper</h2>',
-    '<p class="rw-help">Enter beginning and ending balances in dollars. The internal check reports whether assets equal liabilities and equity.</p>',
+    '<p class="rw-help">Enter beginning and ending balances in dollars. Use 0 for a verified zero. The check compares entered assets with liabilities and equity. Both sides need an entry.</p>',
     '<div class="form-grid">',
     '<div class="field"><label for="rw-l-col">Column</label><select id="rw-l-col"><option value="beginning">Beginning of year</option><option value="ending">End of year</option></select></div>',
     balanceFields(),

@@ -8,6 +8,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Save S corporation and partnership identity separately from individual taxpayer details. Flag incomplete balance sheets, missing officer support and unresolved partner allocations.
+- Track equipment sale corrections and section 1231 loss history. Require support for the holding period and preserve an audit history when restoring an asset.
+- Edit dated workpaper rows in the selected return, form and owner. Keep earlier years read-only and retire proposals when the underlying wage box changes.
+
 - Compare saved years by source line and selected owner. Keep the beginning and ending balances on Schedule L separate from the annual comparison. Clear detached views on client changes.
 - Distinguish unknown W-2 amounts from reported zero. Review regular Schedule SE, itemized deductions, self-employed adjustments and Schedule D worksheet results. Identify draft subtotals and unsupported lines.
 - Prevent unreviewed owner gains and unreconciled depreciation overrides from silently changing next-year balances. Retain unresolved officer compensation warnings on rollover.

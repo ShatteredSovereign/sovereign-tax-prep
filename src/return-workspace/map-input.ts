@@ -1,10 +1,9 @@
 /**
  * Map working papers into Form 1040 and business-engine inputs.
  */
-import { sumForm4797OrdinaryCents } from '../federal/form-4797.ts';
+import { equipmentIncome } from './section1231.ts';
 import { individualAssets, reviewSelfEmployed } from './individual-summary.ts';
 import { wageInput } from './wage-edits.ts';
-import { currentYearSales } from './business-assets.ts';
 import { investmentIncome } from './investment-income.ts';
 import type { Form1040Input } from '../federal/types.ts';
 import type { ReturnWorkspace } from './types.ts';
@@ -38,7 +37,7 @@ export function workspaceToForm1040Input(workspace: ReturnWorkspace): Form1040In
     }),
     ...(assets.length > 0 ? { fixedAssets: assets } : {}),
     estimatedTaxPaymentsCents: papers.estimatedTaxPaymentsCents,
-    form4797OrdinaryGainLossCents: sumForm4797OrdinaryCents(currentYearSales(workspace)),
+    ...equipmentIncome(workspace),
     priorYearSaly: {
       shortTermCapitalLossCarryforwardCents: papers.shortTermCapitalLossCarryforwardCents,
       longTermCapitalLossCarryforwardCents: papers.longTermCapitalLossCarryforwardCents,

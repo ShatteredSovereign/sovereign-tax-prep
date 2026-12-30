@@ -3,27 +3,23 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fail } from '../core/errors.ts';
-import { dollars } from '../core/money.ts';
+import { editWorkpaper } from '../workpapers/review-edits.ts';
 import {
   SAMPLE_TALENT_STATEMENT,
-  appendAdjustment,
-  applyPersistedWorkstationState,
+  resolveWorkstationReviews,
   buildSampleGovernmentFormWorkstation,
   exportWorkpapersToXlsx,
   loadGovernmentFormState as loadState,
   mapStatementField,
-  recordOverrideAdjustment,
-  recordWorkpaperAudit,
   saveGovernmentFormState as saveState,
   savePayerTemplate,
   tokenizeStatement,
   upsertPayerTemplate,
-  workpaperOverrideKey,
   type PayerTemplate,
 } from '../workpapers/index.ts';
 import type { CoreRouteDeps } from './compute-routes.ts';
 import { workspaceReview } from '../return-workspace/workspace-review.ts';
-import { checkedReturn, loadReturnWorkspace } from '../return-workspace/store.ts';
+import { checkedReturn, loadReturnWorkspace, returnContext } from '../return-workspace/store.ts';
 import { savedYearWorkstation } from '../return-workspace/saved-comparison.ts';
 
 const HTTP_OK = 200;
@@ -43,14 +39,22 @@ function saveGovernmentFormState(dataDir: string, state: ReturnType<typeof loadS
   saveState(dataDir, state, loadReturnWorkspace(dataDir));
 }
 
-function workstationPayload(dataDir: string): Record<string, unknown> {
-  const state = loadGovernmentFormState(dataDir);
-  const live = loadReturnWorkspace(dataDir);
-  const source = live !== null && live.live
-    ? savedYearWorkstation(dataDir, live)
-    : buildSampleGovernmentFormWorkstation();
-  const built = applyPersistedWorkstationState(source, state);
-  return { ...built, sampleStatement: live?.live ? '' : SAMPLE_TALENT_STATEMENT, liveReturn: live !== null && live.live, workspace: live ? workspaceReview(live, built.boxes.length > 0) : null };
+function currentReview(dataDir: string, live = loadReturnWorkspace(dataDir)) {
+  const saved = loadState(dataDir, live);
+  const source = live?.live ? savedYearWorkstation(dataDir, live) : buildSampleGovernmentFormWorkstation();
+  const context = returnContext(live);
+  const { projected, state } = resolveWorkstationReviews(source, saved, context);
+  if (state !== saved) saveState(dataDir, state, live);
+  return { projected, state, source, context, live };
+}
+
+function responseFor({ projected, live }: ReturnType<typeof currentReview>) {
+  const liveReturn = live?.live === true;
+  return { ...projected, sampleStatement: liveReturn ? '' : SAMPLE_TALENT_STATEMENT, liveReturn, workspace: live ? workspaceReview(live, projected.boxes.length > 0) : null };
+}
+
+function workstationPayload(dataDir: string) {
+  return responseFor(currentReview(dataDir));
 }
 
 function handleWorkstation(_req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
@@ -58,76 +62,17 @@ function handleWorkstation(_req: IncomingMessage, res: ServerResponse, dataDir: 
   return Promise.resolve();
 }
 
-async function handleOverride(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
-  const body = await deps.readBodyJson(req);
-  checkedReturn(dataDir, body['context']);
-  const state = loadGovernmentFormState(dataDir);
-  const workpaperId = readStr(body, 'workpaperId');
-  const rowId = readStr(body, 'rowId');
-  const overrideCents = typeof body['overrideCents'] === 'number'
-    ? Math.round(body['overrideCents'])
-    : dollars(Number(body['overrideDollars'] ?? 0));
-  const live = loadReturnWorkspace(dataDir);
-  const source = live !== null && live.live
-    ? savedYearWorkstation(dataDir, live)
-    : buildSampleGovernmentFormWorkstation();
-  const current = applyPersistedWorkstationState(source, state);
-  const wp = current.workpapers.find((item) => item.workpaperId === workpaperId);
-  if (!wp) fail('INVALID_INPUT', `Unknown workpaperId "${workpaperId}".`);
-  const row = wp.rows.find((item) => item.rowId === rowId);
-  if (!row) fail('INVALID_INPUT', `Unknown rowId "${rowId}".`);
-  const adjustment = recordOverrideAdjustment({
-    workpaperId,
-    rowId,
-    formId: wp.formId,
-    line: wp.line,
-    actor: readStr(body, 'actor', 'Staff Preparer'),
-    seat: readStr(body, 'seat', 'staff'),
-    originalCents: row.columns.finalCents,
-    newCents: overrideCents,
-    reasonMemo: readStr(body, 'reasonMemo'),
-  });
-  const audit = recordWorkpaperAudit({
-    workpaperId,
-    rowId,
-    action: 'override',
-    actor: adjustment.actor,
-    seat: adjustment.seat,
-    detail: adjustment.reasonMemo,
-  });
-  const next = appendAdjustment({
-    ...state,
-    rowOverrides: { ...state.rowOverrides, [workpaperOverrideKey(workpaperId, rowId)]: overrideCents },
-  }, adjustment, audit);
-  saveGovernmentFormState(dataDir, next);
-  deps.sendJson(res, HTTP_OK, workstationPayload(dataDir));
-}
-
-async function handleRow(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
-  const body = await deps.readBodyJson(req);
-  checkedReturn(dataDir, body['context']);
-  const state = loadGovernmentFormState(dataDir);
-  const action = readStr(body, 'action');
-  const workpaperId = readStr(body, 'workpaperId');
-  const rowId = readStr(body, 'rowId', `manual-${String(Date.now())}`);
-  const actor = readStr(body, 'actor', 'Staff Preparer');
-  const seat = readStr(body, 'seat', 'staff');
-  if (action === 'add') {
-    const audit = recordWorkpaperAudit({ workpaperId, rowId, action: 'add', actor, seat, detail: 'Added workpaper row' });
-    saveGovernmentFormState(dataDir, {
-      ...state,
-      addedRows: [...state.addedRows, { workpaperId, rowId, label: readStr(body, 'label', 'Manual row') }],
-      audit: [...state.audit, audit],
-    });
-  } else if (action === 'archive' || action === 'delete') {
-    const audit = recordWorkpaperAudit({ workpaperId, rowId, action, actor, seat, detail: `${action} workpaper row` });
-    const archivedRowIds = action === 'archive' ? [...state.archivedRowIds, rowId] : state.archivedRowIds;
-    const deletedRowIds = action === 'delete' ? [...state.deletedRowIds, rowId] : state.deletedRowIds;
-    saveGovernmentFormState(dataDir, { ...state, archivedRowIds, deletedRowIds, audit: [...state.audit, audit] });
-  } else {
-    fail('INVALID_INPUT', `Unknown workpaper row action "${action}".`);
-  }
-  deps.sendJson(res, HTTP_OK, workstationPayload(dataDir));
+function reviewRoute(deps: CoreRouteDeps, override: boolean): RouteHandler {
+  return async (req, res, dataDir) => {
+    const body = await deps.readBodyJson(req);
+    const live = checkedReturn(dataDir, body['context']);
+    const current = currentReview(dataDir, live);
+    const next = editWorkpaper(current.projected, current.state, body, override);
+    const resolved = resolveWorkstationReviews(current.source, next, current.context);
+    const response = responseFor({ ...current, ...resolved });
+    saveState(dataDir, resolved.state, live);
+    deps.sendJson(res, HTTP_OK, response);
+  };
 }
 
 async function handleTokenize(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
@@ -166,12 +111,7 @@ async function handleTemplate(req: IncomingMessage, res: ServerResponse, dataDir
 async function handleExport(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {
   const live = checkedReturn(dataDir, (await deps.readBodyJson(req))['context']);
   if (live?.openingReviewWarning) fail('INVALID_INPUT', live.openingReviewWarning);
-  const state = loadGovernmentFormState(dataDir);
-  const source = live !== null && live.live
-    ? savedYearWorkstation(dataDir, live)
-    : buildSampleGovernmentFormWorkstation();
-  const workstation = applyPersistedWorkstationState(source, state);
-  const bytes = exportWorkpapersToXlsx(workstation, live);
+  const bytes = exportWorkpapersToXlsx(currentReview(dataDir, live).projected, live);
   const suffix = live?.live ? '-' + live.form + '-' + String(live.taxYear) : '';
   res.writeHead(HTTP_OK, {
     'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -194,8 +134,8 @@ async function handlePyToggle(req: IncomingMessage, res: ServerResponse, dataDir
 export function governmentFormRoutes(deps: CoreRouteDeps): readonly (readonly [string, RouteHandler])[] {
   return [
     ['POST /api/govform/workstation', (req, res, dir) => handleWorkstation(req, res, dir, deps)],
-    ['POST /api/govform/override', (req, res, dir) => handleOverride(req, res, dir, deps)],
-    ['POST /api/govform/row', (req, res, dir) => handleRow(req, res, dir, deps)],
+    ['POST /api/govform/override', reviewRoute(deps, true)],
+    ['POST /api/govform/row', reviewRoute(deps, false)],
     ['POST /api/govform/tokenize', (req, res, dir) => handleTokenize(req, res, dir, deps)],
     ['POST /api/govform/map', (req, res, dir) => handleMap(req, res, dir, deps)],
     ['POST /api/govform/template', (req, res, dir) => handleTemplate(req, res, dir, deps)],

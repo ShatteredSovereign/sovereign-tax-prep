@@ -9,7 +9,7 @@ import { editRegister, type AssetDollarInput } from './asset-edits.ts';
 import { fail } from '../core/errors.ts';
 import { parseDollarAmountToCents } from '../core/dollars-parse.ts';
 import { sanitizeText } from '../core/sanitizer.ts';
-import { wageStatement, type W2Dollars } from './wage-edits.ts';
+import { wageEditVersions, wageStatement, type W2Dollars } from './wage-edits.ts';
 import type { ReturnWorkspace } from './types.ts';
 
 /** Read a string field from a request value. */
@@ -66,12 +66,25 @@ function editIndividualCents(workspace: ReturnWorkspace, field: string, value: u
 }
 
 function editBusinessText(workspace: ReturnWorkspace, field: string, value: unknown): ReturnWorkspace {
+  if (field.startsWith('business.address.')) return editBusinessAddress(workspace, field, value);
   const key = field === 'business.ein' ? 'ein' : 'entityName';
   return stamp({ ...workspace, business: { ...workspace.business, [key]: readText(value) } }, 'edit', field);
 }
 
+/** Each named field is optional for older returns and partial identity edits. */
+export const BUSINESS_ADDRESS_FIELDS = ['line1', 'line2', 'city', 'state', 'postalCode', 'country'].map(key => 'business.address.' + key);
+
+function editBusinessAddress(ws: ReturnWorkspace, field: string, value: unknown): ReturnWorkspace {
+  const key = field.slice('business.address.'.length);
+  if (ws.form === '1040' || !BUSINESS_ADDRESS_FIELDS.includes(field)) {
+    fail('INVALID_INPUT', 'Unknown business address field.');
+  }
+  const address = { ...ws.business.address, [key]: sanitizeText(readText(value)) };
+  return stamp({ ...ws, business: { ...ws.business, address } }, 'edit', field);
+}
+
 function isBusinessText(field: string): boolean {
-  return field === 'business.entityName' || field === 'business.ein';
+  return field === 'business.entityName' || field === 'business.ein' || field.startsWith('business.address.');
 }
 
 /** Apply a single named field edit. Unknown fields fail closed. */
@@ -239,8 +252,10 @@ export function addW2(workspace: ReturnWorkspace, input: W2Dollars): ReturnWorks
   const rows = [...workspace.individual.w2s];
   const index = input.editIndex ? Number(input.editIndex) : rows.length;
   if (input.editIndex && (!Number.isSafeInteger(index) || !rows[index])) fail('INVALID_INPUT', 'Choose a W-2 on this return.');
-  rows[index] = wageStatement(input, rows[index]);
-  return stamp({ ...workspace, individual: { ...workspace.individual, w2s: rows } }, 'edit', 'W-2');
+  const next = wageStatement(input, rows[index]);
+  const wageEdits = wageEditVersions(workspace.individual.wageEdits, index, rows[index], next);
+  rows[index] = next;
+  return stamp({ ...workspace, individual: { ...workspace.individual, w2s: rows, wageEdits } }, 'edit', 'W-2');
 }
 
 export type { AssetDollarInput } from './asset-edits.ts';
@@ -253,6 +268,7 @@ export function addAsset(workspace: ReturnWorkspace, input: AssetDollarInput): R
 }
 
 export type { DispositionDollarInput } from './sale-edits.ts';
+export { reverseDisposition } from './sale-edits.ts';
 
 /** Enter a sale or correct a saved sale without creating another disposition. */
 export function addDisposition(workspace: ReturnWorkspace, input: DispositionDollarInput): ReturnWorkspace {

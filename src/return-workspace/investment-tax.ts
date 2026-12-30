@@ -7,6 +7,7 @@ export { saveCapitalReview } from './capital-review.ts';
 export { saveIndividualK1 } from './individual-k1.ts';
 export { saveItemized } from './itemized-edits.ts';
 export { saveSelfEmployed } from './self-employed.ts';
+export { saveSection1231 } from './section1231.ts';
 
 function parseAdjustment(raw: unknown, line: string, label: string) {
   if (typeof raw !== 'string') fail('INVALID_INPUT', 'Complete the Form 8960 adjustment fields.');

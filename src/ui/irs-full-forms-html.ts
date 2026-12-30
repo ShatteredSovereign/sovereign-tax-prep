@@ -29,7 +29,8 @@ import {
 } from './irs-form-lines-more.ts';
 import {
   FORM_4562_LINES,
-  FORM_4797_LINES,
+  FORM_4797_DRAFT_YEAR,
+  form4797Lines,
   FORM_6781_LINES,
   FORM_8582_LINES,
   FORM_8949_LINES,
@@ -146,6 +147,7 @@ export function renderFullBusinessFormsHtml(): string {
     sheet('f1065', mast('1065', 'U.S. Return of Partnership Income'), linesHtml('f1065', 'Income, deductions, tax and payments', FORM_1065_LINES) +
       '<p data-account-check="sale-period"></p>'),
     sheet('f1065K', mast('1065', 'Schedule K — Partners’ Distributive Share Items', true),
+      '<p data-account-check="partner-shares" role="status"></p>' +
       linesHtml('f1065K', 'Partners’ distributive share items', FORM_1065_K_LINES) + '<p data-account-check="partner-earnings"></p>'),
     sheet('f1065L', mast('1065', 'Schedule L — Balance Sheets per Books', true), scheduleLHtml('f1065L', FORM_1065_L_LINES), ' irs-boy-eoy'),
     sheet('f1065M1', mast('1065', 'Schedule M-1 — Reconciliation of Income (Loss) per Books', true), linesHtml('f1065M1', 'Book-to-tax reconciliation', FORM_1065_M1_LINES) + reconciliationNote()),
@@ -153,18 +155,27 @@ export function renderFullBusinessFormsHtml(): string {
       linesHtml('f1065M2', 'Partners’ tax-basis capital', FORM_1065_M2_LINES) +
       '<p data-account-check="m2-capital"></p><p data-account-check="capital-start"></p><p data-account-check="capital-end"></p>'),
     sheet('f1065K1', mast('1065', 'Schedule K-1 — Partner’s Share of Income', true), ownerPicker() +
+      '<p data-account-check="partner-shares" role="status"></p>' +
       linesHtml('f1065K1', 'Part II · Item L · Tax-basis capital account', FORM_1065_ITEM_L_LINES) +
       '<p data-capital-explanation style="white-space:pre-wrap"></p>' + linesHtml('f1065K1', 'Part III · Partner’s share', FORM_1065_K1_LINES)),
-    sheet('partnerBasis', mast('1065', 'Partner Outside Basis and §752 Liabilities'), ownerPicker() + linesHtml('partnerBasis', 'Outside basis rollforward', PARTNER_BASIS_LINES)),
+    sheet('partnerBasis', mast('1065', 'Partner Outside Basis and §752 Liabilities'), ownerPicker() +
+      '<p data-account-check="partner-shares" role="status"></p>' + linesHtml('partnerBasis', 'Outside basis rollforward', PARTNER_BASIS_LINES)),
   ].join('');
 }
+
+const FORM_4797_BASE_YEAR = 2025;
 
 /** Render full Forms 4562, 4797, 8582, 6781, and 8949. */
 export function renderFullInvestmentFormsHtml(): string {
   return [
     sheet('f4562', mast('4562', 'Depreciation and Amortization'), linesHtml('f4562', 'Parts I through VI', FORM_4562_LINES) +
       '<p data-account-check="depreciation-register"></p>'),
-    sheet('f4797', mast('4797', 'Sales of Business Property'), linesHtml('f4797', 'Parts I through IV', FORM_4797_LINES) +
+    sheet('f4797', mast('4797', 'Sales of Business Property'),
+      '<div data-tax-edition="combined" data-draft-year="' + String(FORM_4797_DRAFT_YEAR) + '">' +
+      linesHtml('f4797', 'Parts I through IV', form4797Lines(FORM_4797_BASE_YEAR)) + '</div>' +
+      '<template><p class="rw-review">2026 draft line numbers. Review the final form before filing.</p>' +
+      linesHtml('f4797', 'Parts I through IV', form4797Lines(FORM_4797_DRAFT_YEAR)) + '</template>' +
+      '<p>Equipment sales only. Review real property, livestock and other dispositions separately.</p>' +
       '<p data-account-check="sale-period"></p><p data-account-check="depreciation-register"></p>'),
     sheet('f8582', mast('8582', 'Passive Activity Loss Limitations'), linesHtml('f8582', 'Parts I through III', FORM_8582_LINES) + '<div id="gf-8582-rentals"></div>'),
     sheet('f6781', mast('6781', 'Gains and Losses From Section 1256 Contracts and Straddles'), form6781Html()),

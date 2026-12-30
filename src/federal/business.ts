@@ -86,11 +86,11 @@ function emptyPassThrough(p: {
   };
 }
 
-function scheduleLBundle(input: BusinessIncomeInput): {
+function scheduleLBundle(input: BusinessIncomeInput, partnership = false): {
   readonly scheduleL: BusinessReturnResult['scheduleL'];
   readonly diagnostics: readonly TaxDiagnostic[];
 } {
-  return computeScheduleL(input.scheduleLBeginning, input.scheduleLEnding);
+  return computeScheduleL(input.scheduleLBeginning, input.scheduleLEnding, partnership);
 }
 
 /** Operation `computeForm1120S`. */
@@ -126,7 +126,7 @@ export function computeForm1065(input: BusinessIncomeInput): BusinessReturnResul
     otherDeductionsCents: (input.otherDeductionsCents ?? 0) + gpTotal,
   });
   const k1s = allocateK1s(input, totals.ordinaryBusinessIncomeCents, true);
-  const lBundle = scheduleLBundle(input);
+  const lBundle = scheduleLBundle(input, true);
   const partnerBasis = computePartnerBasisBatch(input.owners ?? [], k1s, nondeductibleShares(k1s));
   return emptyPassThrough({
     form: '1065',

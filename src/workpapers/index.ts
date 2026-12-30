@@ -78,5 +78,5 @@ export {
   sampleWorkstation1040,
 } from './sample.ts';
 export { exportWorkpapersToXlsx } from './xlsx-export.ts';
-export { applyPersistedWorkstationState, workpaperOverrideKey } from './apply-state.ts';
+export { applyPersistedWorkstationState, resolveWorkstationReviews, workpaperOverrideKey } from './apply-state.ts';
 export { assertFtcBasket, computeForm1116, normalizeCountryCode, type Form1116ComputeResult } from '../federal/form-1116.ts';

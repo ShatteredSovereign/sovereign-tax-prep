@@ -3,6 +3,7 @@ import { FIRST_LOSS_LINE, TOTAL_LOSS_LINE } from '../federal/business-types.ts';
 import { BALANCE_SHEET } from '../federal/schedule-l-lines.ts';
 import { BOOK_FIELDS, INCOME_FIELDS, M2_FIELDS, SEPARATE_FIELDS } from '../return-workspace/business-fields.ts';
 import { OWNER_FIELDS } from '../return-workspace/owner-fields.ts';
+import { PARTNER_DEBT_PERIODS } from '../return-workspace/partner-liabilities.ts';
 import { escapeHtml } from './brand.ts';
 import { FORM_1120S_L_LINES } from './irs-form-lines.ts';
 import { FORM_1065_L_LINES } from './irs-form-lines-more.ts';
@@ -12,8 +13,26 @@ type AmountField = readonly [name: string, key: string, label: string, form?: st
 
 function amount(id: string, [name, key, label, form]: AmountField): string {
   const scope = form ? ` data-for-return="${form}"` : '';
-  const placeholder = name === 'dep' ? 'Use Form 4562' : name === 'off' ? 'Use Form 1125-E' : '0.00';
+  const placeholder = id.startsWith('rw-l-') ? '' : name === 'dep' ? 'Use Form 4562' : name === 'off' ? 'Use Form 1125-E' : '0.00';
   return `<div class="field"${scope}><label for="${id}">${escapeHtml(label)} ($)</label><input id="${id}" data-dollar="${key}" name="${name}" inputmode="decimal" placeholder="${placeholder}" style="text-align:right;font-variant-numeric:tabular-nums" /></div>`;
+}
+
+function partnerLiabilities(): string {
+  const periods = PARTNER_DEBT_PERIODS.map(({ label, input, id, amount: key, note, confirm }) => [
+    '<div class="form-grid">',
+    amount('rw-b-' + input, [input, key, label + ' liabilities allocated to partners']),
+    '<div class="field"><label for="rw-b-' + note + '">Explain any ' + label.toLowerCase() +
+      ' difference from Schedule L</label><textarea id="rw-b-' + note + '" rows="2"></textarea></div></div>',
+    '<p role="status" class="rw-help" data-account-check="' + id + '"></p>',
+    '<p role="status" class="rw-help" data-account-check="' + id + '-books"></p>',
+    '<label hidden><input type="checkbox" data-review-check="' + id + '-books" data-review-note="' + note + '" name="' + confirm + '" /> ' +
+      'I checked the revised ' + label.toLowerCase() + ' difference. The saved explanation still applies.</label>',
+  ].join(''));
+  return [
+    '<div data-for-return="1065"><h3>Partner liabilities</h3>',
+    '<p class="rw-help">Use the tax allocation schedule for each total. Include 0 for a confirmed zero. Compare the shares on Owners and basis. Save Schedule L before explaining differences from the books.</p>',
+    ...periods, '</div>',
+  ].join('');
 }
 
 function bookFields(): string {
@@ -48,7 +67,7 @@ export function incomeFields(): string {
     '<div class="form-grid">',
     M2_FIELDS.map(([id, key, label]) => amount('rw-b-' + id, [id, key, label])).join(''),
     '</div></div>',
-    bookFields(),
+    partnerLiabilities(), bookFields(),
     '<div data-for-return="1120-S"><h3>Schedule L · Retained earnings</h3>',
     '<p class="rw-help">Enter only direct book changes to line 24 outside net income and distributions. Use a minus sign for decreases. This affects only the reconciliation. Enter the actual closing balance separately on Schedule L.</p>',
     '<div class="form-grid">',
@@ -73,13 +92,20 @@ export function balanceFields(): string {
 export function ownerFields(): string {
   const carry = FORM_7203_LINES.filter(([line]) => Number(line) >= FIRST_LOSS_LINE && Number(line) < TOTAL_LOSS_LINE);
   return [
-    OWNER_FIELDS.map(([id, input, key, label, form]) => amount('rw-o-' + id, [input, key, label, form])).join(''),
+    OWNER_FIELDS.map(([id, input, key, label, form]) => {
+      const field = amount('rw-o-' + id, [input, key, label, form]);
+      if (input !== 'distributions') return field;
+      return field + '<label hidden><input type="checkbox" id="rw-o-confirm-distribution" /> ' +
+        'Older returns saved blank partner distributions as zero. I checked this entry and chose blank or a specific amount.</label>';
+    }).join(''),
     '<div class="field" data-for-return="1065"><label for="rw-o-capital-note">Explain other capital adjustments</label><input id="rw-o-capital-note" /></div>',
     '<div class="field" data-for-return="1065"><label><input id="rw-o-service" type="checkbox"/> These distributions qualify for service-partner codes F and G (2025 onward)</label></div>',
     '<div class="field" data-for-return="1120-S"><label><input id="rw-o-open" type="checkbox"/> Open account debt (net advances and payments)</label></div></div>',
-    '<p class="rw-help" data-for-return="1120-S">Leave all shareholder distributions blank to allocate the business total by ownership. Entering any amount, including 0, uses the shareholder amounts instead. In that case blanks count as zero.</p>',
+    '<p class="rw-help">Leave all owner distributions blank to allocate the business total by ownership. Entering any amount, including 0, uses the owner amounts instead. In that case blanks count as zero.</p>',
     '<p class="rw-help" data-for-return="1120-S">Enter only loans made directly to the corporation by the shareholder. Exclude bank debt the shareholder merely guaranteed or co-signed. Item I uses principal. Form 7203 tracks adjusted debt basis separately.</p>',
-    '<p class="rw-help" data-for-return="1120-S" data-account-check="owner-draws" role="status"></p>',
+    '<p class="rw-help" data-account-check="owner-draws" role="status"></p>',
+    '<div data-for-return="1065"><p class="rw-help">For each active debt category enter both shares, including 0 when confirmed. Enter the totals for all partners on Business amounts. Check guarantees and individual transfers separately.</p>',
+    '<p class="rw-help" data-account-check="partner-shares" role="status"></p></div>',
     '<p class="rw-help" data-for-return="1065">Enter opening tax capital from the prior K-1 separately from outside basis. Use 0 for confirmed zero. Other capital changes exclude guaranteed payments, exempt income and nondeductible expenses. These flow in automatically. Property entries cover unencumbered property and ordinary nonliquidating distributions. Review debt transfers, marketable securities and section 737 transactions separately.</p>',
     '<div data-for-return="1120-S"><p>Enter one formal note or a single open account. Multiple formal notes need separate schedules and cannot be combined here. This workpaper uses the default basis ordering.</p>',
     '<details><summary>Prior suspended losses by Form 7203 line</summary><div class="form-grid">',

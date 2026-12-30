@@ -5,23 +5,24 @@ import { allocateByOwnershipBps, validateOwnershipBps } from '../federal/k1-allo
 import { SEPARATE_KEYS } from '../federal/separate-items.ts';
 import { businessAssetTotals, businessDispositions } from './business-assets.ts';
 import { officerDeduction } from './officer-compensation.ts';
-import { reviewedOwners } from './owner-basis.ts';
+import { requireReviewedDistributions, reviewedOwners } from './owner-basis.ts';
 import type { ReturnWorkspace } from './types.ts';
 
 export { depreciationMismatch } from './business-assets.ts';
+export { partnerDebtChecks } from './partner-liabilities.ts';
 
-/** A confirmed shareholder zero overrides the aggregate just like a nonzero amount. */
+/** A confirmed owner zero overrides the aggregate just like a nonzero amount. */
 function ownerDistributionTotal(workspace: ReturnWorkspace): number | undefined {
   const { owners } = workspace.business;
   const amounts = owners.map(owner => owner.distributionsCents).filter(value => value !== undefined);
   if (!amounts.length) return undefined;
-  if (workspace.form !== '1120-S' && amounts.every(value => value === 0)) return undefined;
   return sumCents(amounts);
 }
 
 /** Share one source of distributions across K-1, M-2 and the retained earnings bridge. */
 export function distributionTotals(workspace: ReturnWorkspace) {
   const actual = ownerDistributionTotal(workspace);
+  requireReviewedDistributions(workspace, actual);
   return { actual, total: actual ?? workspace.business.distributionsCents };
 }
 

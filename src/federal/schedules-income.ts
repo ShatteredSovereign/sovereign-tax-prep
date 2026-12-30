@@ -168,7 +168,7 @@ export function computeScheduleD(input: Form1040Input, pack: FederalTaxPack, cap
   const ltCurrent = sumCents(rows.filter((r) => r.term === 'long').map((r) => r.gainOrLossCents)) + capGainDistCents + section1256Long(form6781);
   const { shortK1, longK1 } = k1CapitalTotals(input);
   const netShortTermCents = sumCents([stCurrent, shortK1, -priorSt]);
-  const netLongTermCents = sumCents([ltCurrent, longK1, -priorLt]);
+  const netLongTermCents = sumCents([ltCurrent, longK1, input.form4797LongTermGainCents ?? 0, -priorLt]);
   const combinedGainOrLossCents = netShortTermCents + netLongTermCents;
   const lossLimit = input.filingStatus === 'mfs' ? pack.capitalLossLimitMfsCents : pack.capitalLossLimitDefaultCents;
   const extras = {

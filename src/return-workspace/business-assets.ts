@@ -47,9 +47,7 @@ function validatePropertyLink(workspace: ReturnWorkspace, asset: WorkspaceAsset)
 
 /** A missing date is never permission to guess the holding period. */
 export function validateSale(workspace: ReturnWorkspace, row: WorkspaceDisposition): void {
-  computeForm4797Disposition(row);
-  if (workspace.form === '1040') return;
-  if (!row.assetId && !row.acquisitionDate && !row.acquisitionDateUnavailable) {
+  if (workspace.form !== '1040' && !row.assetId && !row.acquisitionDate && !row.acquisitionDateUnavailable) {
     fail('INVALID_INPUT', 'Enter an acquisition date or mark the date unavailable for review.');
   }
   saleParts(row, workspace.assets.find(a => a.assetId === row.assetId), workspace.form);
@@ -120,6 +118,18 @@ export function assetDepreciationSchedule(workspace: ReturnWorkspace): AssetSche
   });
 }
 
+/** Preserve independent and legacy real-estate sales when the equipment register changes. */
+function revisedEquipmentSale(
+  sale: WorkspaceDisposition, assets: ReadonlyMap<string, WorkspaceAsset>, deductions: ReadonlyMap<string, number>,
+) {
+  if (!sale.assetId) return sale;
+  const asset = assets.get(sale.assetId);
+  if (!asset || asset.dateSold !== sale.dateSold || isRealProperty(asset.recoveryYears)) return sale;
+  const current = deductions.get(asset.assetId) ?? 0;
+  const accumulatedDepreciationCents = sumCents([asset.priorAccumulatedCents, current]);
+  return { ...sale, description: asset.description, costCents: asset.costCents, accumulatedDepreciationCents };
+}
+
 /** Reprice linked sales after adding or retiring an asset that can change the MACRS convention. */
 export function refreshRegisteredSales(workspace: ReturnWorkspace, schedule?: readonly AssetScheduleRow[]): ReturnWorkspace {
   if (!workspace.dispositions.some(row => row.assetId)) return workspace;
@@ -127,19 +137,12 @@ export function refreshRegisteredSales(workspace: ReturnWorkspace, schedule?: re
   const rows = schedule ?? assetDepreciationSchedule(workspace);
   requireAllocation(workspace, rows);
   const deductions = new Map(rows.map(row => [row.asset.assetId, row.computed.totalCents]));
-  const dispositions = workspace.dispositions.map(sale => {
-    if (!sale.assetId) return sale;
-    const asset = assets.get(sale.assetId);
-    if (!asset || asset.dateSold !== sale.dateSold) return sale;
-    const current = deductions.get(asset.assetId) ?? 0;
-    const accumulatedDepreciationCents = sumCents([asset.priorAccumulatedCents, current]);
-    return { ...sale, description: asset.description, costCents: asset.costCents, accumulatedDepreciationCents };
-  });
+  const dispositions = workspace.dispositions.map(sale => revisedEquipmentSale(sale, assets, deductions));
   return { ...workspace, dispositions };
 }
 
 /** Keep legacy out-of-period sales in the source draft but outside this year's Form 4797. */
-export function currentYearSales(workspace: ReturnWorkspace): readonly WorkspaceDisposition[] {
+function currentYearSales(workspace: ReturnWorkspace): readonly WorkspaceDisposition[] {
   const year = String(workspace.taxYear);
   return refreshRegisteredSales(workspace).dispositions.filter(row =>
     isCalendarDate(row.dateSold) && row.dateSold.startsWith(year));
@@ -301,7 +304,6 @@ function checkSaleSource(acquired: string, asset: WorkspaceAsset) {
 
 /** The equipment calculation cannot determine real property recapture or a separate partner/shareholder statement. */
 function checkSaleType(asset: WorkspaceAsset, sold: string, form: ReturnWorkspace['form']) {
-  if (form === '1040') return;
   if (isRealProperty(asset.recoveryYears)) {
     fail('INVALID_INPUT', 'Business real property requires separate review. This equipment sale editor cannot calculate Section 1250.');
   }
@@ -331,7 +333,7 @@ function saleParts(row: WorkspaceDisposition, asset: WorkspaceAsset | undefined,
   };
 }
 
-/** Form 4797 Parts I–III for pass-through equipment sales. See https://www.irs.gov/instructions/i4797. */
+/** Form 4797 Parts I–III for equipment sales before the individual lookback. See https://www.irs.gov/instructions/i4797. */
 export function businessDispositions(workspace: ReturnWorkspace) {
   const assets = new Map(workspace.assets.map(asset => [asset.assetId, asset]));
   const rows = currentYearSales(workspace).map(row => saleParts(row, assets.get(row.assetId ?? ''), workspace.form));
@@ -342,5 +344,5 @@ export function businessDispositions(workspace: ReturnWorkspace) {
   const pending = rows.filter(row => row.pending !== undefined);
   const ordinary = sumCents([shortTerm, recapture, ...pending.map(row => row.pending)]);
   const remaining = sumCents([loss, excess]);
-  return { ordinary, remaining, recapture, shortTerm, excess, loss, pendingPeriod: pending.length > 0 };
+  return { ordinary, remaining, recapture, shortTerm, excess, loss, pendingPeriod: pending.length > 0, hasSales: rows.length > 0 };
 }

@@ -24,6 +24,22 @@ export interface W2Dollars {
   readonly editIndex?: string;
 }
 
+/** Assign a new version only to a corrected source box. The other box keeps its review. */
+export function wageEditVersions(
+  versions: Readonly<Record<string, number>> | undefined,
+  index: number,
+  previous: WorkspaceWage | undefined,
+  next: WorkspaceWage,
+) {
+  if (!previous) return versions;
+  const payerChanged = previous.employerName !== next.employerName;
+  const edits = { ...versions };
+  const key = 'w2-' + String(index) + ':Box ';
+  if (payerChanged || previous.wagesCents !== next.wagesCents) edits[key + '1'] = (edits[key + '1'] ?? 0) + 1;
+  if (payerChanged || previous.federalWithheldCents !== next.federalWithheldCents) edits[key + '2'] = (edits[key + '2'] ?? 0) + 1;
+  return edits;
+}
+
 function wageAmount(raw: unknown, label: string, previous?: number): number | undefined {
   if (raw === undefined) return previous;
   if (typeof raw === 'string' && !raw.trim()) return undefined;

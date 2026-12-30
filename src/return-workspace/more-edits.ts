@@ -27,21 +27,27 @@ export function addOwner(workspace: ReturnWorkspace, input: OwnerDollarInput): R
 /** Beginning or ending Schedule L amounts entered in dollars. */
 export type ScheduleLDollarInput = Readonly<Record<string, unknown>>;
 
-/** Accept the older combined equity input only when a separate capital amount is absent. */
+function balanceValue(input: ScheduleLDollarInput, name: string) {
+  const raw = name === 'partnersCapital' ? input[name] ?? input['retainedEarnings'] : input[name];
+  if (raw === null) fail('INVALID_INPUT', 'Enter a dollar amount on Schedule L.');
+  if (typeof raw !== 'string') return raw;
+  if (!raw.trim()) return;
+  if (!/\d/.test(raw)) fail('INVALID_INPUT', 'Enter a dollar amount on Schedule L.');
+  return raw;
+}
+
+/** Store entered lines only. The federal calculation derives both totals from the details. */
 function scheduleLFromDollars(input: ScheduleLDollarInput, partnership: boolean): ScheduleLColumnInput {
   const values: Partial<Record<keyof ScheduleLColumnInput, number>> = {};
   for (const [corporate, partner, key, name] of BALANCE_SHEET) {
     const line = partnership ? partner : corporate;
     if (!line) continue;
-    const value = name === 'partnersCapital' ? input[name] ?? input['retainedEarnings'] : input[name];
-    values[key] = parseDollarAmountToCents(value, `Schedule L line ${line}`);
+    const value = balanceValue(input, name);
+    if (value !== undefined) values[key] = parseDollarAmountToCents(value, `Schedule L line ${line}`);
   }
-  const totals = computeScheduleLColumn(values, 'Schedule L');
-  return {
-    ...values,
-    totalAssetsCents: totals.totalAssetsCents,
-    totalLiabilitiesAndEquityCents: totals.totalLiabilitiesAndEquityCents,
-  };
+  if (!Object.keys(values).length) fail('INVALID_INPUT', 'Enter Schedule L balances. Use 0 only for a confirmed zero.');
+  computeScheduleLColumn(values, 'Schedule L');
+  return values;
 }
 
 /** Save beginning or ending Schedule L from dollar fields. */

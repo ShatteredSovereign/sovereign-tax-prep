@@ -6,14 +6,14 @@ import { section1256Totals } from '../federal/form-6781.ts';
 import type { Form1040Result, Form6781Input } from '../federal/types.ts';
 import {
   form4562Lines,
-  FORM_4797_LINES,
+  form4797Lines,
   FORM_6781_LINES,
   FORM_8582_LINES,
   FORM_8949_LINES,
 } from '../ui/irs-form-lines-invest.ts';
 import { catalogBoxes, type AmountMap } from './full-form-box-core.ts';
 import { workspaceToForm1040Input } from './map-input.ts';
-import { form4562Amounts } from './business-assets.ts';
+import { form4562Amounts, equipmentAmounts } from './section1231.ts';
 import { individualAssets } from './individual-summary.ts';
 import type { ReturnWorkspace } from './types.ts';
 
@@ -85,10 +85,9 @@ function investmentAmounts(workspace: ReturnWorkspace, result: Form1040Result): 
   readonly f8949: AmountMap;
 } {
   const input = workspaceToForm1040Input(workspace);
-  const gain = input.form4797OrdinaryGainLossCents ?? 0;
   return {
     f4562: form4562Amounts(workspace, individualAssets(workspace)),
-    f4797: new Map([['17', gain], ['18b', gain]]),
+    f4797: equipmentAmounts(workspace),
     f8582: passiveAmounts(result.form8582),
     f6781: contractAmounts(input.form6781, result),
     f8949: form8949Totals(dispositionRows(input)),
@@ -114,7 +113,7 @@ export function buildInvestmentFullFormBoxes(workspace: ReturnWorkspace, result:
   const amounts = investmentAmounts(workspace, result);
   return [
     ...catalogBoxes('f4562', form4562Lines(workspace.taxYear), amounts.f4562),
-    ...catalogBoxes('f4797', FORM_4797_LINES, amounts.f4797),
+    ...catalogBoxes('f4797', form4797Lines(workspace.taxYear), amounts.f4797),
     ...catalogBoxes('f8582', FORM_8582_LINES, amounts.f8582),
     ...contractBoxes(workspace.individual.form6781, amounts.f6781),
     ...catalogBoxes('f8949', FORM_8949_LINES, amounts.f8949),

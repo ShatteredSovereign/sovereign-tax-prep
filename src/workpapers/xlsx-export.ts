@@ -101,8 +101,13 @@ function renderWorkpaperSheet(wp: GlassBoxWorkpaper, context: ReviewContext | nu
   let r = FIRST_DETAIL_ROW;
   const live = wp.rows.filter((row) => row.status === 'active');
   for (const row of live) {
+    if (row.origin === 'prior_year') {
+      rows.push(`<row r="${String(r)}">` + inlineStrCell('A' + String(r), row.label) + pyCell('B' + String(r), row) + '</row>');
+      r += 1;
+      continue;
+    }
     rows.push(`<row r="${String(r)}">`
-      + inlineStrCell(`A${String(r)}`, row.label)
+      + inlineStrCell(`A${String(r)}`, row.entryDate ? row.entryDate + ' · ' + row.label : row.label)
       + pyCell(`B${String(r)}`, row)
       + numCell(`C${String(r)}`, row.columns.autoFlowCents)
       + overrideCell(`D${String(r)}`, row)
@@ -112,6 +117,7 @@ function renderWorkpaperSheet(wp: GlassBoxWorkpaper, context: ReviewContext | nu
     r += 1;
   }
   rows.push(`<row r="${String(r)}">${inlineStrCell(`A${String(r)}`, 'TOTAL')}`
+    + (live.some(row => row.columns.pyCents !== null) ? columnTotal('B', r, wp.totals.pyCents) : '')
     + columnTotal('C', r, wp.totals.autoFlowCents)
     + columnTotal('E', r, wp.totals.deltaCents)
     + formulaCell(`F${String(r)}`, `C${String(r)}+E${String(r)}`, wp.totals.finalCents)
@@ -130,6 +136,19 @@ function renderAuditSheet(workstation: GovernmentFormWorkstation, context: Revie
       + `${inlineStrCell(`C${String(r)}`, adj.timestamp)}${numCell(`D${String(r)}`, adj.originalCents)}`
       + `${numCell(`E${String(r)}`, adj.newCents)}${inlineStrCell(`F${String(r)}`, adj.reasonMemo)}`
       + `${inlineStrCell(`G${String(r)}`, adj.formId)}${inlineStrCell(`H${String(r)}`, adj.line)}</row>`);
+  });
+  return wrapSheet(rows, true);
+}
+
+function renderHistory(ws: GovernmentFormWorkstation, context: ReviewContext | null): string {
+  const rows = headerRows('Workpaper history', ['Actor', 'Seat', 'Timestamp', 'Action', 'Line', 'Detail'], context);
+  const papers = new Map(ws.workpapers.map(paper => [paper.workpaperId, paper.formId + ' · ' + paper.line]));
+  ws.audit.forEach((event, index) => {
+    const r = String(FIRST_DETAIL_ROW + index);
+    const line = papers.get(event.workpaperId) ?? event.workpaperId;
+    rows.push('<row r="' + r + '">' + inlineStrCell('A' + r, event.actor) + inlineStrCell('B' + r, event.seat)
+      + inlineStrCell('C' + r, event.timestamp) + inlineStrCell('D' + r, event.action)
+      + inlineStrCell('E' + r, line) + inlineStrCell('F' + r, event.detail) + '</row>');
   });
   return wrapSheet(rows, true);
 }
@@ -153,6 +172,7 @@ export function exportWorkpapersToXlsx(workstation: GovernmentFormWorkstation, l
   const sheets = [
     { name: sheetName('Override Binder', used), xml: renderAuditSheet(workstation, context) },
     ...workstation.workpapers.map((wp) => ({ name: sheetName(wp.workpaperId, used), xml: renderWorkpaperSheet(wp, context) })),
+    { name: sheetName('Workpaper history', used), xml: renderHistory(workstation, context) },
   ];
   return packSpreadsheetSheets(sheets);
 }

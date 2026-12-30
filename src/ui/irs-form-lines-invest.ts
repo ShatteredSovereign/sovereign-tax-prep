@@ -2,6 +2,8 @@
  * Official IRS numbered-line catalogs for Forms 7203, 4562, 4797, 8582, 6781, and 8949.
  */
 import { catalogFromText, type IrsCatalogLine } from './irs-form-lines.ts';
+import { FORM_4797_DRAFT_YEAR, MOVED_4797_LINES } from '../federal/form-4797.ts';
+export { FORM_4797_DRAFT_YEAR };
 
 /** Form 7203 (Rev. December 2022). There is no line 10d. */
 const FORM_7203_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1|Stock basis at the beginning of the corporation’s tax year\n2|Basis from capital contributions or additional stock acquired\n3a|Ordinary business income (enter losses in Part III)\n3b|Net rental real estate income (enter losses in Part III)\n3c|Other net rental income (enter losses in Part III)\n3d|Interest income\n3e|Ordinary dividends\n3f|Royalties\n3g|Net capital gains (enter losses in Part III)\n3h|Net section 1231 gain (enter losses in Part III)\n3i|Other income (enter losses in Part III)\n3j|Excess depletion adjustment\n3k|Tax-exempt income\n3l|Recapture of business credits\n3m|Other items that increase stock basis\n4|Add lines 3a through 3m\n5|Stock basis before distributions. Add lines 1, 2, and 4\n6|Distributions (excluding dividend distributions)\n7|Stock basis after distributions. Subtract line 6 from line 5\n8a|Nondeductible expenses\n8b|Depletion for oil and gas\n8c|Business credits (sections 50(c)(1) and (5))\n9|Add lines 8a through 8c\n10|Stock basis before loss and deduction items. Subtract line 9 from line 7\n11|Allowable loss and deduction items. Enter the amount from line 47, column (c)\n12|Debt basis restoration\n13|Other items that decrease stock basis\n14|Add lines 11, 12, and 13\n15|Stock basis at the end of the corporation’s tax year\n16|Loan balance at the beginning of the corporation’s tax year');
@@ -31,7 +33,38 @@ export function form4562Lines(year: number): readonly IrsCatalogLine[] {
 /** Form 4797 (2025). */
 const FORM_4797_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1a|Gross proceeds from sales reported on Form 1099-B or 1099-S\n1b|Gain from partial dispositions of MACRS assets\n1c|Loss from partial dispositions of MACRS assets\n2|Sales or exchanges of property used in a trade or business held more than 1 year\n3|Gain, if any, from Form 4684, line 39\n4|Section 1231 gain from installment sales from Form 6252\n5|Section 1231 gain or (loss) from like-kind exchanges from Form 8824\n6|Gain, if any, from line 32, from other than casualty or theft\n7|Combine lines 2 through 6\n8|Nonrecaptured net section 1231 losses from prior years\n9|Subtract line 8 from line 7\n10|Ordinary gains and losses not included on lines 11 through 16\n11|Loss, if any, from line 7\n12|Gain, if any, from line 7 or amount from line 8\n13|Gain, if any, from line 31\n14|Net gain or (loss) from Form 4684\n15|Ordinary gain from installment sales from Form 6252');
 const FORM_4797_LINES_B: readonly IrsCatalogLine[] = catalogFromText('16|Ordinary gain or (loss) from like-kind exchanges from Form 8824\n17|Combine lines 10 through 16\n18a|Form 4684 loss included on line 11\n18b|Redetermined gain or (loss). Enter on Schedule 1, line 4\n20|Gross sales price\n21|Cost or other basis plus expense of sale\n22|Depreciation allowed or allowable\n23|Adjusted basis. Subtract line 22 from line 21\n24|Total gain. Subtract line 23 from line 20\n25a|Depreciation allowed or allowable from line 22\n25b|Smaller of line 24 or 25a\n30|Total gains for all properties\n31|Section 1245 / 1250 recapture. Enter on line 13\n32|Subtract line 31 from line 30. Enter on line 6\n33|Section 179 expense deduction or depreciation allowable in prior years\n34|Recomputed depreciation\n35|Recapture amount. Subtract line 34 from line 33');
-export const FORM_4797_LINES: readonly IrsCatalogLine[] = [...FORM_4797_LINES_A, ...FORM_4797_LINES_B];
+const FORM_4797_LINES: readonly IrsCatalogLine[] = [...FORM_4797_LINES_A, ...FORM_4797_LINES_B];
+
+const REVISED_4797 = new Map<string, string>([
+  ['6', 'Gain from line 34, other than casualty or theft'],
+  ['7', 'Section 1231 livestock gain or loss'], ['8', 'Combine lines 2 through 7'],
+  ['10', 'Subtract line 9 from line 8. Enter zero if negative'],
+  ['11', 'Ordinary gains and losses outside lines 12 through 17, including property held one year or less'],
+  ['12', 'Loss from line 8'], ['13', 'Gain from line 8 or amount from line 9'], ['14', 'Gain from line 33'],
+  ['18', 'Ordinary livestock gain or loss'], ['19', 'Combine lines 11 through 18'],
+  ['20a', 'Form 4684 loss included on line 12'], ['25', 'Adjusted basis. Subtract line 24 from line 23'],
+  ['26', 'Total gain. Subtract line 25 from line 22'], ['27a', 'Depreciation allowed or allowable from line 24'],
+  ['27b', 'Smaller of line 26 or 27a'], ['33', 'Section 1245 / 1250 recapture. Enter on line 14'],
+  ['34', 'Subtract line 33 from line 32. Enter on line 6'], ['37', 'Recapture. Subtract line 36 from line 35'],
+]);
+
+function equipmentLabel(line: string, prior: string | null) {
+  return REVISED_4797.get(line) ?? FORM_4797_LINES.find(([key]) => key === prior)?.[1] ?? '';
+}
+
+/** The 2026 draft adds livestock lines. Preserve the wording of unaffected equipment lines. */
+export function form4797Lines(year: number): readonly IrsCatalogLine[] {
+  if (year !== FORM_4797_DRAFT_YEAR) return FORM_4797_LINES;
+  const rows: IrsCatalogLine[] = [];
+  for (const [line, label] of FORM_4797_LINES) {
+    if (line === '7') break;
+    rows.push([line, REVISED_4797.get(line) ?? label]);
+  }
+  for (const [line, prior] of MOVED_4797_LINES) {
+    rows.push([line, equipmentLabel(line, prior)]);
+  }
+  return rows;
+}
 
 /** Form 8582. */
 const FORM_8582_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1a|Active participation rental activities with net income\n1b|Active participation rental activities with net loss\n1c|Prior losses with active participation in both years\n1d|Combine lines 1a, 1b, and 1c\n2a|Other passive activities with net income\n2b|Other passive activities with net loss\n2c|Prior years’ unallowed losses\n2d|Combine lines 2a, 2b, and 2c');

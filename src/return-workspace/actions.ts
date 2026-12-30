@@ -6,7 +6,9 @@ import { summarizeActivityImport } from '../activity/import-summary.ts';
 import {
   addAsset,
   addDisposition,
+  reverseDisposition,
   addW2,
+  BUSINESS_ADDRESS_FIELDS,
   applyWorkspaceField,
   readText,
   upsertScheduleC,
@@ -14,7 +16,7 @@ import {
 } from './edits.ts';
 import { applyOpeningRefresh, previewOpeningRefresh } from './opening-refresh.ts';
 import { emptyReturnWorkspace } from './empty.ts';
-import { saveCapitalReview, saveIndividualK1, saveInvestmentAdjustments, saveItemized, saveSelfEmployed } from './investment-tax.ts';
+import { saveCapitalReview, saveIndividualK1, saveInvestmentAdjustments, saveItemized, saveSelfEmployed, saveSection1231 } from './investment-tax.ts';
 import { saveCustodialCash } from './custodial-cash.ts';
 import { individualSummary, workspaceReview } from './workspace-review.ts';
 import {
@@ -29,10 +31,12 @@ import { applyPriorYearTakeover, rollForwardWorkspace } from './rollover.ts';
 export {
   addAsset,
   addDisposition,
+  reverseDisposition,
   addInvestmentIncome,
   addOpeningLot,
   addOwner,
   addW2,
+  BUSINESS_ADDRESS_FIELDS,
   applyOpeningRefresh,
   previewOpeningRefresh,
   applyPriorYearTakeover,
@@ -43,6 +47,7 @@ export {
   saveInvestmentAdjustments,
   saveItemized,
   saveSelfEmployed,
+  saveSection1231,
   individualSummary,
   parseActivityCsv,
   readText,

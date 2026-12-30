@@ -20,6 +20,10 @@ export interface OwnerShareInput {
   readonly ownershipBps: number; // 10000 = 100.00%
   /** The preparer has not confirmed all required opening basis amounts. */
   readonly basisPending?: boolean;
+  /** An opening or closing liability share lacks a matching amount for the other period. */
+  readonly debtSharesPending?: boolean;
+  /** Older partner editors stored a blank as zero in every liability field. */
+  readonly explicitLiabilityZeros?: true;
   readonly guaranteedPaymentsCents?: Cents;
   readonly guaranteedCapitalCents?: Cents;
   /** Portion of service payments already included above. */

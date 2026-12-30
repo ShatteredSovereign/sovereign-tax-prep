@@ -1,5 +1,7 @@
 /** IRS Form 8959 and Schedule 2. The 2026 editions separate employment and income taxes. */
 import type { Form1040Result } from '../federal/types.ts';
+import { MOVED_4797_LINES } from '../federal/form-4797.ts';
+export { equipmentLine } from '../federal/form-4797.ts';
 import { BOX_ESTIMATE, BOX_ROLLUP, BOX_UNSUPPORTED, rollupSource, type LineBoxSpec } from './government-form-box-core.ts';
 
 const SPLIT_YEAR = 2026;
@@ -128,6 +130,10 @@ export function alignedTaxPrior<T>(prior: Readonly<Record<string, T>>, year: num
   };
   const changed = new Set([...Object.keys(moved), 'schA:14', 'schA:17', 'f8959:12', 'sch2:15', 'sch2:17b', 'sch2:17d', 'sch2:20']);
   const aligned = new Map(Object.entries(prior).filter(([key]) => !changed.has(key)));
+  for (const [current, previous] of MOVED_4797_LINES) {
+    if (previous) moved['f4797:' + current] = 'f4797:' + previous;
+    aligned.delete('f4797:' + current);
+  }
   for (const [to, from] of Object.entries(moved)) {
     const previous = prior[from];
     if (Object.hasOwn(prior, from) && previous !== undefined) aligned.set(to, previous);

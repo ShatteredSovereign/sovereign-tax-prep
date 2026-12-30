@@ -4,7 +4,7 @@
 import { sumDepreciation } from '../federal/schedules-income.ts';
 import { adjustedSeEarnings } from '../federal/schedules-tax.ts';
 import { reviewSeLine, seTaxSpecs } from './schedule-se-lines.ts';
-import { additionalTaxSpecs, alignedTaxPrior } from './additional-tax-lines.ts';
+import { additionalTaxSpecs, alignedTaxPrior, equipmentLine } from './additional-tax-lines.ts';
 import { schASpecs } from './schedule-a-lines.ts';
 import { scheduleDTotals } from '../federal/dispositions.ts';
 import { rentalShare } from '../federal/rental-assets.ts';
@@ -37,7 +37,7 @@ function sch1Specs(result: Form1040Result, input: Form1040Input): LineBoxSpec[] 
     [['sch1', '1'], ['Taxable refunds, credits, or offsets of state and local income taxes', 'Schedule 1 Line 1'], z, [], BOX_UNSUPPORTED],
     [['sch1', '2a'], ['Alimony received', 'Schedule 1 Line 2a'], z, [], BOX_UNSUPPORTED],
     [['sch1', '3'], ['Business income or (loss). Attach Schedule C', 'Schedule 1 Line 3'], result.scheduleCNetProfitCents, [src('schC-0', 'manual', 'Schedule C', 'Line 31')], BOX_ROLLUP],
-    [['sch1', '4'], ['Other gains or (losses). Attach Form 4797', 'Schedule 1 Line 4'], input.form4797OrdinaryGainLossCents ?? 0, rollupSource('f4797', 'Form 4797', 'Line 17'), BOX_ROLLUP],
+    [['sch1', '4'], ['Other gains or (losses). Attach Form 4797', 'Schedule 1 Line 4'], input.form4797OrdinaryGainLossCents ?? 0, rollupSource('f4797', 'Form 4797', 'Line ' + equipmentLine(input.taxYear, '18b')), BOX_ROLLUP],
     [['sch1', '5'], ['Rental real estate, royalties, partnerships, S corporations, trusts, etc. Attach Schedule E', 'Schedule 1 Line 5'], result.scheduleENetIncomeCents, [src('schE-0', 'manual', 'Schedule E', 'Line 41')], BOX_ROLLUP],
     [['sch1', '6'], ['Farm income or (loss). Attach Schedule F', 'Schedule 1 Line 6'], result.scheduleFNetProfitCents, rollupSource('schF', 'Schedule F', 'Line 34'), BOX_ROLLUP],
     [['sch1', '7'], ['Unemployment compensation', 'Schedule 1 Line 7'], z, [], BOX_UNSUPPORTED],
@@ -132,7 +132,12 @@ function scheduleDSpecs(result: Form1040Result, input: Form1040Input): LineBoxSp
   const ltCarry = carryoverCents(input.priorYearSaly?.longTermCapitalLossCarryforwardCents);
   const d = scheduleDTotals(input);
   const stNet = d.shortCovered + d.shortNoncovered + d.shortOther + d.shortK1 + result.form6781ShortTermCents - stCarry;
-  const ltNet = d.longCovered + d.longNoncovered + d.longOther + d.longK1 + d.distributions + result.form6781LongTermCents - ltCarry;
+  const line11 = d.equipment + result.form6781LongTermCents;
+  const longSources = [
+    { ...src('f4797', 'manual', 'Form 4797', 'Part I'), contributionCents: d.equipment },
+    { ...src('f6781', 'manual', 'Form 6781', 'Line 9'), contributionCents: result.form6781LongTermCents },
+  ].filter(row => row.contributionCents !== 0);
+  const ltNet = d.longCovered + d.longNoncovered + d.longOther + d.longK1 + d.distributions + line11 - ltCarry;
   const specialRates = ltNet > 0 && stNet + ltNet > 0;
   return [
     [['schD', '1a'], ['Short-term totals, basis reported, no adjustments', 'All short-term dispositions are listed on Form 8949.'], z, [], BOX_SKIPPED],
@@ -147,7 +152,7 @@ function scheduleDSpecs(result: Form1040Result, input: Form1040Input): LineBoxSp
     [['schD', '8b'], ['Long-term Form 8949 Box D or J', 'Schedule D Line 8b'], d.longCovered, rollupSource('schD-8b', '8949 Box D or J', 'Line 8b'), BOX_ROLLUP],
     [['schD', '9'], ['Long-term Form 8949 Box E or K', 'Schedule D Line 9'], d.longNoncovered, rollupSource('schD-9', '8949 Box E or K', 'Line 9'), BOX_ROLLUP],
     [['schD', '10'], ['Long-term Form 8949 Box F or L', 'Schedule D Line 10'], d.longOther, rollupSource('schD-10', '8949 Box F or L', 'Line 10'), BOX_ROLLUP],
-    [['schD', '11'], ['Long-term gain or (loss) from Forms 4797, 2439, 6252, 4684, 6781, and 8824', 'Schedule D Line 11'], result.form6781LongTermCents, [src('f6781', 'manual', 'Form 6781', 'Line 9')], BOX_COMPUTED],
+    [['schD', '11'], ['Long-term gain or (loss) from Forms 4797, 2439, 6252, 4684, 6781, and 8824', 'Schedule D Line 11'], line11, longSources, BOX_COMPUTED],
     [['schD', '12'], ['Net long-term gain or (loss) from Schedule K-1', 'Schedule D Line 12'], d.longK1, k1Sources(input, 'long'), BOX_ROLLUP],
     [['schD', '13'], ['Capital gain distributions', 'Schedule D Line 13'], d.distributions, rollupSource('schD-13', 'Capital gain distributions', 'Line 13'), BOX_ROLLUP],
     [['schD', '14'], ['Long-term capital loss carryover', 'Schedule D Line 14'], -ltCarry, rollupSource('schD-14', 'LT carryover', 'Line 14'), BOX_ROLLUP],

@@ -119,7 +119,7 @@ describe('Government Form workpapers, Form 1116, mapping, and LOS', () => {
       addedRows: [],
       rowOverrides: {},
     }, 'w2-0', 'archived', audit);
-    assert.deepEqual(marked.archivedRowIds, ['w2-0']);
+    assert.deepEqual(marked.archivedRowIds, ['wp:1040:1a::w2-0']);
   });
 
   it('computes Form 1116 by basket including RIC and 10-year carryforwards', () => {

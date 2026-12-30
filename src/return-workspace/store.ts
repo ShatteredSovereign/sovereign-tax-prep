@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fail, TaxPrepError } from '../core/errors.ts';
 import { assertSafeJsonObject } from '../core/sanitizer.ts';
 import { readJsonFileOrNull, writeBoundedJsonAtomic } from '../storage/fs-atomic.ts';
-import { migrateLegacyWorkpapers } from '../workpapers/store.ts';
+import { migrateLegacyWorkpapers, reviewOwner } from '../workpapers/store.ts';
 import { RETURN_WORKSPACE_SCHEMA, type ReturnWorkspace } from './types.ts';
 import { refreshRegisteredSales } from './business-assets.ts';
 
@@ -118,7 +118,11 @@ export function reopenReturn(dataDir: string, current: ReturnWorkspace, id: stri
 
 /** The workstation uses the same key, including the original pre-library return. */
 export function returnContext(ws: ReturnWorkspace | null): string {
-  return ws ? [ws.returnId ?? 'original', ws.form, ws.taxYear, ws.business.selectedOwner ?? 0].join('/') : '';
+  if (!ws) return '';
+  const parts = [ws.returnId ?? 'original', ws.form, ws.taxYear, ws.business.selectedOwner ?? 0];
+  const owner = reviewOwner(ws);
+  if (owner) parts.push(owner);
+  return parts.join('/');
 }
 
 /** Check after reading the entire body. No asynchronous work may intervene before saving. */

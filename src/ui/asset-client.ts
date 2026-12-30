@@ -1,6 +1,21 @@
 /** Asset register and disposition entry controls for the live return. */
 type Field = (id: string, label: string) => string;
 
+function lossHistory() {
+  const fields = Array.from({ length: 5 }, (_, index) => {
+    const key = 'rw-1231-' + String(index);
+    return '<label><span id="' + key + '-label"></span><input inputmode="decimal" id="' + key + '" /></label>';
+  });
+  return [
+    '<fieldset id="rw-1231" hidden><legend>Section 1231 loss history</legend>',
+    '<p>Enter the net loss from each year still unrecaptured at the start of this return, in positive dollars. Use 0 for a verified zero. Leave unknowns blank.</p>',
+    '<p>A net long-term equipment gain needs all five years. Review prior returns and remaining balances after rollover. Include other current-year Section 1231 transactions in a separate review.</p>',
+    '<div class="form-grid">', ...fields, '</div>',
+    '<button type="button" id="rw-save-1231">Save loss history</button>',
+    '<div role="alert" class="rw-error" id="rw-1231-error"></div></fieldset>',
+  ].join('');
+}
+
 /** The register and sale editors share a stable asset ID for source corrections. */
 export function assetPapers(textField: Field, dollarField: Field): string {
   return [
@@ -29,7 +44,11 @@ export function assetPapers(textField: Field, dollarField: Field): string {
     '<label><input id="rw-d-unknown" type="checkbox" /> Acquisition date unavailable. Report only an unambiguous ordinary total pending review.</label>',
     textField('rw-d-desc', 'Description'), textField('rw-d-date', 'Date sold in this tax year (YYYY-MM-DD)'),
     dollarField('rw-d-proc', 'Proceeds ($)'), dollarField('rw-d-cost', 'Cost ($)'), dollarField('rw-d-accum', 'Accumulated depreciation ($)'),
-    '</div><button id="rw-add-disp" type="button" class="btn-accent">Add disposition</button><div role="alert" class="rw-error" id="rw-d-error"></div><div id="rw-d-list"></div></article>',
+    '</div><button id="rw-add-disp" type="button" class="btn-accent">Add disposition</button>',
+    '<button id="rw-reverse-disp" type="button" hidden>Reverse erroneous sale</button>',
+    '<div role="alert" class="rw-error" id="rw-d-error"></div><div id="rw-d-list"></div>',
+    '<div id="rw-d-reversed" role="status"></div>',
+    lossHistory(), '</article>',
   ].join('');
 }
 
@@ -62,18 +81,17 @@ export const ASSET_CLIENT = `
     rwError('rw-a-error', '');
   }
   function rwSalePending(ws, row) {
-    return row && row.assetId && ws.form !== '1040' && !ws.businessRegister;
+    return row && row.assetId && !(ws.form === '1040' ? ws.individualSummary : ws.businessRegister);
   }
   function rwSaleSource(ws, select, row) {
     var linked = ws.assets.find(function (a) { return a.assetId === select.value; });
     var acquired = rwAssetField('d-acquired');
     var unknown = rwAssetField('d-unknown');
-    var hidden = ws.form === '1040';
-    rwAssetField('d-equipment').hidden = hidden;
-    acquired.parentNode.hidden = hidden;
-    unknown.parentNode.hidden = hidden || !!linked;
+    rwAssetField('d-equipment').hidden = false;
+    acquired.parentNode.hidden = false;
+    unknown.parentNode.hidden = !!linked;
     unknown.checked = !!(row && row.acquisitionDateUnavailable);
-    acquired.disabled = hidden || !!(linked && linked.acquisitionDate);
+    acquired.disabled = !!(linked && linked.acquisitionDate);
     acquired.value = (linked && linked.acquisitionDate) || (row && row.acquisitionDate) || '';
     ['d-desc','d-cost','d-accum'].forEach(function (key) { rwAssetField(key).disabled = !!linked; });
     var source = linked || row || {};
@@ -92,7 +110,25 @@ export const ASSET_CLIENT = `
     rwAssetField('d-date').value = row ? row.dateSold : '';
     rwFillDollars('d-', {proc:row && row.proceedsCents});
     rwAssetField('add-disp').textContent = row ? 'Save disposition' : 'Add disposition';
+    var reverse = rwAssetField('reverse-disp');
+    reverse.hidden = !row;
+    reverse.savedSale = row || null;
     rwError('rw-d-error', '');
+  }
+  function rwPaintLossHistory(ws) {
+    var form = rwAssetField('1231');
+    form.hidden = ws.form !== '1040';
+    var rows = ws.individual.section1231Losses || [];
+    rwError('rw-1231-error', '');
+    for (var i = 0; i < 5; i++) {
+      var year = ws.taxYear - 5 + i;
+      var id = '1231-' + i;
+      var field = rwAssetField(id);
+      field.lossYear = year;
+      rwAssetField(id + '-label').textContent = String(year) + ' loss ($)';
+      var row = rows.find(function (item) { return item.year === year; });
+      field.value = !form.hidden && row ? rwContractDollars(row.amountCents) : '';
+    }
   }
   function rwAssetOptions(ws) {
     var property = rwAssetField('a-property');
@@ -118,6 +154,7 @@ export const ASSET_CLIENT = `
     rwLoadSale(ws, ws.dispositions.find(function (d) { return d.dispositionId === sales.value; }));
     rwRenderAssetRegister(ws);
     rwRenderSales(ws);
+    rwPaintLossHistory(ws);
   }
   function rwRenderAssetRegister(ws) {
     var details = new Map((ws.businessRegister || []).map(function (r) { return [r.assetId, r]; }));
@@ -135,6 +172,13 @@ export const ASSET_CLIENT = `
   }
   function rwRenderSales(ws) {
     var assets = new Map(ws.assets.map(function (a) { return [a.assetId, a]; }));
+    rwAssetField('d-reversed').innerHTML = ws.audit.filter(function (event) {
+      return !!event.reversedDisposition;
+    }).map(function (event) {
+      var sale = event.reversedDisposition;
+      return '<p class="rw-help">' + esc('Reversed entry · ' + sale.description + ' · ' + sale.dateSold +
+        ' · Proceeds ' + gfMoney(sale.proceedsCents) + ' · Excluded from this return') + '</p>';
+    }).join('');
     if (ws.form === '1040') {
       document.querySelectorAll('[data-account-check="sale-period"], [data-account-check="depreciation-register"]').forEach(function (el) { el.textContent = ''; });
     }
@@ -146,11 +190,16 @@ export const ASSET_CLIENT = `
         return '<div class="rw-help">' + esc(d.description + ' · ' + (d.dateSold || 'Missing sale date') +
           ' · Excluded from Form 4797. ' + reason + '.') + '</div>';
       }
+      var life = (assets.get(d.assetId) || {}).recoveryYears;
+      if (life === 39 || life === 27.5) {
+        return '<p class="rw-error">' + esc(d.description + ' · ' + d.dateSold +
+          ' · Real property requires separate Section 1250 review. Keep actual sales recorded. Reverse only an entry made in error.') + '</p>';
+      }
       if (rwSalePending(ws, d)) {
         return '<div class="rw-help">' + esc(d.description + ' · ' + d.dateSold + ' · Resolve the draft before calculating the linked gain or loss.') + '</div>';
       }
       var acquired = (assets.get(d.assetId) || {}).acquisitionDate || d.acquisitionDate;
-      var note = ws.form !== '1040' && !acquired ?
+      var note = !acquired ?
         '<p class="rw-help">Acquisition date unknown. Provisional ordinary total only where supported. Review the sale records and holding period.</p>' : '';
       return '<div class="sum-row"><span>' + esc(d.description + ' · ' + d.dateSold + ' · Gain or loss') + '</span><strong>' +
         gfMoney(d.proceedsCents - d.costCents + d.accumulatedDepreciationCents) + '</strong></div>' + note;
@@ -162,12 +211,15 @@ export const ASSET_CLIENT = `
     if (button.disabled) return;
     button.disabled = true;
     if (prefix === 'a') remove.disabled = true;
+    if (prefix === 'd') rwAssetField('reverse-disp').disabled = true;
     rwPost('/api/return-workspace/action', body).then(function (data) {
       rwRefresh(data, 'rw-' + prefix + '-error');
       if (!data || !data.workspace) return;
-      var editor = rwAssetField(prefix + '-edit');
-      editor.value = '';
-      editor.onchange();
+      if (prefix !== '1231') {
+        var editor = rwAssetField(prefix + '-edit');
+        editor.value = '';
+        editor.onchange();
+      }
       if (data.result === null && data.tieOut && data.tieOut.checks.length) {
         rwError('rw-' + prefix + '-error', data.tieOut.checks[0].detail);
       }
@@ -176,9 +228,27 @@ export const ASSET_CLIENT = `
     }).finally(function () {
       button.disabled = false;
       if (prefix === 'a') remove.disabled = false;
+      if (prefix === 'd') rwAssetField('reverse-disp').disabled = false;
     });
   }
   function rwBindAssets() {
+    rwBind('rw-reverse-disp', function () {
+      var sale = rwAssetField('reverse-disp').savedSale;
+      if (!sale || sale.dispositionId !== rwVal('rw-d-edit')) return;
+      var prompt = 'Was this sale recorded in error? ' + sale.description + ' · ' + sale.dateSold +
+        ' · Proceeds ' + gfMoney(sale.proceedsCents) +
+        '. Confirm only if the sale did not occur as recorded. The linked asset will return to the register and the original entry will remain in the audit. Keep actual sales for review.';
+      if (!window.confirm(prompt)) return;
+      rwPostRegister({action:'reverse-disposition', editDisposition:sale.dispositionId,
+        expectedSale:sale, confirmed:true}, 'd', 'add-disp');
+    });
+    rwBind('rw-save-1231', function () {
+      var losses = Array.from({length:5}, function (_, i) {
+        var field = rwAssetField('1231-' + i);
+        return {year:field.lossYear, amount:field.value};
+      });
+      rwPostRegister({action:'section-1231', losses:losses}, '1231','save-1231');
+    });
     rwBind('rw-add-asset', function () {
       rwPostRegister({ action:'asset', editAsset:rwVal('rw-a-edit'), description:rwVal('rw-a-desc'),
         placedInService:rwVal('rw-a-date'), cost:rwVal('rw-a-cost'), recoveryYears:rwVal('rw-a-life'),

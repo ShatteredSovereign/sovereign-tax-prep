@@ -4,7 +4,7 @@
 import { investmentWorksheet } from '../federal/form-8960.ts';
 import { dispositionRows } from '../federal/dispositions.ts';
 import { sumCents } from '../core/money.ts';
-import { additionalTaxSpecs, alignedTaxPrior } from './additional-tax-lines.ts';
+import { additionalTaxSpecs, alignedTaxPrior, equipmentLine } from './additional-tax-lines.ts';
 import { INVESTMENT_TAX_SECTIONS } from '../ui/irs-8960.ts';
 import {
   BOX_COMPUTED,
@@ -34,13 +34,14 @@ function form1116Specs(input: WorkstationBoxInput): LineBoxSpec[] {
 }
 
 function otherFormSpecs(input: WorkstationBoxInput): LineBoxSpec[] {
+  const ordinary = equipmentLine(input.result.taxYear, '17');
   const f8582 = input.result.form8582;
   const z = 0;
   return [
     [['f4562', '12'], ['Section 179 expense deduction', 'Form 4562 Line 12'], z, rollupSource('f4562-12', 'Section 179', 'Line 12'), BOX_ROLLUP],
     [['f4562', '14'], ['Special depreciation allowance', 'Form 4562 Line 14'], z, rollupSource('f4562-14', 'Bonus depreciation', 'Line 14'), BOX_ROLLUP],
     [['f4562', '22'], ['Total depreciation', 'Form 4562 Line 22'], input.result.form4562TotalDepreciationCents, [src('f4562', 'manual', 'Form 4562 assets', 'Part III')], BOX_ROLLUP],
-    [['f4797', '17'], ['Ordinary gain or (loss)', 'Form 4797 Line 17'], input.current.form4797OrdinaryGainLossCents ?? 0, [src('f4797', 'manual', 'Form 4797', 'Part II')], BOX_EDGE_ROLLUP],
+    [['f4797', ordinary], ['Ordinary gain or (loss)', 'Form 4797 Line ' + ordinary], input.current.form4797OrdinaryGainLossCents ?? 0, [src('f4797', 'manual', 'Form 4797', 'Part II')], BOX_EDGE_ROLLUP],
     [['f6251', '4'], ['Alternative minimum taxable income', 'Form 6251 Line 4'], input.result.taxableIncomeCents, rollupSource('f6251-4', 'AMTI', 'Line 4'), BOX_EDGE_ROLLUP],
     [['f6251', '11'], ['Tentative minimum tax', 'Form 6251 Line 11'], input.result.amtCents, [src('f6251', 'manual', 'Form 6251 AMT', 'Line 11')], BOX_EDGE_ROLLUP],
     [['f8582', '11'], ['Allowed passive loss', 'Form 8582 Line 11'], f8582?.allowedPassiveLossCents ?? 0, [src('f8582', 'manual', 'Form 8582', 'Part II')], BOX_EDGE_COMPUTED],

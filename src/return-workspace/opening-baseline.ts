@@ -5,6 +5,7 @@ import { fail } from '../core/errors.ts';
 import { rentalKey } from '../federal/rental-assets.ts';
 import type { RentalCarryover } from '../federal/passive-types.ts';
 import type { InvestmentOpening, ReturnWorkspace } from './types.ts';
+export { rollSection1231 } from './section1231.ts';
 
 /** Copy loss-year origins separately. Participation and supporting facts require annual review. */
 export function rolledRentals(ws: ReturnWorkspace, losses: readonly RentalCarryover[] = []) {
@@ -113,10 +114,11 @@ export function openingBaseline(next: ReturnWorkspace): InvestmentOpening {
   const otherBalances = openingDigest({
     ...next.individual, assets: next.assets, business: next.business,
     shortTermCapitalLossCarryforwardCents: undefined, longTermCapitalLossCarryforwardCents: undefined,
-    forms1099B: undefined, rsuVests: undefined, stakingRewards: undefined,
+    forms1099B: undefined, rsuVests: undefined, stakingRewards: undefined, section1231Losses: undefined,
   });
   return {
     sourceYear: next.taxYear - 1,
+    ...(next.individual.section1231Losses ? { section1231Losses: next.individual.section1231Losses } : {}),
     otherBalances,
     shortTermCents: next.individual.shortTermCapitalLossCarryforwardCents,
     longTermCents: next.individual.longTermCapitalLossCarryforwardCents,

@@ -3,6 +3,7 @@ import { fail } from '../core/errors.ts';
 import { units } from '../activity/lot-units.ts';
 import { formatUsd } from '../core/money.ts';
 import { groupDigest, openingGroups, openingLabels } from './opening-baseline.ts';
+import { refreshSection1231 } from './section1231.ts';
 import type { InvestmentOpening, ReturnWorkspace, WorkspaceLot } from './types.ts';
 
 interface Reconciliation {
@@ -173,6 +174,7 @@ export function reconcileOpening(ws: ReturnWorkspace, fresh: ReturnWorkspace, ol
     replacementBasis: merge(before.adjustments, after.adjustments, plan),
     individual: {
       ...ws.individual, ...losses,
+      ...refreshSection1231(ws, old, next, plan.changes),
       forms1099B: merge(before.reports, after.reports, plan),
       stakingRewards: merge(before.rewards, after.rewards, plan),
       rsuVests: merge(before.vests, after.vests, plan),

@@ -7,7 +7,7 @@ export { individualSummary };
 import { custodialCash } from './custodial-cash.ts';
 import { rollInvestments } from './roll-investments.ts';
 import { reviewWageEvidence } from './wage-edits.ts';
-import { reviewedOwners } from './owner-basis.ts';
+import { reviewedBusiness } from './owner-basis.ts';
 import { reviewShareholder } from '../federal/shareholder-distributions.ts';
 import type { ReturnWorkspace } from './types.ts';
 
@@ -48,7 +48,7 @@ export function workspaceReview(ws: ReturnWorkspace, ready: boolean) {
   const show = ready && ws.form === '1040' && !ws.openingReviewWarning;
   return {
     ...ws,
-    business: { ...ws.business, owners: reviewedOwners(ws.business.owners, ws.form) },
+    business: reviewedBusiness(ws),
     individual: individualReview(ws, show),
     individualSummary: show ? individualSummary(ws) : undefined,
     businessRegister: ready && ws.form !== '1040' && !ws.openingReviewWarning ? businessRegister(ws) : undefined,

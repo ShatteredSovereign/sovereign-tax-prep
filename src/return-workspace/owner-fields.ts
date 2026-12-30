@@ -6,7 +6,7 @@ import { sumCents } from '../core/money.ts';
 import { FIRST_LOSS_LINE, FULL_OWNERSHIP_BPS, TOTAL_LOSS_LINE, type OwnerShareInput } from '../federal/business-types.ts';
 import { nonnegative } from '../federal/separate-items.ts';
 import { guaranteedTotal } from '../federal/k1-allocation.ts';
-import { missingBasis } from './owner-basis.ts';
+import { legacyDistribution, missingBasis, replaceOwners } from './owner-basis.ts';
 import type { ReturnWorkspace } from './types.ts';
 import { readText } from './edits.ts';
 
@@ -46,7 +46,7 @@ export const OWNER_FIELDS = [
 ] as const satisfies readonly Field[];
 
 /** Accepted owner form fields, checked as dollar amounts before saving. */
-export type OwnerDollarInput = Partial<Record<(typeof OWNER_FIELDS)[number][1] |
+export type OwnerDollarInput = Partial<Record<(typeof OWNER_FIELDS)[number][1] | 'confirmDistribution' |
   'name' | 'tin' | 'ownershipPercent' | 'index' | 'openAccount' | 'serviceDistributions' | 'capitalExplanation' | `carry${number}`, unknown>>;
 
 function ownershipBps(value: unknown): number {
@@ -56,14 +56,17 @@ function ownershipBps(value: unknown): number {
   return bps;
 }
 
-const BASIS_FIELDS = new Set(['loanPrincipal', 'stockBasis', 'debtBasis', 'outsideBasis', 'openingCapital']);
+const OPTIONAL_AMOUNTS = new Set([
+  'loanPrincipal', 'stockBasis', 'debtBasis', 'outsideBasis', 'openingCapital', 'distributions',
+  'beginningRecourse', 'beginningNonrecourse', 'beginningQualified', 'recourse', 'nonrecourse', 'qualifiedNonrecourse',
+]);
 const OPEN_ACCOUNT_LIMIT_CENTS = 2_500_000;
 
 function ownerAmount(raw: unknown, name: string, label: string, optional: boolean): number | undefined {
-  const value = typeof raw === 'string' ? sanitizeText(raw) : raw;
+  const value = typeof raw === 'string' ? raw.trim() : raw;
   if (optional && (value == null || value === '')) return undefined;
   if (value === '-' || value === '$') fail('INVALID_INPUT', 'Enter a dollar amount for ' + label + '.');
-  const amount = parseDollarAmountToCents(value, label);
+  const amount = parseDollarAmountToCents(raw, label);
   return name === 'openingCapital' ? amount : nonnegative(amount, label);
 }
 
@@ -71,8 +74,7 @@ function ownerValues(input: OwnerDollarInput, form: ReturnWorkspace['form']) {
   const values = new Map<string, number | undefined>();
   for (const [, name, key, label, applicable] of OWNER_FIELDS) {
     if (applicable && form !== applicable) continue;
-    const optional = BASIS_FIELDS.has(name) || (form === '1120-S' && name === 'distributions');
-    values.set(key, ownerAmount(input[name], name, label, optional));
+    values.set(key, ownerAmount(input[name], name, label, OPTIONAL_AMOUNTS.has(name)));
   }
   return Object.fromEntries(values);
 }
@@ -85,8 +87,12 @@ function shareholderDetail(input: OwnerDollarInput) {
   return { openAccountDebt: input['openAccount'] === true, suspendedLossesByLine, priorYearSuspendedLossCents: sumCents(suspendedLossesByLine) };
 }
 
-function partnerDetail(input: OwnerDollarInput) {
+function partnerDetail(input: OwnerDollarInput, prior: OwnerShareInput | undefined, form: ReturnWorkspace['form']) {
+  if (legacyDistribution(prior, form) && (input.confirmDistribution !== true || input.distributions == null)) {
+    fail('INVALID_INPUT', 'Review the older distribution entry and confirm your choice before saving this partner.');
+  }
   return {
+    explicitLiabilityZeros: true as const,
     serviceDistributions: input.serviceDistributions === true,
     capitalExplanation: sanitizeText(readText(input.capitalExplanation)),
   };
@@ -133,7 +139,7 @@ export function saveOwner(workspace: ReturnWorkspace, input: OwnerDollarInput): 
     beginningLoanBalanceCents: undefined,
     debtBasisReductionCarryforwardCents: undefined,
     ...ownerValues(input, workspace.form),
-    ...(workspace.form === '1120-S' ? shareholderDetail(input) : partnerDetail(input)),
+    ...(workspace.form === '1120-S' ? shareholderDetail(input) : partnerDetail(input, owners[index], workspace.form)),
   };
   if (!owner.name.trim()) fail('INVALID_INPUT', 'Enter the owner name.');
   if (owners.some((item, i) => i !== index && item.name === owner.name && item.tin === owner.tin)) {
@@ -141,5 +147,5 @@ export function saveOwner(workspace: ReturnWorkspace, input: OwnerDollarInput): 
   }
   owners[index] = validateOpening(owner, workspace.form);
   if (sumCents(owners.map(o => o.ownershipBps)) > FULL_OWNERSHIP_BPS) fail('INVALID_INPUT', 'Ownership exceeds 100%. Edit an owner or reduce this percentage.');
-  return { ...workspace, business: { ...workspace.business, owners, selectedOwner: index } };
+  return { ...workspace, business: { ...replaceOwners(workspace.business, owners), selectedOwner: index } };
 }

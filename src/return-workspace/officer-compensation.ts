@@ -8,7 +8,7 @@ import { FULL_OWNERSHIP_BPS, type BusinessIncomeInput } from '../federal/busines
 import { FORM_1125E_LINES } from '../ui/irs-form-lines.ts';
 import { catalogBoxes, type GovernmentFormBox } from './full-form-box-core.ts';
 import { RENTAL_RECEIPT_LINES, type OfficerRow, type OfficerWorksheet } from './officer-types.ts';
-import type { BusinessReturnPapers, InternalCheck, ReturnWorkspace } from './types.ts';
+import type { BusinessReturnPapers, InternalCheck, InternalTieOut, ReturnWorkspace } from './types.ts';
 
 const RECEIPTS_THRESHOLD_CENTS = 50_000_000;
 function officerTotal(rows: readonly OfficerRow[]) {
@@ -131,4 +131,75 @@ export function officerCheck(p: BusinessReturnPapers, input: BusinessIncomeInput
   if (deduction !== undefined && line7 !== undefined) return reconcile(p, line7, deduction, threshold);
   if (hasData) issues.push('Complete all officer amounts and line 3, including a confirmed zero.');
   return pending([detail, ...issues].join(' '), issues.length > 0);
+}
+
+const CURRENT_REVIEW = 'Confirm officer compensation on Form 1125-E or enter the documented amount on Form 1120-S line 7. Derived amounts are provisional.';
+const PRIOR_REVIEW = 'Review prior-year officer compensation and refresh the opening balances. Shareholder amounts remain provisional.';
+
+function basisLine(box: GovernmentFormBox, prior: boolean): boolean {
+  if (box.formId === 'f7203') {
+    if (['2', '16', '17', '18', '19', '20', '22'].includes(box.line)) return false;
+    return prior || !['1', '21'].includes(box.line);
+  }
+  if (box.formId === 'f1120sM2') return prior || !box.line.startsWith('1');
+  if (box.formId === 'f1120sK') return ['16d', '17c'].includes(box.line);
+  return box.formId === 'f1120sK1' && box.line === '16D';
+}
+
+function affectedByPay(box: GovernmentFormBox, missing: boolean): boolean {
+  if (box.formId === 'f1120s') return ['21', '22'].includes(box.line) || (missing && box.line === '7');
+  if (box.formId === 'f1120sK') return ['1', '18'].includes(box.line);
+  if (box.formId === 'f1120sK1') return box.line === '1';
+  return box.formId === 'f1125e' && box.line === '4';
+}
+
+interface PayReview {
+  readonly current: boolean;
+  readonly prior: boolean;
+  readonly manual: boolean;
+  readonly missing: boolean;
+}
+
+function officerBox(box: GovernmentFormBox, review: PayReview): GovernmentFormBox {
+  if (box.unsupported) return box;
+  if (review.missing && box.boxId === 'f1120s:7') {
+    return { ...box, unsupported: true, pending: 'Pay needed', provisionalReason: CURRENT_REVIEW };
+  }
+  if (review.current && affectedByPay(box, !review.manual)) {
+    return { ...box, estimate: true, provisionalReason: CURRENT_REVIEW };
+  }
+  if (!basisLine(box, review.prior)) return box;
+  return { ...box, estimate: true, provisionalReason: review.prior ? PRIOR_REVIEW : CURRENT_REVIEW };
+}
+
+/** A draft may have enough evidence to calculate line 7 but still need payroll or allocation review. */
+export function reviewOfficerBoxes(ws: ReturnWorkspace, input: BusinessIncomeInput, boxes: GovernmentFormBox[]) {
+  const current = officerCheck(ws.business, input).passed === false;
+  const prior = ws.businessOpening?.pendingOfficerBasis === true;
+  if (!current && !prior) return boxes;
+  const manual = manualAmount(ws.business);
+  const missing = current && !manual && officerAmounts(ws.business.officers).deduction === undefined;
+  const review = { current, prior, manual, missing };
+  return boxes.map(box => officerBox(box, review));
+}
+
+function provisionalCheck(item: InternalCheck, current: boolean): InternalCheck {
+  if (!item.passed) return item;
+  const depends = /^(m2-aaa|distribution-gain-|stock-basis-|debt-basis-)/.test(item.checkId);
+  if (!depends && !(current && item.checkId === 'm1-books')) return item;
+  return { ...item, passed: false, differenceCents: null, detail: current ? CURRENT_REVIEW : PRIOR_REVIEW };
+}
+
+/** Carry the same review into the packet, leaving independent book and principal checks intact. */
+export function reviewOfficerPacket(ws: ReturnWorkspace, packet: InternalTieOut): InternalTieOut {
+  if (ws.form !== '1120-S') return packet;
+  const current = packet.checks.some(item => item.checkId === 'officer-compensation' && item.passed === false);
+  if (!current && !ws.businessOpening?.pendingOfficerBasis) return packet;
+  const rows = packet.rows.map(row => provisionalRow(row, current));
+  return { ...packet, rows, checks: packet.checks.map(item => provisionalCheck(item, current)) };
+}
+
+function provisionalRow(row: InternalTieOut['rows'][number], current: boolean) {
+  const affected = row.section === 'Form 7203' || (current && row.section === 'Form 1120-S' && row.line === '22');
+  return affected ? { ...row, label: row.label + ' · provisional' } : row;
 }

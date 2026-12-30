@@ -2,6 +2,7 @@
 import { form1040QbiDeductionLine, form1040SeniorDeductionLine } from '../federal/schedules-credits.ts';
 import { alignedTaxPrior } from '../workpapers/additional-tax-lines.ts';
 import { pyVarianceFlags } from '../workpapers/py-compare.ts';
+import { withPriorRows } from '../workpapers/prior-rows.ts';
 import type { GovernmentFormBox as Box } from '../workpapers/types.ts';
 import { buildLiveGovernmentFormWorkstation } from './live-workstation.ts';
 import { readSavedYear } from './store.ts';
@@ -53,12 +54,13 @@ function compareSheets(now: Sheet, before: Sheet, current: ReturnWorkspace, link
   const prior = new Map(before.boxes.filter(b => ownerLinked || !OWNER_FORMS.has(b.formId))
     .map(b => [concept(b, priorYear), b]));
   const aligned = alignedTaxPrior(Object.fromEntries(before.boxes.map(b => [b.boxId, b])), current.taxYear);
-  const lines = now.boxes.map(b => b.formId === 'sch2' || b.formId === 'f8959' || b.formId === 'schA'
+  const lines = now.boxes.map(b => ['sch2', 'f8959', 'schA', 'f4797'].includes(b.formId)
     ? aligned[b.boxId] : prior.get(concept(b, current.taxYear)));
   const boxes = now.boxes.map((box, index) => matchedBox(box, lines[index]));
   // Prior totals belong to the line, not to the first of several current payers.
   const comparison = Object.fromEntries(boxes.map((box, index) => [box.boxId, priorStatus(lines[index])]));
-  return { ...now, boxes, comparison, ownerLinked, comparisonWarning: '' };
+  const workpapers = withPriorRows(now.workpapers, boxes, lines, priorYear);
+  return { ...now, boxes, workpapers, comparison, ownerLinked, comparisonWarning: '' };
 }
 
 function selectedPrior(current: ReturnWorkspace, saved: ReturnWorkspace) {

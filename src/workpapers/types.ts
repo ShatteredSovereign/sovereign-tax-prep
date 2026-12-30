@@ -131,7 +131,10 @@ export type WorkpaperRowStatus = 'active' | 'archived' | 'deleted';
 /** One Excel-like rollover workpaper row. */
 export interface WorkpaperRow {
   readonly rowId: string;
+  readonly sourceVersion?: number;
   readonly label: string;
+  /** Optional source date for a manually entered workpaper line. */
+  readonly entryDate?: string;
   readonly source: SourceDocumentRef | null;
   readonly columns: CrossFootColumns;
   readonly status: WorkpaperRowStatus;
@@ -141,6 +144,8 @@ export interface WorkpaperRow {
 /** Live glass-box workpaper for an aggregated or adjusted form line. */
 export interface GlassBoxWorkpaper {
   readonly workpaperId: string;
+  /** Reject edits made against an earlier source or review. */
+  readonly revision?: string;
   readonly formId: GovernmentFormId;
   readonly line: string;
   readonly title: string;
@@ -171,9 +176,11 @@ export interface WorkpaperAuditEvent {
   readonly eventId: string;
   readonly workpaperId: string;
   readonly rowId: string;
-  readonly action: 'add' | 'archive' | 'delete' | 'override';
+  readonly action: 'add' | 'archive' | 'delete' | 'override' | 'expired';
+  /** Bind an automatic row decision to its original evidence, never its display index alone. */
+  readonly sourceStamp?: string;
   readonly actor: string;
-  readonly seat: PreparerRole;
+  readonly seat: PreparerRole | 'system';
   readonly timestamp: string;
   readonly detail: string;
 }

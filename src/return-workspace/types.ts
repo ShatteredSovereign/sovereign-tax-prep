@@ -3,26 +3,17 @@
  * Money is integer cents internally; the UI always shows dollars.
  */
 import type { Cents } from '../core/money.ts';
+import type { StructuredHandoffAddress } from '../handoff/handoff-identity.ts';
 import type { OfficerWorksheet } from './officer-types.ts';
 import type { WorkspaceWage } from './wage-edits.ts';
 import type { OwnerShareInput, ScheduleLColumnInput, ScheduleM2Input, SeparateItems } from '../federal/business-types.ts';
 import type { FilingStatus, TaxYear } from '../tax-packs/types.ts';
 import type {
-  FilingMode,
-  Form1040Input,
-  Form1040Result,
-  Form1099B,
-  Form1099Div,
-  Form1099Int,
-  Form1099Nec,
-  Form6781Input,
-  Form8582Input,
-  OpenSecurityLotInput,
-  ScheduleAInput,
-  ScheduleCInput,
-  ScheduleEPropertyInput,
-  ScheduleK1Input,
-  TaxpayerIdentity,
+  FilingMode, Form1040Input, Form1040Result,
+  Form1099B, Form1099Div, Form1099Int, Form1099Nec,
+  Form6781Input, Form8582Input, OpenSecurityLotInput,
+  ScheduleAInput, ScheduleCInput, ScheduleEPropertyInput,
+  ScheduleK1Input, TaxpayerIdentity,
 } from '../federal/types.ts';
 
 export const RETURN_WORKSPACE_SCHEMA = 'sovereign.return-workspace.v1' as const;
@@ -137,6 +128,8 @@ export interface IndividualK1 extends ScheduleK1Input {
 
 /** Individual Form 1040 working papers. */
 export interface IndividualReturnPapers {
+  /** Unused net Section 1231 losses at the start of this year. Blank years remain unknown. */
+  readonly section1231Losses?: readonly { readonly year: number; readonly amountCents: Cents }[];
   readonly selfEmployed?: import('./self-employed-types.ts').SelfEmployedPaper;
   readonly filing4952?: boolean;
   readonly filingStatus: FilingStatus;
@@ -144,6 +137,8 @@ export interface IndividualReturnPapers {
   readonly taxpayer: TaxpayerIdentity;
   readonly spouse?: TaxpayerIdentity;
   readonly w2s: readonly WorkspaceWage[];
+  /** Local counters prevent stale reviews after a rapid correction and reversal of a W-2 box. */
+  readonly wageEdits?: Readonly<Record<string, number>>;
   readonly forms1099Int: readonly Form1099Int[];
   readonly forms1099Div: readonly Form1099Div[];
   readonly forms1099Nec: readonly Form1099Nec[];
@@ -178,8 +173,11 @@ export interface BusinessReturnPapers extends SeparateItems {
   readonly energyBuildingsCents?: Cents;
   readonly separatelyStatedTaxExemptInterestCents?: Cents;
   readonly selectedOwner?: number;
+  /** Local review namespaces. Never part of a tax input, handoff, or opening balance. */
+  readonly ownerReviewIds?: Readonly<Record<number, string>>;
   readonly entityName: string;
   readonly ein: string;
+  readonly address?: StructuredHandoffAddress;
   readonly grossReceiptsCents: Cents;
   readonly returnsAndAllowancesCents: Cents;
   readonly costOfGoodsSoldCents: Cents;
@@ -210,6 +208,13 @@ export interface BusinessReturnPapers extends SeparateItems {
   readonly bookAdjustmentsReviewed?: boolean;
   readonly bookAdjustmentDetails?: string;
   readonly taxBasisBalanceSheet?: boolean;
+  readonly beginningAllocableDebtCents?: Cents;
+  readonly endingAllocableDebtCents?: Cents;
+  readonly beginningDebtExplanation?: string;
+  readonly endingDebtExplanation?: string;
+  /** Scope each explanation to the exact book-to-tax difference the preparer saw. */
+  readonly beginningDebtDifferenceCents?: Cents;
+  readonly endingDebtDifferenceCents?: Cents;
   readonly taxOnlyIncomeCents?: Cents;
   readonly bookOnlyDepreciationCents?: Cents;
   readonly bookOnlyTravelCents?: Cents;
@@ -241,6 +246,7 @@ export interface PriorYearTakeover {
 
 /** One append-only workspace audit event. */
 export interface WorkspaceAuditEvent {
+  readonly reversedDisposition?: WorkspaceDisposition;
   readonly at: string;
   readonly actor: string;
   readonly action: string;
@@ -249,6 +255,7 @@ export interface WorkspaceAuditEvent {
 
 /** Fingerprints of amounts first carried in, separate from the preparer's later-year edits. */
 export interface InvestmentOpening {
+  readonly section1231Losses?: IndividualReturnPapers['section1231Losses'];
   readonly sourceYear: number;
   readonly otherBalances: string;
   readonly shortTermCents: Cents;
@@ -262,9 +269,10 @@ export interface InvestmentOpening {
 export interface BusinessOpening {
   readonly sourceYear: number;
   /** Per-field digests for reviewing entity corrections without duplicating identifiers. */
-  readonly identity?: { readonly entityName: string; readonly ein: string };
+  readonly identity?: { readonly entityName: string; readonly ein: string; readonly address?: string };
   /** Unresolved book or shareholder differences at the prior close, retained until refreshed. */
   readonly warnings?: readonly string[];
+  readonly pendingOfficerBasis?: true;
   readonly owners: readonly { readonly key: string; readonly values: object }[];
   readonly scheduleL: ScheduleLColumnInput | undefined;
   readonly m2: object;

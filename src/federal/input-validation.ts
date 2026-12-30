@@ -99,6 +99,7 @@ function assertForm1040Header(input: unknown): asserts input is Form1040Input {
 
 function assertPaymentFields(input: Form1040Input): void {
   assertOptionalNonNegativeCents(input.estimatedTaxPaymentsCents, 'estimatedTaxPaymentsCents');
+  assertOptionalNonNegativeCents(input.form4797LongTermGainCents, 'form4797LongTermGainCents');
   assertOptionalNonNegativeCents(input.stateWithheldCents, 'stateWithheldCents');
   assertOptionalNonNegativeCents(input.stateEstimatedPaymentsCents, 'stateEstimatedPaymentsCents');
   assertOptionalNonNegativeCents(input.selfEmployedHealthInsuranceCents, 'selfEmployedHealthInsuranceCents');

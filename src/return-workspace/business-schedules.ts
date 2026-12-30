@@ -11,6 +11,7 @@ import type { GovernmentFormBox } from '../workpapers/types.ts';
 import { bookTravelAndGifts } from './business-fields.ts';
 import { catalogBoxes } from './full-form-box-core.ts';
 import { scheduleLBoxes } from './full-form-l-boxes.ts';
+export { documentedTotals } from './full-form-l-boxes.ts';
 import type { BusinessReturnPapers, InternalCheck } from './types.ts';
 
 function amount(value: number | undefined) {
@@ -125,6 +126,12 @@ function capitalChecks(p: BusinessReturnPapers, result: BusinessReturnResult): I
   return checks;
 }
 
+const DRAFT_SALE_YEAR = 2026;
+
+function ordinarySaleLine(result: BusinessReturnResult) {
+  return result.taxYear === DRAFT_SALE_YEAR ? '19' : '17';
+}
+
 /** Compare the distributed K-1 earnings to the worksheet before any ownership
  * rounding. Rental adjustments and limited partner allocations need separate review. */
 function earningsCheck(p: BusinessReturnPapers, result: BusinessReturnResult, sale?: number): InternalCheck {
@@ -141,7 +148,8 @@ function earningsCheck(p: BusinessReturnPapers, result: BusinessReturnResult, sa
   const reported = sumCents(result.k1s.map(k1 => k1.selfEmploymentEarningsCents));
   const ordinary = result.ordinaryBusinessIncomeCents;
   const check = compare(pending, reported, sumCents([ordinary, -sale, payments]));
-  const math = 'General partners assumed. Ordinary income ' + formatUsd(ordinary) + ' less Form 4797 line 17 (' +
+  const saleLine = ordinarySaleLine(result);
+  const math = 'General partners assumed. Ordinary income ' + formatUsd(ordinary) + ' less Form 4797 line ' + saleLine + ' (' +
     formatUsd(sale) + ') plus guaranteed payments ' + formatUsd(payments) + '.';
   return { ...check, detail: math + ' ' + check.detail };
 }

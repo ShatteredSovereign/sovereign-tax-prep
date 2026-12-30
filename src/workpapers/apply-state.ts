@@ -1,53 +1,78 @@
 /**
  * Apply persisted overrides, added rows, and archive/delete lifecycle onto live workpapers.
  */
-import {
-  addWorkpaperRow,
-  archiveWorkpaperRow,
-  deleteAutoFlowRow,
-  setWorkpaperOverride,
-} from './rollover.ts';
-import type { PersistedGovernmentFormState } from './store.ts';
-import type { GlassBoxWorkpaper, GovernmentFormBox, GovernmentFormWorkstation } from './types.ts';
+import { createHash } from 'node:crypto';
+import { applyOverrideAmount } from './crossfoot.ts';
+import { manualWorkpaperRow, refreshWorkpaperFooting } from './rollover.ts';
+import { currentSourceReviews } from './source-review.ts';
+import { workpaperOverrideKey, type PersistedGovernmentFormState } from './store.ts';
+import type { GlassBoxWorkpaper, GovernmentFormBox, GovernmentFormWorkstation, WorkpaperRow } from './types.ts';
 
-/** Persist key for a workpaper row override. */
-export function workpaperOverrideKey(workpaperId: string, rowId: string): string {
-  return `${workpaperId}::${rowId}`;
+export { workpaperOverrideKey };
+
+function addedRows(wp: GlassBoxWorkpaper, state: PersistedGovernmentFormState): WorkpaperRow[] {
+  const rows = [...wp.rows];
+  const known = new Set(rows.map(row => row.rowId));
+  for (const entry of state.addedRows) {
+    if (entry.workpaperId !== wp.workpaperId || known.has(entry.rowId)) continue;
+    known.add(entry.rowId);
+    rows.push(manualWorkpaperRow(entry));
+  }
+  return rows;
 }
 
-function applyAddedRows(wp: GlassBoxWorkpaper, state: PersistedGovernmentFormState): GlassBoxWorkpaper {
-  let next = wp;
-  for (const added of state.addedRows.filter((row) => row.workpaperId === wp.workpaperId)) {
-    if (!next.rows.some((row) => row.rowId === added.rowId)) {
-      next = addWorkpaperRow(next, { rowId: added.rowId, label: added.label });
-    }
+// Earlier clients saved bare document IDs. Recover their line from the original
+// audit entry. Without an audit, a shared document is ambiguous and must stay active.
+function lifecycleKeys(state: PersistedGovernmentFormState, action: 'archive' | 'delete', fallback: readonly GlassBoxWorkpaper[]) {
+  const stored = new Set(action === 'archive' ? state.archivedRowIds : state.deletedRowIds);
+  if (!stored.size) return stored;
+  const unknown = new Set(stored);
+  for (const event of state.audit) {
+    if (event.action !== action || !stored.has(event.rowId)) continue;
+    stored.add(workpaperOverrideKey(event.workpaperId, event.rowId));
+    unknown.delete(event.rowId);
   }
-  return next;
+  if (unknown.size) resolveLegacyKeys(fallback, unknown, stored);
+  return stored;
 }
 
-function applyRowOverrides(wp: GlassBoxWorkpaper, state: PersistedGovernmentFormState): GlassBoxWorkpaper {
-  let next = wp;
-  for (const row of next.rows) {
-    const ovr = state.rowOverrides[workpaperOverrideKey(wp.workpaperId, row.rowId)];
-    if (typeof ovr === 'number' && row.status === 'active') next = setWorkpaperOverride(next, row.rowId, ovr);
+function resolveLegacyKeys(papers: readonly GlassBoxWorkpaper[], unknown: ReadonlySet<string>, stored: Set<string>) {
+  const matches = new Map<string, string | null>();
+  for (const paper of papers) {
+    const keys = paper.rows.map(row => row.rowId).filter(id => unknown.has(id));
+    for (const id of keys) matches.set(id, matches.has(id) ? null : paper.workpaperId);
   }
-  return next;
+  matches.forEach((paper, id) => { if (paper) stored.add(workpaperOverrideKey(paper, id)); });
 }
 
-function applyLifecycle(wp: GlassBoxWorkpaper, state: PersistedGovernmentFormState): GlassBoxWorkpaper {
-  let next = wp;
-  for (const rowId of state.archivedRowIds) {
-    if (next.rows.some((row) => row.rowId === rowId && row.status === 'active')) next = archiveWorkpaperRow(next, rowId);
-  }
-  for (const rowId of state.deletedRowIds) {
-    const row = next.rows.find((item) => item.rowId === rowId);
-    if (row?.origin === 'auto_flow' && row.status !== 'deleted') next = deleteAutoFlowRow(next, rowId);
-  }
-  return next;
+function reviewIndex(state: PersistedGovernmentFormState, fallback: readonly GlassBoxWorkpaper[]) {
+  return {
+    state,
+    archived: lifecycleKeys(state, 'archive', fallback),
+    deleted: lifecycleKeys(state, 'delete', fallback),
+  };
 }
 
-function applyOneWorkpaper(wp: GlassBoxWorkpaper, state: PersistedGovernmentFormState): GlassBoxWorkpaper {
-  return applyLifecycle(applyRowOverrides(applyAddedRows(wp, state), state), state);
+function applyOneWorkpaper(wp: GlassBoxWorkpaper, index: ReturnType<typeof reviewIndex>, context: string) {
+  const rows = addedRows(wp, index.state).map(row => {
+    const key = workpaperOverrideKey(wp.workpaperId, row.rowId);
+    const override = index.state.rowOverrides[key];
+    const columns = typeof override === 'number' ? applyOverrideAmount(row.columns, override) : row.columns;
+    const removed = row.origin === 'auto_flow' && index.deleted.has(key);
+    const status = removed ? 'deleted' : index.archived.has(key) ? 'archived' : row.status;
+    return { ...row, columns, status } satisfies WorkpaperRow;
+  });
+  const revision = createHash('sha256').update(JSON.stringify([context, wp.workpaperId, rows, index.state.audit.length])).digest('hex');
+  return { ...refreshWorkpaperFooting({ ...wp, rows }), revision };
+}
+
+function openAdjustments(state: PersistedGovernmentFormState, papers: readonly GlassBoxWorkpaper[]) {
+  const latest = new Map(state.adjustments.map(item => [workpaperOverrideKey(item.workpaperId, item.rowId), item]));
+  return papers.flatMap(paper => paper.rows.flatMap(row => {
+    if (row.status !== 'active' || !row.columns.deltaCents) return [];
+    const item = latest.get(workpaperOverrideKey(paper.workpaperId, row.rowId));
+    return item ? [{ ...item, originalCents: row.columns.autoFlowCents, deltaCents: row.columns.deltaCents }] : [];
+  }));
 }
 
 function boxWithOverride(box: GovernmentFormBox, workpapers: readonly GlassBoxWorkpaper[]): GovernmentFormBox {
@@ -65,18 +90,22 @@ function boxWithOverride(box: GovernmentFormBox, workpapers: readonly GlassBoxWo
       deltaCents: wp.totals.deltaCents,
       finalCents: wp.totals.finalCents,
     },
-    reviewBadge: box.reviewBadge || wp.totals.deltaCents !== 0,
+    reviewBadge: box.reviewBadge || wp.rows.some(row => row.status !== 'active' || row.columns.deltaCents !== 0),
   };
 }
 
-/** Overlay persisted workstation mutations onto a freshly built workstation. */
-export function applyPersistedWorkstationState(
+/** Resolve the current proposals and any automatic retirements as one snapshot. */
+export function resolveWorkstationReviews(
   workstation: GovernmentFormWorkstation,
-  state: PersistedGovernmentFormState,
-): GovernmentFormWorkstation {
+  saved: PersistedGovernmentFormState,
+  context = '',
+) {
   const live = 'liveReturn' in workstation && workstation.liveReturn === true;
-  const workpapers = workstation.workpapers.map((wp) => applyOneWorkpaper(wp, state));
-  return {
+  const persisted = live && context !== '';
+  const state = live ? currentSourceReviews(saved, workstation.workpapers, persisted) : saved;
+  const index = reviewIndex(state, persisted ? [] : workstation.workpapers);
+  const workpapers = workstation.workpapers.map((wp) => applyOneWorkpaper(wp, index, context));
+  const projected = {
     ...workstation,
     workpapers,
     // Keep projections available for review without altering the return behind
@@ -87,8 +116,17 @@ export function applyPersistedWorkstationState(
     }),
     adjustments: state.adjustments,
     audit: state.audit,
-    reviewQueue: state.adjustments.filter((adj) => adj.deltaCents !== 0),
+    reviewQueue: openAdjustments(state, workpapers),
     payerTemplates: state.payerTemplates,
     showPyColumn: state.showPyColumn,
   };
+  return { projected, state };
+}
+
+/** Overlay persisted workstation mutations onto a freshly built workstation. */
+export function applyPersistedWorkstationState(
+  workstation: GovernmentFormWorkstation,
+  saved: PersistedGovernmentFormState,
+): GovernmentFormWorkstation {
+  return resolveWorkstationReviews(workstation, saved).projected;
 }

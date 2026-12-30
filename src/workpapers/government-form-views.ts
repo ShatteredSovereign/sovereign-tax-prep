@@ -49,12 +49,15 @@ function autoFlowRowsForBox(formBox: GovernmentFormBox): RolloverSeedRow[] {
 }
 
 /** Build the live Glass-Box workpaper for an aggregated or adjusted form box. */
-export function workpaperForBox(formBox: GovernmentFormBox): GlassBoxWorkpaper | null {
-  if (formBox.drillDown.kind !== 'workpaper' || formBox.drillDown.workpaperId === null) return null;
+export function workpaperForBox(input: GovernmentFormBox): GlassBoxWorkpaper | null {
+  if (input.drillDown.kind !== 'workpaper' || input.drillDown.workpaperId === null) return null;
+  // Schedule L uses its left column for opening balances. A linked prior return supplies PY separately.
+  const formBox = input.formId === 'f1065L' || input.formId === 'f1120sL'
+    ? { ...input, columns: { ...input.columns, pyCents: null } } : input;
   const autoFlowRows = autoFlowRowsForBox(formBox);
   const first = autoFlowRows[0];
   return buildRolloverWorkpaper({
-    workpaperId: formBox.drillDown.workpaperId,
+    workpaperId: input.drillDown.workpaperId,
     formId: formBox.formId,
     line: formBox.line,
     title: `${formBox.formId} Line ${formBox.line} — ${formBox.label}`,

@@ -4,6 +4,7 @@ import { fail } from '../core/errors.ts';
 import { sumCents } from '../core/money.ts';
 import { sanitizeText } from '../core/sanitizer.ts';
 import { nonnegative } from '../federal/separate-items.ts';
+import { partnerDebtEdits, type DebtInput } from './partner-liabilities.ts';
 import type { BusinessReturnPapers, ReturnWorkspace } from './types.ts';
 
 export { saveOfficers } from './officer-edits.ts';
@@ -83,7 +84,7 @@ export const M2_FIELDS = [
 ] as const;
 
 type AmountId = (typeof INCOME_FIELDS | typeof SEPARATE_FIELDS | typeof BOOK_FIELDS | typeof M2_FIELDS)[number][0];
-type AmountInput = Partial<Record<AmountId | 'bookReviewed' | 'taxBasis' | 'bookDetails' | 'equityChange' | 'equityReason', unknown>>;
+type AmountInput = DebtInput & Partial<Record<AmountId | 'bookReviewed' | 'taxBasis' | 'bookDetails' | 'equityChange' | 'equityReason', unknown>>;
 
 function amountEntered(raw: unknown, label: string): boolean {
   const value = typeof raw === 'string' ? sanitizeText(raw) : raw;
@@ -160,7 +161,7 @@ export function saveBusinessAmounts(ws: ReturnWorkspace, body: AmountInput): Ret
   const scheduleM2 = m2Amounts(ws, body);
   const business = {
     ...ws.business, ...Object.fromEntries(changes), ...bookEdits(body), ...explicitAmounts(body, ws.form),
-    ...retainedEarningsEdits(ws, body), scheduleM2,
+    ...retainedEarningsEdits(ws, body), ...partnerDebtEdits(ws, body), scheduleM2,
   };
   if (business.bookOnlyGiftsCents && bookTravelAndGifts(business) > business.nondeductibleExpensesCents) {
     fail('INVALID_INPUT', 'Travel, meals, entertainment and excess business gifts exceed total nondeductible expenses. Include gifts once in the total and once in the M-1 gift field.');

@@ -84,7 +84,11 @@ export const GF_LOAD_JS = GF_MAP_JS + `
   var gfPendingReturn = '';
   function gfContext(data) {
     var ws = data && data.workspace;
-    return ws ? [ws.returnId || 'original', ws.form, ws.taxYear, ws.business.selectedOwner || 0].join('/') : '';
+    if (!ws) return '';
+    var index = ws.business.selectedOwner || 0;
+    var parts = [ws.returnId || 'original', ws.form, ws.taxYear, index];
+    if ((ws.business.owners || [])[index]) parts.push((ws.business.ownerReviewIds || {})[index] || 'linked');
+    return parts.join('/');
   }
   function gfCloseComparison() {
     gfComparisonMode(false);
@@ -169,6 +173,7 @@ export const GF_LOAD_JS = GF_MAP_JS + `
       gfPendingReturn = '';
       gfState.data = data;
       gfPaint();
+      if (gfState.workpaperId && gfState.boxId) gfOpenBox(gfState.boxId);
       gfWorkstationStatus('');
       gfPauseDetached(false);
     }).catch(function () { gfLoadFailed(request); });

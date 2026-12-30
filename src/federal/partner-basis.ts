@@ -7,7 +7,7 @@ import { clampMinZero, sumCents, type Cents } from '../core/money.ts';
 import type { GeneratedK1, OwnerShareInput, PartnerBasisResult } from './business-types.ts';
 
 function hasPartnerBasisInputs(owner: OwnerShareInput): boolean {
-  if (owner.basisPending) return false;
+  if (owner.basisPending || owner.debtSharesPending) return false;
   return (
     owner.beginningOutsideBasisCents !== undefined ||
     owner.priorNondeductibleCents !== undefined ||

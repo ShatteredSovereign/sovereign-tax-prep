@@ -57,6 +57,7 @@ export function scheduleDTotals(input: Form1040Input) {
     shortCovered: sum('AG'), shortNoncovered: sum('BH'), shortOther: sum('CI'),
     longCovered: sum('DJ'), longNoncovered: sum('EK'), longOther: sum('FL'),
     ...k1CapitalTotals(input),
+    equipment: input.form4797LongTermGainCents ?? 0,
     owners,
     distributions: computeScheduleB(input).capitalGainDistributionsCents,
   };

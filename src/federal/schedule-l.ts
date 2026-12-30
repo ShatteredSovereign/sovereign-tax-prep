@@ -3,6 +3,7 @@
  * Beginning and ending columns; Assets must equal Liabilities + Equity to the cent.
  */
 import { ASSETS, EQUITY, LIABILITIES } from './schedule-l-lines.ts';
+import { balanceEvidence } from './balance-evidence.ts';
 import { assertCents, formatUsd, sumCents, type Cents } from '../core/money.ts';
 import type { ScheduleLColumnInput, ScheduleLColumnResult, ScheduleLResult } from './business-types.ts';
 import type { TaxDiagnostic } from './types.ts';
@@ -22,7 +23,8 @@ function resolveTotal(explicit: Cents | undefined, computed: Cents, label: strin
 }
 
 /** Compute one Schedule L column and the Assets vs Liabilities + Equity tie-out. */
-export function computeScheduleLColumn(col: ScheduleLColumnInput, label: string): ScheduleLColumnResult {
+export function computeScheduleLColumn(col: ScheduleLColumnInput, label: string, partnership = col.partnersCapitalCents !== undefined): ScheduleLColumnResult {
+  const evidence = balanceEvidence(col, partnership);
   const totalAssetsCents = resolveTotal(col.totalAssetsCents, sumLines(col, ASSETS), `${label}.totalAssetsCents`);
   const totalLiabilitiesCents = resolveTotal(
     col.totalLiabilitiesCents,
@@ -43,13 +45,19 @@ export function computeScheduleLColumn(col: ScheduleLColumnInput, label: string)
     totalLiabilitiesCents,
     totalEquityCents,
     totalLiabilitiesAndEquityCents,
-    balanced: imbalanceCents === 0,
+    balanced: evidence.assets && evidence.financing && imbalanceCents === 0,
     imbalanceCents,
   };
 }
 
 function columnDiagnostic(column: ScheduleLColumnResult, which: string): TaxDiagnostic | null {
   if (column.balanced) return null;
+  if (column.imbalanceCents === 0) {
+    return {
+      severity: 'error', code: 'SCHEDULE_L_MISSING_AMOUNTS',
+      message: 'Complete both sides of the ' + which + ' Schedule L column. Enter 0 only for a confirmed zero.',
+    };
+  }
   return {
     severity: 'error',
     code: 'SCHEDULE_L_OUT_OF_BALANCE',
@@ -57,8 +65,8 @@ function columnDiagnostic(column: ScheduleLColumnResult, which: string): TaxDiag
   };
 }
 
-function maybeColumn(col: ScheduleLColumnInput | undefined, label: string): ScheduleLColumnResult | null {
-  return col === undefined ? null : computeScheduleLColumn(col, label);
+function maybeColumn(col: ScheduleLColumnInput | undefined, label: string, partnership?: boolean): ScheduleLColumnResult | null {
+  return col === undefined ? null : computeScheduleLColumn(col, label, partnership);
 }
 
 function pushDiag(diagnostics: TaxDiagnostic[], column: ScheduleLColumnResult | null, which: string): void {
@@ -75,12 +83,13 @@ function columnBalanced(column: ScheduleLColumnResult | null): boolean {
 export function computeScheduleL(
   beginning: ScheduleLColumnInput | undefined,
   ending: ScheduleLColumnInput | undefined,
+  partnership?: boolean,
 ): { readonly scheduleL: ScheduleLResult | null; readonly diagnostics: readonly TaxDiagnostic[] } {
   if (beginning === undefined && ending === undefined) {
     return { scheduleL: null, diagnostics: [] };
   }
-  const beginningCol = maybeColumn(beginning, 'beginning');
-  const endingCol = maybeColumn(ending, 'ending');
+  const beginningCol = maybeColumn(beginning, 'beginning', partnership);
+  const endingCol = maybeColumn(ending, 'ending', partnership);
   const diagnostics: TaxDiagnostic[] = [];
   pushDiag(diagnostics, beginningCol, 'beginning');
   pushDiag(diagnostics, endingCol, 'ending');

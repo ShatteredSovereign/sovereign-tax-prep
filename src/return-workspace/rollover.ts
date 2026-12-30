@@ -4,8 +4,8 @@
 import { fail } from '../core/errors.ts';
 import { rollInvestments } from './roll-investments.ts';
 import { rollCash } from './custodial-cash.ts';
-import { businessOpening, requireOwnerBasis, rollDepreciableAssets } from './business-opening.ts';
-import { openingBaseline, rolledRentals } from './opening-baseline.ts';
+import { businessOpening, replaceOwners, requireOwnerBasis, rollDepreciableAssets } from './business-opening.ts';
+import { openingBaseline, rolledRentals, rollSection1231 } from './opening-baseline.ts';
 import { computeReturnWorkspace } from './compute.ts';
 import { emptyReturnWorkspace } from './empty.ts';
 import type { InternalCheck, PriorYearTakeover, ReturnWorkspace } from './types.ts';
@@ -39,6 +39,7 @@ function roll1040(workspace: ReturnWorkspace, result: Form1040Result): ReturnWor
     ...next,
     individual: {
       ...next.individual,
+      ...rollSection1231(workspace),
       filingStatus: workspace.individual.filingStatus,
       scheduleC: workspace.individual.scheduleC.map(({ businessName, principalBusinessCode }) => ({
         businessName, principalBusinessCode, grossReceiptsCents: 0, operatingExpensesCents: 0,
@@ -89,9 +90,7 @@ function rollOwner(owner: Owner, result: BusinessReturnResult): Owner {
     name: owner.name, tin: owner.tin, ownershipBps: owner.ownershipBps, generalPartner: owner.generalPartner,
     beginningTaxCapitalCents: k1?.taxCapital?.endingCents,
     ...carryShareholder(owner, stock),
-    recourseLiabilitiesShareCents: owner.recourseLiabilitiesShareCents,
-    nonrecourseLiabilitiesShareCents: owner.nonrecourseLiabilitiesShareCents,
-    qualifiedNonrecourseLiabilitiesShareCents: owner.qualifiedNonrecourseLiabilitiesShareCents,
+    // Closing shares belong to the new opening only. Re-enter the new year's closing amounts.
     priorYearSuspendedLossCents: firstDefined(stock?.suspendedLossCarryforwardCents, partner?.suspendedLossCarryforwardCents) ?? 0,
     priorNondeductibleCents: partner?.suspendedNondeductibleCents,
     beginningOutsideBasisCents: firstDefined(partner?.endingOutsideBasisCents, owner.beginningOutsideBasisCents),
@@ -111,6 +110,7 @@ function rollBusiness(workspace: ReturnWorkspace, result: BusinessReturnResult):
       ...next.business,
       entityName: workspace.business.entityName,
       ein: workspace.business.ein,
+      ...(workspace.business.address ? { address: { ...workspace.business.address } } : {}),
       owners,
       scheduleLBeginning: workspace.business.scheduleLEnding,
       scheduleLEnding: undefined,
@@ -137,7 +137,7 @@ export function rollForwardWorkspace(workspace: ReturnWorkspace): ReturnWorkspac
     return { ...next, investmentOpening: openingBaseline(next) };
   }
   const next = rollBusiness(workspace, computed.result as BusinessReturnResult);
-  return { ...next, businessOpening: businessOpening(next, computed.tieOut.checks) };
+  return { ...next, businessOpening: businessOpening(next, computed.tieOut.checks, workspace.businessOpening?.pendingOfficerBasis) };
 }
 
 function openingBalances(current: PriorYearTakeover['scheduleL'], edits: PriorYearTakeover['scheduleL']) {
@@ -177,8 +177,7 @@ export function applyPriorYearTakeover(workspace: ReturnWorkspace, takeover: Pri
     ...workspace,
     takeover,
     business: {
-      ...workspace.business,
-      owners: takeover.owners.length > 0 ? takeover.owners : workspace.business.owners,
+      ...(takeover.owners.length > 0 ? replaceOwners(workspace.business, takeover.owners) : workspace.business),
       scheduleLBeginning: openingBalances(workspace.business.scheduleLBeginning, takeover.scheduleL),
       ...(takeover.scheduleM2 ? { scheduleM2: { ...workspace.business.scheduleM2, ...takeover.scheduleM2 } } : {}),
     },

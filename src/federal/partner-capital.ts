@@ -55,7 +55,7 @@ export function partnerK1(owner: OwnerShareInput, k1: GeneratedK1): GeneratedK1 
     ...k1, taxCapital: taxCapital(owner, k1),
     guaranteedCapitalCents: owner.guaranteedCapitalCents,
     partnerMedicalCents: owner.partnerMedicalCents,
-    deemedDistributionCents: Math.max(0, -partnerLiabilityChange(owner)),
+    deemedDistributionCents: owner.debtSharesPending ? undefined : Math.max(0, -partnerLiabilityChange(owner)),
     serviceDistributions: owner.serviceDistributions,
   };
 }

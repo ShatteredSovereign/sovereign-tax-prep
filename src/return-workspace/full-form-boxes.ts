@@ -2,15 +2,15 @@
  * Fill every official numbered line on the live business and investment forms.
  * Lines the engine cannot compute are emitted as unsupported.
  */
-import { officerBoxes } from './officer-compensation.ts';
+import { officerBoxes, reviewOfficerBoxes } from './officer-compensation.ts';
 import { catalogBoxes, type AmountMap, type GovernmentFormBox } from './full-form-box-core.ts';
 import type { BusinessIncomeInput, BusinessReturnResult } from '../federal/business-types.ts';
 import { balanceSchedules } from './business-schedules.ts';
 import { FORM_1120S_LINES } from '../ui/irs-form-lines.ts';
 import { FORM_1065_LINES } from '../ui/irs-form-lines-more.ts';
 import { guaranteedPayments, ownerBoxes, scheduleKBoxes } from './business-k-boxes.ts';
-import { form4562Amounts, businessDispositions } from './business-assets.ts';
-import { form4562Lines, FORM_4797_LINES } from '../ui/irs-form-lines-invest.ts';
+import { form4562Amounts, equipmentAmounts } from './section1231.ts';
+import { form4562Lines, form4797Lines } from '../ui/irs-form-lines-invest.ts';
 import type { ReturnWorkspace } from './types.ts';
 
 function n(value: number | undefined): number {
@@ -64,18 +64,10 @@ function page1(workspace: ReturnWorkspace, result: BusinessReturnResult, input: 
 }
 
 function assetBoxes(workspace: ReturnWorkspace): GovernmentFormBox[] {
-  const sales = businessDispositions(workspace);
   const deduction = form4562Amounts(workspace);
-  const gains = new Map<string, number>([
-    ['2', sales.loss], ['6', sales.excess], ['7', sales.remaining], ['10', sales.shortTerm],
-    ['13', sales.recapture], ['17', sales.ordinary], ['30', sales.recapture + sales.excess],
-    ['31', sales.recapture], ['32', sales.excess],
-  ]);
-  if (sales.pendingPeriod) {
-    for (const line of ['10', '13', '30', '31']) gains.delete(line);
-  }
+  const gains = equipmentAmounts(workspace);
   const depreciation = catalogBoxes('f4562', form4562Lines(workspace.taxYear), deduction);
-  return [...depreciation.map(row => depreciationLabel(row, deduction)), ...catalogBoxes('f4797', FORM_4797_LINES, gains)];
+  return [...depreciation.map(row => depreciationLabel(row, deduction)), ...catalogBoxes('f4797', form4797Lines(workspace.taxYear), gains)];
 }
 
 function depreciationLabel(row: GovernmentFormBox, deduction: AmountMap): GovernmentFormBox {
@@ -103,12 +95,12 @@ export function buildBusinessFullFormBoxes(
       ...assets,
     ];
   }
-  return [
+  return reviewOfficerBoxes(workspace, input, [
     ...catalogBoxes('f1120s', FORM_1120S_LINES, page1(workspace, result, input)),
     ...officerBoxes(workspace.business),
     ...scheduleKBoxes(input, result),
     ...balanceSchedules(workspace.business, result),
     ...ownerBoxes(result, index),
     ...assets,
-  ];
+  ]);
 }

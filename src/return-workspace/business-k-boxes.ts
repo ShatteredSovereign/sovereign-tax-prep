@@ -39,6 +39,19 @@ function commonK(items: SeparateItems, partnership: boolean): Map<string, number
   ]);
 }
 
+function partnerTotals(map: Map<string, number>, input: BusinessIncomeInput, result: BusinessReturnResult) {
+  if (!result.k1s.length) return;
+  const capital = sumCents(result.k1s.map(k => n(k.guaranteedCapitalCents)));
+  const total = guaranteedPayments(result);
+  map.set('4a', total - capital);
+  map.set('4b', capital);
+  map.set('4c', total);
+  map.set('14a', sumCents(result.k1s.map(k => k.selfEmploymentEarningsCents)));
+  const deemed = result.k1s.map(k => k.deemedDistributionCents);
+  if (deemed.every(value => value !== undefined)) map.set('19a', sumCents([n(input.distributionsCents), ...deemed]));
+  map.set('19b', sumCents(result.k1s.map(k => n(k.taxCapital?.propertyDistributedCents))));
+}
+
 function scheduleK(input: BusinessIncomeInput, result: BusinessReturnResult): AmountMap {
   const partnership = result.form === '1065';
   const map = commonK(input, partnership);
@@ -59,14 +72,7 @@ function scheduleK(input: BusinessIncomeInput, result: BusinessReturnResult): Am
   map.set(code + 'b', n(input.otherTaxExemptCents));
   map.set(code + 'c', n(input.nondeductibleExpensesCents));
   if (partnership) {
-    const capital = sumCents(result.k1s.map(k => n(k.guaranteedCapitalCents)));
-    const total = guaranteedPayments(result);
-    map.set('4a', total - capital);
-    map.set('4b', capital);
-    map.set('4c', total);
-    map.set('14a', sumCents(result.k1s.map(k => k.selfEmploymentEarningsCents)));
-    map.set('19a', n(input.distributionsCents) + result.k1s.reduce((sum, k) => sum + n(k.deemedDistributionCents), 0));
-    map.set('19b', result.k1s.reduce((sum, k) => sum + n(k.taxCapital?.propertyDistributedCents), 0));
+    partnerTotals(map, input, result);
     map.set('21', n(input.foreignTaxesCents));
   } else if (result.scheduleM2) {
     map.set('16c', n(input.nondeductibleExpensesCents) + result.scheduleM2.taxExemptExpensesCents);
@@ -118,17 +124,19 @@ const SEPARATE_DISTRIBUTION_CODES = 2025;
 
 function partnerDistributions(map: Map<string, number>, k1: K1, year: number): void {
   const property = n(k1.taxCapital?.propertyDistributedCents);
-  const deemed = n(k1.deemedDistributionCents);
+  const deemed = k1.deemedDistributionCents;
   if (year < SEPARATE_DISTRIBUTION_CODES) {
-    map.set('19A', k1.distributionsCents + deemed);
+    if (deemed !== undefined) map.set('19A', k1.distributionsCents + deemed);
     map.set('19C', property);
     return;
   }
-  map.set('19A', k1.serviceDistributions ? 0 : k1.distributionsCents);
-  map.set('19C', k1.serviceDistributions ? 0 : property);
-  map.set('19D', deemed);
-  map.set('19F', k1.serviceDistributions ? k1.distributionsCents : 0);
-  map.set('19G', k1.serviceDistributions ? property : 0);
+  map.set('19A', 0);
+  map.set('19C', 0);
+  if (deemed !== undefined) map.set('19D', deemed);
+  map.set('19F', 0);
+  map.set('19G', 0);
+  map.set(k1.serviceDistributions ? '19F' : '19A', k1.distributionsCents);
+  map.set(k1.serviceDistributions ? '19G' : '19C', property);
 }
 
 function itemL(map: Map<string, number>, k1: K1): void {

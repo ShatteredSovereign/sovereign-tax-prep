@@ -3,13 +3,13 @@
  * Never hardcode a balanced pass.
  */
 import { walletReview } from '../activity/wallet-review.ts';
-import { depreciationMismatch, distributionTotals } from './business-input.ts';
+import { depreciationMismatch, distributionTotals, partnerDebtChecks } from './business-input.ts';
 import { shareholderChecks } from './shareholder-checks.ts';
-import { reconciliationChecks } from './business-schedules.ts';
+import { documentedTotals, reconciliationChecks } from './business-schedules.ts';
 import { reviewSelfEmployed, workspaceToForm1040Input } from './map-input.ts';
 import { scheduleDTotals } from '../federal/dispositions.ts';
 import type { BusinessIncomeInput, BusinessReturnResult } from '../federal/business-types.ts';
-import { officerCheck } from './officer-compensation.ts';
+import { officerCheck, reviewOfficerPacket } from './officer-compensation.ts';
 import type { Form1040Result } from '../federal/types.ts';
 import type { InternalCheck, InternalTieOut, ReturnWorkspace } from './types.ts';
 
@@ -30,12 +30,16 @@ function notApplicable(checkId: string, label: string, detail: string): Internal
   });
 }
 
-function scheduleLCheck(result: BusinessReturnResult, period: 'beginning' | 'ending'): InternalCheck {
+function scheduleLCheck(result: BusinessReturnResult, input: BusinessIncomeInput, period: 'beginning' | 'ending'): InternalCheck {
   const column = result.scheduleL?.[period];
   const checkId = period === 'beginning' ? 'schedule-l-beginning' : 'schedule-l';
   const label = `Schedule L ${period} assets equal liabilities and equity`;
   if (!column) {
     return notApplicable(checkId, label, `Schedule L ${period} balances have not been entered.`);
+  }
+  const evidence = documentedTotals(input, result.form === '1065', period);
+  if (!evidence.assets || !evidence.financing) {
+    return needsReview(checkId, label, 'Enter both sides of the ' + period + ' Schedule L column. Use 0 only for a confirmed zero.');
   }
   const differenceCents = column.totalAssetsCents - column.totalLiabilitiesAndEquityCents;
   return check({
@@ -94,7 +98,7 @@ function specialRateChecks(papers: ReturnWorkspace['individual'], net: number, l
 function investmentCheck(workspace: ReturnWorkspace, result: Form1040Result, input: ReturnType<typeof workspaceToForm1040Input>) {
   const d = scheduleDTotals(input);
   const short = d.shortCovered + d.shortNoncovered + d.shortOther + d.shortK1 + result.form6781ShortTermCents;
-  const long = d.longCovered + d.longNoncovered + d.longOther + d.longK1 + d.distributions + result.form6781LongTermCents;
+  const long = d.longCovered + d.longNoncovered + d.longOther + d.longK1 + d.distributions + d.equipment + result.form6781LongTermCents;
   const papers = workspace.individual;
   const net = short + long - papers.shortTermCapitalLossCarryforwardCents - papers.longTermCapitalLossCarryforwardCents;
   const carried = result.salyCarryforwards.shortTermCapitalLossCents + result.salyCarryforwards.longTermCapitalLossCents;
@@ -103,7 +107,7 @@ function investmentCheck(workspace: ReturnWorkspace, result: Form1040Result, inp
   const reconciliation = check({
     checkId: 'capital', label: 'Schedule D to Form 1040 and next year',
     applies, passed: applies ? net === accounted : null,
-    detail: 'Net dispositions, distributions, K-1 gains or losses and contracts less prior losses compared with the amount on Form 1040 less losses carried forward.',
+    detail: 'Net dispositions, distributions, Form 4797 capital gains, K-1 gains or losses and contracts less prior losses compared with the amount on Form 1040 less losses carried forward.',
     leftCents: net, rightCents: accounted, differenceCents: net - accounted,
   });
   return { net, reconciliation, rates: specialRateChecks(papers, net, long), ...ownerTransfers(d.owners) };
@@ -177,6 +181,7 @@ export function build1040InternalTieOut(workspace: ReturnWorkspace, result: Form
       row('Form 1040', '2b', 'Taxable interest', result.taxableInterestCents),
       row('Form 1040', '3b', 'Ordinary dividends', result.ordinaryDividendsCents),
       row('Form 1040', '7a', 'Capital gain or deductible loss', result.capitalGainOrLossCents),
+      row('Schedule 1', '4', 'Ordinary equipment gain or loss', input.form4797OrdinaryGainLossCents ?? 0),
       row('Schedule 1', '8v', 'Digital asset income from staking', wallet.stakingCents),
       row('Form 1040', '11a', 'Adjusted gross income', result.agiCents),
       row('Form 1040', '14', 'Total deductions', result.deductionAmountCents + result.seniorDeductionCents + result.qbiDeductionCents),
@@ -202,6 +207,7 @@ export function build1040InternalTieOut(workspace: ReturnWorkspace, result: Form
       ...capital.rates,
       ...capital.ownerChecks,
       ...wageChecks(result),
+      ...saleChecks(workspace),
       incomeCheck(result),
       ...adjustments.issues.map((issue, index) => needsReview('self-employed-' + String(index), 'Schedule 1 self-employed deductions', issue)),
       ...rentalChecks(workspace, result),
@@ -209,16 +215,22 @@ export function build1040InternalTieOut(workspace: ReturnWorkspace, result: Form
   };
 }
 
-function businessRows(result: BusinessReturnResult) {
+function businessRows(result: BusinessReturnResult, input: BusinessIncomeInput) {
   const partnership = result.form === '1065';
   const rows = [
     row(`Form ${result.form}`, partnership ? '23' : '22', 'Ordinary business income (loss)', result.ordinaryBusinessIncomeCents),
     row(`Form ${result.form}`, '3', 'Gross profit', result.grossProfitCents),
   ];
-  if (result.scheduleL?.ending) {
-    rows.push(row('Schedule L', partnership ? '14' : '15', 'Total assets (12/31)', result.scheduleL.ending.totalAssetsCents));
-    rows.push(row('Schedule L', partnership ? '22' : '27', 'Total liabilities and equity (12/31)', result.scheduleL.ending.totalLiabilitiesAndEquityCents));
-  }
+  return [...rows, ...closingRows(result, input, partnership)];
+}
+
+function closingRows(result: BusinessReturnResult, input: BusinessIncomeInput, partnership: boolean) {
+  const close = result.scheduleL?.ending;
+  if (!close) return [];
+  const evidence = documentedTotals(input, partnership, 'ending');
+  const rows = [];
+  if (evidence.assets) rows.push(row('Schedule L', partnership ? '14' : '15', 'Total assets (12/31)', close.totalAssetsCents));
+  if (evidence.financing) rows.push(row('Schedule L', partnership ? '22' : '27', 'Total liabilities and equity (12/31)', close.totalLiabilitiesAndEquityCents));
   return rows;
 }
 
@@ -226,27 +238,25 @@ function needsReview(checkId: string, label: string, detail: string): InternalCh
   return { ...notApplicable(checkId, label, detail), applies: true, passed: false };
 }
 
-function partnerDebtChecks(result: BusinessReturnResult, total: number): InternalCheck[] {
-  const shares = result.partnerBasis.reduce((sum, p) => sum + p.recourseLiabilitiesShareCents +
-    p.nonrecourseLiabilitiesShareCents + p.qualifiedNonrecourseLiabilitiesShareCents, 0);
-  if (shares <= total) return [];
-  return [{
-    ...needsReview('partner-liabilities', 'Partner liabilities', 'Partner liability shares exceed Schedule L liabilities. Review the book and tax differences.'),
-    leftCents: shares, rightCents: total, differenceCents: shares - total,
-  }];
-}
-
 function ownerChecks(ws: ReturnWorkspace, result: BusinessReturnResult): InternalCheck[] {
-  if (result.form === '1120-S') return shareholderChecks(ws, result);
-  const end = result.scheduleL?.ending;
-  if (!end || !result.k1s.length) return [];
-  return result.form === '1065' ? partnerDebtChecks(result, end.totalLiabilitiesCents) : [];
+  const checks = result.form === '1120-S' ? shareholderChecks(ws, result) : [];
+  if (result.form === '1065') checks.push(...partnerDebtChecks(ws.business));
+  const warnings = ws.businessOpening?.warnings;
+  if (warnings?.length) {
+    checks.push(needsReview('prior-close', 'Prior close needs review', warnings.join(' ') + ' Correct the prior return and refresh the opening balances.'));
+  }
+  return checks;
 }
 
 function missingAcquisition(ws: ReturnWorkspace): boolean {
   const year = String(ws.taxYear);
   const dated = new Set(ws.assets.filter(a => a.acquisitionDate).map(a => a.assetId));
   return ws.dispositions.some(sale => sale.dateSold.startsWith(year) && !sale.acquisitionDate && !dated.has(sale.assetId ?? ''));
+}
+
+function saleChecks(ws: ReturnWorkspace) {
+  if (!missingAcquisition(ws)) return [];
+  return [needsReview('sale-period', 'Form 4797 holding period', 'Missing acquisition date. Verify sale records. Ordinary totals are provisional and the holding-period split may be unavailable.')];
 }
 
 function businessReview(ws: ReturnWorkspace, result: BusinessReturnResult, input: BusinessIncomeInput): InternalCheck[] {
@@ -264,9 +274,7 @@ function businessReview(ws: ReturnWorkspace, result: BusinessReturnResult, input
       leftCents: fallback, rightCents: actual, differenceCents: fallback - actual,
     });
   }
-  if (missingAcquisition(ws)) {
-    checks.push(needsReview('sale-period', 'Form 4797 holding period', 'Missing acquisition date. Verify sale records. Ordinary totals are provisional and the holding-period split may be unavailable.'));
-  }
+  checks.push(...saleChecks(ws));
   return checks;
 }
 
@@ -274,7 +282,7 @@ function businessReview(ws: ReturnWorkspace, result: BusinessReturnResult, input
 export function buildBusinessInternalTieOut(
   workspace: ReturnWorkspace, result: BusinessReturnResult, input: BusinessIncomeInput,
 ): InternalTieOut {
-  const rows = businessRows(result);
+  const rows = businessRows(result, input);
   const officers = result.form === '1120-S' ? [officerCheck(workspace.business, input)] : [];
   for (const owner of result.form7203) {
     rows.push(row('Form 7203', '15', `Ending stock basis (${owner.ownerName})`, owner.endingStockBasisCents));
@@ -286,12 +294,12 @@ export function buildBusinessInternalTieOut(
   for (const partner of result.partnerBasis) {
     rows.push(row('Partner basis', 'END', `Ending outside basis (${partner.ownerName})`, partner.endingOutsideBasisCents));
   }
-  return {
+  return reviewOfficerPacket(workspace, {
     form: workspace.form,
     taxYear: result.taxYear,
     entityName: result.entityName || workspace.business.entityName || 'Entity return',
     rows,
-    checks: [scheduleLCheck(result, 'beginning'), scheduleLCheck(result, 'ending'), m2Check(result),
+    checks: [scheduleLCheck(result, input, 'beginning'), scheduleLCheck(result, input, 'ending'), m2Check(result),
       ...businessReview(workspace, result, input), ...officers, ...reconciliationChecks(workspace.business, result, input.ordinaryDispositionCents)],
-  };
+  });
 }

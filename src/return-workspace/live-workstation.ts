@@ -67,6 +67,18 @@ function sheetsWithout1040(workspace: ReturnWorkspace, result: unknown): Sheets 
   };
 }
 
+function sourceVersions(papers: Sheets['workpapers'], versions: ReturnWorkspace['individual']['wageEdits']) {
+  if (!versions) return papers;
+  return papers.map(paper => ({
+    ...paper,
+    rows: paper.rows.map(row => {
+      if (row.source?.kind !== 'w2') return row;
+      const version = versions[row.source.sourceId + ':' + row.source.pageHint];
+      return version ? { ...row, sourceVersion: version } : row;
+    }),
+  }));
+}
+
 function individualSheets(workspace: ReturnWorkspace, result: Form1040Result): Sheets {
   const input = workspaceToForm1040Input(workspace);
   const built = buildGovernmentFormWorkstation({
@@ -85,7 +97,10 @@ function individualSheets(workspace: ReturnWorkspace, result: Form1040Result): S
   return {
     ...built,
     boxes: [...built.boxes.filter((row) => !REPLACED_FORMS.has(row.formId)), ...extra],
-    workpapers: [...built.workpapers.filter((wp) => !REPLACED_FORMS.has(wp.formId)), ...papersForSupportedLines(extra)],
+    workpapers: sourceVersions(
+      [...built.workpapers.filter((wp) => !REPLACED_FORMS.has(wp.formId)), ...papersForSupportedLines(extra)],
+      workspace.individual.wageEdits,
+    ),
     dispositions: dispositionRows(input),
     itemizedReview: {
       ...(result.itemizedDetails ? { itemizedDetails: result.itemizedDetails } : {}),
