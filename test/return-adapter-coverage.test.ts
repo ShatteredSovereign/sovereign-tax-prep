@@ -210,7 +210,12 @@ describe('handoff adapter and FIFO branches', () => {
       ],
       dispositions: [{ dispositionId: 'x', description: 'Van', dateSold: '2025-06-01', proceedsCents: 1000, costCents: 2000, accumulatedDepreciationCents: 500 }],
     };
+    assert.throws(() => workspaceToForm1040Input(individual), /acquisition date is required/);
+    individual = {
+      ...individual, dispositions: individual.dispositions.map(row => ({...row, acquisitionDate:'2023-04-28'})),
+    };
     const mapped = workspaceToForm1040Input(individual);
+    assert.equal(mapped.form4797OrdinaryGainLossCents, -500);
     assert.equal((mapped.forms1099Int ?? []).length, 1);
     assert.equal((mapped.forms1099Div ?? []).length, 1);
     const iBoxes = buildLiveGovernmentFormWorkstation(individual);

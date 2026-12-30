@@ -2,12 +2,27 @@
  * Browser script that binds dollar workpapers on the Government Form workstation
  * to the live working return.
  */
-export const RETURN_WORKSPACE_CLIENT_SCRIPT = `
+import { BUSINESS_CLIENT } from './business-client.ts';
+import { IDENTITY_CLIENT } from './identity-client.ts';
+import { ASSET_CLIENT } from './asset-client.ts';
+import { RENTAL_CLIENT } from './rental-client.ts';
+import { SPECIAL_GAINS_CLIENT } from './special-gains.ts';
+import { INVESTMENT_CLIENT } from './investment-client.ts';
+import { INDIVIDUAL_K1_CLIENT } from './individual-k1.ts';
+import { ITEMIZED_CLIENT } from './itemized-client.ts';
+import { SELF_EMPLOYED_CLIENT } from './self-employed-client.ts';
+
+export const RETURN_WORKSPACE_CLIENT_SCRIPT = IDENTITY_CLIENT + ASSET_CLIENT + BUSINESS_CLIENT + RENTAL_CLIENT + INVESTMENT_CLIENT + SPECIAL_GAINS_CLIENT + INDIVIDUAL_K1_CLIENT + ITEMIZED_CLIENT + SELF_EMPLOYED_CLIENT + `
   function rwVal(id) { var el = document.getElementById(id); return el ? el.value : ''; }
   function rwChecked(id) { var el = document.getElementById(id); return !!(el && el.checked); }
-  function rwPost(path, body) {
-    return fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
-      .then(function (r) { return r.json(); });
+  function rwPost(path, body, scope) {
+    var key = scope || gfContext(gfState.data);
+    if (!key) return Promise.resolve({error:'Start a return in Return Setup & Tax Packet first.'});
+    if (key !== gfContext(gfState.data)) return Promise.resolve({error:'The open return changed.'});
+    return fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({}, body, {context:key})) })
+      .then(function (r) { return r.json(); }).then(function (data) {
+        return key === gfContext(gfState.data) ? data : {error:'The open return changed.'};
+      }).catch(function () { return {error:'Cannot confirm the save. Check the current return before retrying.'}; });
   }
   function rwError(id, message) {
     var el = document.getElementById(id);
@@ -16,192 +31,278 @@ export const RETURN_WORKSPACE_CLIENT_SCRIPT = `
   function rwRefresh(data, errorId) {
     if (data && data.error) { rwError(errorId || 'rw-invest-error', data.error); return; }
     rwError(errorId || 'rw-invest-error', '');
-    if (typeof gfLoad === 'function') gfLoad();
+    if (typeof gfLoad === 'function') gfLoad(data.workspace);
     rwPaintTieOut(data && data.tieOut);
     rwPaintLists(data && data.workspace);
     if (data && data.importSummary) rwPaintImport(data.importSummary);
   }
+  function rwSourceNumber(raw, money) {
+    var parts = String(raw).split('.');
+    var whole = parts[0];
+    var negative = whole.charAt(0) === '-';
+    var digits = negative ? whole.slice(1) : whole;
+    if (!/^[0-9]+$/.test(digits)) return esc(raw);
+    return (negative ? '-' : '') + (money ? '$' : '') + BigInt(digits).toLocaleString('en-US') +
+      (parts.length > 1 ? '.' + esc(parts[1]) : '');
+  }
   function rwPaintImport(sum) {
     var box = document.getElementById('rw-import-result');
-    var status = document.getElementById('rw-invest-status');
-    if (status) status.textContent = 'Imported ' + sum.importedCount + ' rows from ' + sum.filename + '. Rejected ' + sum.rejectedCount + '. Proceeds $' + sum.proceeds + '. Basis $' + sum.costBasis + '. Gain or loss $' + sum.gainLoss + '.';
     if (!box) return;
+    if (!sum.rows.length) { box.textContent = 'No new transactions to preview.'; return; }
     var rows = (sum.rows || []).map(function (r) {
-      return '<tr><td>' + esc(r.date) + '</td><td>' + esc(r.action) + '</td><td>' + esc(r.symbol) + '</td><td class="num">' + esc(r.quantity) + '</td><td class="num">' + esc(r.amount) + '</td><td>' + esc(r.status) + '</td></tr>';
+      return '<tr><td>' + esc(r.date) + '</td><td>' + esc(r.action) + '</td><td>' + esc(r.symbol) + '</td><td class="num">' + rwSourceNumber(r.quantity, false) + '</td><td class="num">' + rwSourceNumber(r.amount, true) + '</td><td>' + (r.status === 'rejected' ? 'Rejected' : 'Imported') + '</td></tr>';
     }).join('');
     var bad = (sum.rejected || []).map(function (r) { return esc(r.date + ' ' + r.symbol + ': ' + r.reason); }).join('<br>');
-    box.innerHTML = '<table class="wp-grid"><thead><tr><th>Date</th><th>Action</th><th>Symbol</th><th>Qty</th><th>Amount</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table>' + (bad ? '<div class="rw-error">' + bad + '</div>' : '');
+    box.innerHTML = '<details><summary>Review imported transactions</summary><table class="wp-grid"><thead><tr><th>Date</th><th>Action</th><th>Symbol</th><th>Qty</th><th>Amount</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></details>' + (bad ? '<div class="rw-error">' + bad + '</div>' : '');
   }
-  function gfPaint8949() {
-    var box = document.getElementById('gf-8949-lots');
-    var ws = gfState && gfState.data && gfState.data.workspace;
-    if (!box || !ws) return;
-    var lots = (ws.individual && ws.individual.forms1099B) || [];
-    if (!lots.length && gfState.data.dispositions) lots = gfState.data.dispositions;
-    box.innerHTML = lots.slice(0, 80).map(function (lot) {
-      var gain = (lot.proceedsCents || 0) - (lot.costBasisCents || 0);
-      return '<div class="irs-8949-row"><span>' + esc(lot.description || lot.ticker || '') + '</span><span>' + esc(lot.dateAcquired || '') + '</span><span>' + esc(lot.dateSold || '') + '</span><span>' + gfMoney(lot.proceedsCents) + '</span><span>' + gfMoney(lot.costBasisCents) + '</span><span>' + esc(lot.adjustmentCode || '') + '</span><span>' + gfMoney(lot.washSaleDisallowedCents || 0) + '</span><span>' + gfMoney(gain) + '</span></div>';
-    }).join('') || 'No dispositions yet.';
+  function rwEntryChoice(kind, rows, describe, fill) {
+    var select = document.getElementById('rw-' + kind + '-choice');
+    var button = document.getElementById('rw-add-' + kind);
+    var name = kind === 'w2' ? 'W-2' : 'opening lot';
+    if (!select || !button) return;
+    var previous = select.value;
+    var options = new Map();
+    select.replaceChildren(new Option('Add a new ' + name, ''));
+    rows.forEach(function (row, index) {
+      var pair = describe(row, index);
+      options.set(pair[0], row);
+      select.add(new Option(pair[1], pair[0]));
+    });
+    select.value = options.has(previous) ? previous : '';
+    button.textContent = (select.value ? 'Save ' : 'Add ') + name;
+    select.onchange = function () {
+      fill(options.get(select.value) || {});
+      button.textContent = (select.value ? 'Save ' : 'Add ') + name;
+    };
+  }
+  function rwSourceChoices(ws) {
+    function write(id, value) { document.getElementById('rw-' + id).value = value == null ? '' : value; }
+    var dollars = rwContractDollars;
+    rwEntryChoice('w2', ws.individual.w2s, function (r, i) {
+      return [String(i), (i + 1) + '. ' + r.employerName + ' · ' + gfMoney(r.wagesCents)];
+    }, function (r) {
+      write('w2-emp', r.employerName); write('w2-wages', dollars(r.wagesCents)); write('w2-wh', dollars(r.federalWithheldCents));
+      write('w2-ss', dollars(r.socialSecurityWagesCents)); write('w2-tips', dollars(r.socialSecurityTipsCents));
+      write('w2-medicare', r.medicareWagesFromBox1 ? '' : dollars(r.medicareWagesCents));
+      write('w2-medicare-wh', dollars(r.medicareWithheldCents));
+    });
+    var rolled = !!ws.investmentOpening || ws.audit.some(function (event) { return event.action === 'roll-forward'; });
+    var manual = ws.lots.filter(function (r) {
+      return /^lot-[0-9]+$/.test(r.lotId) && (r.manualEntryYear === ws.taxYear || (r.manualEntryYear === undefined && !rolled));
+    });
+    rwEntryChoice('lot', manual, function (r) {
+      var basis = r.costCents === null ? 'Basis unknown' : gfMoney(r.costCents);
+      var account = r.accountId + (r.ira ? ' (IRA / Roth)' : '');
+      return [r.lotId, account + ' · ' + r.quantity + ' ' + r.symbol + ' · ' + r.dateAcquired + ' · ' + basis];
+    }, function (r) {
+      document.getElementById('rw-lot-duplicate').checked = false;
+      if (r.accountId) { write('acct', r.accountId); document.getElementById('rw-ira').checked = !!r.ira; }
+      write('lot-sym', r.symbol); write('lot-qty', r.quantity); write('lot-date', r.dateAcquired); write('lot-cost', dollars(r.costCents));
+    });
+  }
+  function rwSaveSource(kind, fields) {
+    var button = document.getElementById('rw-add-' + kind);
+    if (button.disabled) return;
+    button.disabled = true;
+    var error = 'rw-' + kind + '-error';
+    rwPost('/api/return-workspace/action', fields).then(function (data) {
+      rwRefresh(data, error);
+      if (!data || !data.workspace) return;
+      var choice = document.getElementById('rw-' + kind + '-choice');
+      choice.value = '';
+      choice.onchange();
+    }).catch(function () {
+      rwError(error, 'Could not confirm the save. Review the entries before retrying.');
+    }).finally(function () { button.disabled = false; });
+  }
+  var rwOpenFile = '';
+  function rwOpenPapers(ws) {
+    var key = [ws.returnId || 'original', ws.form, ws.taxYear].join('/');
+    if (key === rwOpenFile) return;
+    document.querySelectorAll('input[id^="rw-"],select[id^="rw-"],textarea[id^="rw-"]').forEach(function (el) {
+      if (el.tagName === 'SELECT') el.selectedIndex = 0;
+      else if (el.type === 'checkbox') el.checked = el.defaultChecked;
+      else el.value = el.defaultValue || '';
+    });
+    document.querySelectorAll('.support-sheet .rw-error,#rw-import-result,#rw-batch-result,#rw-invest-save-status,#gf-detail').forEach(function (el) {
+      el.replaceChildren();
+    });
+    rwShowIdentity(ws);
+    var prior = document.getElementById('rw-to-year');
+    if (prior) prior.value = String(ws.taxYear - 1);
+    rwLoadIndividualPapers(ws);
+    rwRateFields(ws);
+    rwLoadItemized(ws);
+    document.querySelectorAll('[data-niit-line]').forEach(function (el) {
+      var amount = (ws.individual.investmentAdjustments || {})[el.dataset.niitLine];
+      el.value = amount ? rwContractDollars(amount) : '';
+    });
+    rwOpenFile = key;
   }
   function rwPaintLists(ws) {
     if (!ws) return;
+    rwError('gf-opening-warning', rwOpeningMessage(ws));
+    rwOpenPapers(ws);
+    if (gfState.data && gfState.data.workspace === ws) rwItemizedSummary(gfState.data.itemizedReview);
+    rwSourceChoices(ws);
+    rwPaintK1(ws);
+    rwPaintSelfEmployed(ws);
+    rwInvestmentStatus(ws);
+    rwInvestmentPickers(ws);
+    rwAssetOptions(ws);
+    rwPaintBusiness(ws);
+    var heading = document.getElementById('rw-invest-year');
+    if (heading) heading.textContent = 'Tax year ' + ws.taxYear;
+    var field = document.getElementById('rw-1256');
+    var choice = document.getElementById('rw-4952');
+    var yearKey = rwOpenFile;
+    if (field && field.dataset.year !== yearKey) {
+      field.dataset.year = yearKey;
+      rwLoadContracts(ws.individual.form6781);
+      if (choice) choice.checked = !!ws.individual.filing4952;
+    }
     var w2 = document.getElementById('rw-w2-list');
-    if (w2) w2.textContent = ((ws.individual && ws.individual.w2s) || []).map(function (r) { return r.employerName; }).join(', ') || 'No W-2s yet.';
+    if (w2) w2.innerHTML = ws.individual.w2s.map(function (r) {
+      return rwSavedAmount(r.employerName + ' · Wages', r.wagesCents) +
+        (r.federalWithheldCents == null ? '<p>Box 2 federal withholding needed for lines 25a and 25d.</p>' : rwSavedAmount('Box 2 federal withholding', r.federalWithheldCents)) +
+        (r.socialSecurityWagesCents == null ? '<p>Box 3 needed. Schedule SE uses Box 1 provisionally.</p>' : rwSavedAmount('Box 3 Social Security wages', r.socialSecurityWagesCents)) +
+        (r.socialSecurityTipsCents == null ? '' : rwSavedAmount('Box 7 Social Security tips', r.socialSecurityTipsCents)) +
+        rwSavedAmount(r.medicareWagesFromBox1 ? 'Medicare wages · using Box 1' : 'Box 5 Medicare wages', r.medicareWagesCents) +
+        (r.medicareWithheldCents == null ? '<p>Box 6 Medicare withholding needed.</p>' : rwSavedAmount('Box 6 Medicare tax withheld', r.medicareWithheldCents));
+    }).join('') || 'No W-2s yet.';
     var e = document.getElementById('rw-e-list');
     if (e) e.textContent = ((ws.individual && ws.individual.scheduleEProperties) || []).map(function (r) { return r.propertyAddress; }).join('; ') || 'No rental properties yet.';
-    var a = document.getElementById('rw-asset-list');
-    if (a) a.textContent = (ws.assets || []).map(function (r) { return r.description; }).join(', ') || 'No assets yet.';
+    rwPaintIndividualSummary(ws);
     var o = document.getElementById('rw-owner-list');
-    if (o) o.textContent = ((ws.business && ws.business.owners) || []).map(function (r) { return r.name; }).join(', ') || 'No owners yet.';
+    if (o) o.textContent = ((ws.business && ws.business.owners) || []).map(function (r) {
+      return r.name + (r.basisPending ? ' · Opening basis needed' : '');
+    }).join(', ') || 'No owners yet.';
     var status = document.getElementById('rw-invest-status');
     if (status) status.textContent = 'Saved activity rows: ' + String((ws.activity || []).length) + '. Opening lots: ' + String((ws.lots || []).length) + '.';
   }
   function rwPaintTieOut(tieOut) {
     var box = document.getElementById('rw-tieout');
     if (!box || !tieOut) return;
-    box.innerHTML = (tieOut.checks || []).map(function (c) {
-      var status = !c.applies ? 'Does not apply' : (c.passed ? 'Balanced' : 'Out of balance');
+    box.innerHTML = rwWalletHtml(tieOut.wallet) + (tieOut.checks || []).map(function (c) {
+      var status = !c.applies ? 'Does not apply' : (c.passed ? 'Balanced' : (c.differenceCents == null ? 'Needs review' : 'Out of balance'));
       return '<div class="sum-row"><span>' + esc(c.label) + '</span><strong>' + esc(status) + '</strong></div><div class="mono">' + esc(c.detail) + '</div>';
     }).join('');
   }
   function rwBind(id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); }
-  function rwEnsureReturn() {
-    return fetch('/api/return-workspace').then(function (r) { return r.json(); }).then(function (data) {
-      if (data && data.loaded) return data;
-      return rwPost('/api/return-workspace/start', { form: '1040', taxYear: 2025 });
-    });
-  }
-  rwBind('rw-save-identity', function () {
-    rwEnsureReturn().then(function () {
-      return Promise.all([
-        rwPost('/api/return-workspace/edit', { field: 'individual.taxpayer.firstName', value: rwVal('rw-first') }),
-        rwPost('/api/return-workspace/edit', { field: 'individual.taxpayer.lastName', value: rwVal('rw-last') }),
-        rwPost('/api/return-workspace/edit', { field: 'individual.taxpayer.ssn', value: rwVal('rw-ssn') }),
-        rwPost('/api/return-workspace/edit', { field: 'individual.taxpayer.streetAddress', value: rwVal('rw-street') }),
-        rwPost('/api/return-workspace/edit', { field: 'individual.taxpayer.city', value: rwVal('rw-city') }),
-        rwPost('/api/return-workspace/edit', { field: 'individual.taxpayer.state', value: rwVal('rw-state') }),
-        rwPost('/api/return-workspace/edit', { field: 'individual.taxpayer.zip', value: rwVal('rw-zip') }),
-        rwPost('/api/return-workspace/edit', { field: 'individual.filingStatus', value: rwVal('rw-fs') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.entityName', value: rwVal('rw-entity') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.ein', value: rwVal('rw-ein') })
-      ]);
-    }).then(function (rows) { rwRefresh(rows[rows.length - 1]); });
-  });
+  rwBind('rw-save-identity', rwSaveIdentity);
   rwBind('rw-add-w2', function () {
-    rwEnsureReturn().then(function () {
-      return rwPost('/api/return-workspace/action', { action: 'w2', employerName: rwVal('rw-w2-emp'), wages: rwVal('rw-w2-wages'), federalWithheld: rwVal('rw-w2-wh') });
-    }).then(rwRefresh);
+    rwSaveSource('w2', { action: 'w2', editIndex: rwVal('rw-w2-choice'), employerName: rwVal('rw-w2-emp'),
+      wages: rwVal('rw-w2-wages'), federalWithheld: rwVal('rw-w2-wh'),
+      socialSecurityWages: rwVal('rw-w2-ss'), socialSecurityTips: rwVal('rw-w2-tips'),
+      medicareWages: rwVal('rw-w2-medicare'), medicareWithheld: rwVal('rw-w2-medicare-wh') });
+  });
+  rwBind('rw-save-k1', rwSaveK1);
+  rwBind('rw-save-scha', rwSaveItemized);
+  rwBind('rw-save-se', rwSaveSelfEmployed);
+  rwBind('rw-save-rates', rwSaveRates);
+  rwBind('rw-save-niit', function () {
+    var payload = { action:'investment-adjustments' };
+    document.querySelectorAll('[data-niit-line]').forEach(function (el) { payload[el.dataset.niitLine] = el.value; });
+    rwPost('/api/return-workspace/action', payload).then(function (data) {
+      rwRefresh(data, 'rw-niit-error');
+    });
   });
   rwBind('rw-save-c', function () {
-    rwEnsureReturn().then(function () {
-      return rwPost('/api/return-workspace/action', { action: 'schedule-c', businessName: rwVal('rw-c-name'), grossReceipts: rwVal('rw-c-gross'), returnsAndAllowances: rwVal('rw-c-returns'), operatingExpenses: rwVal('rw-c-exp'), meals: rwVal('rw-c-meals'), gifts: rwVal('rw-c-gifts'), interest: rwVal('rw-c-int'), rent: rwVal('rw-c-rent'), estimatedPayments: rwVal('rw-c-est') });
-    }).then(rwRefresh);
+    rwPost('/api/return-workspace/action', { action: 'schedule-c', businessName: rwVal('rw-c-name'), grossReceipts: rwVal('rw-c-gross'), returnsAndAllowances: rwVal('rw-c-returns'), operatingExpenses: rwVal('rw-c-exp'), meals: rwVal('rw-c-meals'), gifts: rwVal('rw-c-gifts'), interest: rwVal('rw-c-int'), rent: rwVal('rw-c-rent'), estimatedPayments: rwVal('rw-c-est'),
+        nondeductible: rwVal('rw-c-nondeductible'), draws: rwVal('rw-c-draws') }).then(function (data) { rwRefresh(data, 'rw-c-error'); });
+  });
+  rwBind('rw-e-save-total', function () {
+    rwPost('/api/return-workspace/action', { action: 'rental-draws', total: rwVal('rw-e-total') })
+      .then(function (data) { rwRefresh(data, 'rw-e-total-error'); });
   });
   rwBind('rw-add-e', function () {
-    rwEnsureReturn().then(function () {
-      return rwPost('/api/return-workspace/action', { action: 'schedule-e', propertyAddress: rwVal('rw-e-addr'), rents: rwVal('rw-e-rents'), expenses: rwVal('rw-e-exp'), mortgageInterest: rwVal('rw-e-mort'), taxesInsurance: rwVal('rw-e-tax'), depreciation: rwVal('rw-e-dep'), passive: rwChecked('rw-e-passive') });
-    }).then(rwRefresh);
+    rwPost('/api/return-workspace/action', { action: 'schedule-e', rentalPaper: rwRentalPaper(), originalAddress: rwVal('rw-e-edit'), draws: rwVal('rw-e-draws'), propertyAddress: rwVal('rw-e-addr'), rents: rwVal('rw-e-rents'), expenses: rwVal('rw-e-exp'), mortgageInterest: rwVal('rw-e-mort'), taxesInsurance: rwVal('rw-e-tax'), depreciation: rwVal('rw-e-dep'), passive: rwChecked('rw-e-passive'), activeParticipation: rwChecked('rw-e-active'),
+          rentalId: rwVal('rw-e-id'), stayCount: rwVal('rw-e-stays'), participationEvidence: rwVal('rw-e-evidence'),
+          participationReviewed: rwChecked('rw-e-reviewed'),
+          rentalDays: rwVal('rw-e-days'), personalDays: rwVal('rw-e-personal'), directExpenses: rwVal('rw-e-direct') }).then(function (data) { rwRefresh(data, 'rw-e-error'); });
   });
-  rwBind('rw-add-asset', function () {
-    rwEnsureReturn().then(function () {
-      return rwPost('/api/return-workspace/action', { action: 'asset', description: rwVal('rw-a-desc'), placedInService: rwVal('rw-a-date'), cost: rwVal('rw-a-cost'), recoveryYears: rwVal('rw-a-life'), section179: rwVal('rw-a-179'), electOutOfBonus: rwChecked('rw-a-bonus-out'), activity: 'schedule-c' });
-    }).then(rwRefresh);
-  });
-  rwBind('rw-add-disp', function () {
-    rwEnsureReturn().then(function () {
-      return rwPost('/api/return-workspace/action', { action: 'disposition', description: rwVal('rw-d-desc'), dateSold: rwVal('rw-d-date'), proceeds: rwVal('rw-d-proc'), cost: rwVal('rw-d-cost'), accumulated: rwVal('rw-d-accum') });
-    }).then(rwRefresh);
-  });
+  rwBindAssets();
   rwBind('rw-add-lot', function () {
-    rwEnsureReturn().then(function () {
-      return rwPost('/api/return-workspace/action', { action: 'lot', accountId: rwVal('rw-acct') || 'taxable', symbol: rwVal('rw-lot-sym'), quantity: rwVal('rw-lot-qty'), dateAcquired: rwVal('rw-lot-date'), cost: rwVal('rw-lot-cost'), ira: rwChecked('rw-ira') });
-    }).then(rwRefresh);
+    rwSaveSource('lot', { action: 'lot', editLot: rwVal('rw-lot-choice'), accountId: rwVal('rw-acct'), allowDuplicate: rwChecked('rw-lot-duplicate'),
+      symbol: rwVal('rw-lot-sym'), quantity: rwVal('rw-lot-qty'), dateAcquired: rwVal('rw-lot-date'),
+      cost: rwVal('rw-lot-cost'), ira: rwChecked('rw-ira') });
   });
   rwBind('rw-save-invest', function () {
-    rwEnsureReturn().then(function () {
-      return rwPost('/api/return-workspace/action', { action: 'support', section1256: rwVal('rw-1256'), suspendedPal: rwVal('rw-pal'), magi: rwVal('rw-magi') });
-    }).then(function () {
-        return rwPost('/api/return-workspace/action', { action: 'invest', accountId: rwVal('rw-acct') || 'taxable', stakingSymbol: rwVal('rw-stake-sym'), stakingDate: rwVal('rw-stake-date'), stakingQty: rwVal('rw-stake-qty'), stakingFmv: rwVal('rw-stake-fmv'), stakingAccount: rwVal('rw-acct') || 'crypto', rsuSymbol: rwVal('rw-rsu-sym'), rsuDate: rwVal('rw-rsu-date'), rsuFmv: rwVal('rw-rsu-fmv'), rsuShares: rwVal('rw-rsu-net') || rwVal('rw-rsu-sh') });
-    }).then(rwRefresh);
+    var button = document.getElementById('rw-save-invest');
+    rwError('rw-invest-save-status', '');
+    if (button.disabled) return;
+    button.disabled = true;
+    rwPost('/api/return-workspace/action', { action: 'invest', section1256: rwContractInput(), filing4952: rwChecked('rw-4952'), accountId: rwVal('rw-acct'),
+        rsuVestId: rwVal('rw-rsu-choice'), stakingRewardId: rwVal('rw-stake-choice'), stakingSymbol: rwVal('rw-stake-sym'), stakingDate: rwVal('rw-stake-date'), stakingQty: rwVal('rw-stake-qty'), stakingFmv: rwVal('rw-stake-fmv'), stakingAccount: rwVal('rw-acct'), rsuSymbol: rwVal('rw-rsu-sym'), rsuDate: rwVal('rw-rsu-date'), rsuFmv: rwVal('rw-rsu-fmv'), rsuShares: rwVal('rw-rsu-net'), rsuGrossShares: rwVal('rw-rsu-sh') }).then(function (data) {
+      rwRefresh(data, 'rw-invest-save-error');
+      if (!data || data.error) return;
+      if (data.workspace) rwLoadContracts(data.workspace.individual.form6781);
+      ['rw-stake-sym','rw-stake-date','rw-stake-qty','rw-stake-fmv','rw-rsu-sym','rw-rsu-date','rw-rsu-fmv','rw-rsu-net','rw-rsu-sh','rw-rsu-choice','rw-stake-choice'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      rwError('rw-invest-save-status', 'Saved. Check the income and client questions above.');
+    }).catch(function () {
+      rwError('rw-invest-save-error', 'Could not confirm the save. Review the entries before retrying.');
+    }).finally(function () { button.disabled = false; });
   });
   rwBind('rw-save-8582', function () {
-    rwEnsureReturn().then(function () {
-      return rwPost('/api/return-workspace/action', { action: 'support', magi: rwVal('rw-magi'), suspendedPal: rwVal('rw-pal'), section1256: rwVal('rw-1256') });
-    }).then(rwRefresh);
+    rwPost('/api/return-workspace/action', rwPassiveInput()).then(function (data) {
+      if (data.workspace) {
+        document.getElementById('rw-pal').dataset.saved = '';
+        rwPassiveRows(data.workspace, true);
+      }
+      rwRefresh(data, 'rw-8582-error');
+    });
   });
-  rwBind('rw-save-biz', function () {
-    rwEnsureReturn().then(function () {
-      return Promise.all([
-        rwPost('/api/return-workspace/edit', { field: 'business.grossReceiptsCents', value: rwVal('rw-b-gross') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.returnsAndAllowancesCents', value: rwVal('rw-b-returns') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.officerCompensationCents', value: rwVal('rw-b-off') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.salariesAndWagesCents', value: rwVal('rw-b-wages') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.rentExpenseCents', value: rwVal('rw-b-rent') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.costOfGoodsSoldCents', value: rwVal('rw-b-cogs') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.repairsCents', value: rwVal('rw-b-repairs') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.badDebtsCents', value: rwVal('rw-b-bad') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.taxesAndLicensesCents', value: rwVal('rw-b-tax') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.interestExpenseCents', value: rwVal('rw-b-int') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.advertisingCents', value: rwVal('rw-b-adv') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.pensionCents', value: rwVal('rw-b-pension') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.employeeBenefitsCents', value: rwVal('rw-b-benefits') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.bookIncomeCents', value: rwVal('rw-b-book') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.separatelyStatedInterestCents', value: rwVal('rw-b-sint') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.separatelyStatedDividendsCents', value: rwVal('rw-b-sdiv') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.depreciationForm4562Cents', value: rwVal('rw-b-dep') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.mealsCents', value: rwVal('rw-b-meals') }),
-        rwPost('/api/return-workspace/edit', { field: 'business.otherDeductionsCents', value: rwVal('rw-b-other') })
-      ]);
-    }).then(function () {
-      return rwPost('/api/return-workspace/action', { action: 'support', nondeductible: rwVal('rw-b-nd'), distributions: rwVal('rw-b-dist'), beginningAaa: rwVal('rw-b-aaa'), aep: rwVal('rw-b-aep'), section1256: '0', suspendedPal: '0', magi: '0' });
-    }).then(rwRefresh);
-  });
-  rwBind('rw-save-l', function () {
-    rwEnsureReturn().then(function () {
-      return rwPost('/api/return-workspace/action', {
-        action: 'schedule-l', column: rwVal('rw-l-col'), cash: rwVal('rw-l-cash'), receivables: rwVal('rw-l-ar'),
-        inventories: rwVal('rw-l-inv'), otherCurrentAssets: rwVal('rw-l-oca'), loansToOwners: rwVal('rw-l-lto'),
-        buildings: rwVal('rw-l-bldg'), accumDep: rwVal('rw-l-accum'), land: rwVal('rw-l-land'), otherAssets: rwVal('rw-l-oa'),
-        accountsPayable: rwVal('rw-l-ap'), otherCurrentLiabilities: rwVal('rw-l-ocl'), loansFromOwners: rwVal('rw-l-loan'),
-        mortgages: rwVal('rw-l-mtg'), otherLiabilities: rwVal('rw-l-oliab'), capitalStock: rwVal('rw-l-stock'),
-        apic: rwVal('rw-l-apic'), retainedEarnings: rwVal('rw-l-re'), partnersCapital: rwVal('rw-l-re')
-      });
-    }).then(rwRefresh);
-  });
-  rwBind('rw-add-owner', function () {
-    rwEnsureReturn().then(function () {
-      return rwPost('/api/return-workspace/action', {
-        action: 'owner', name: rwVal('rw-o-name'), tin: rwVal('rw-o-tin'), ownershipPercent: rwVal('rw-o-pct'),
-        stockBasis: rwVal('rw-o-stock'), debtBasis: rwVal('rw-o-debt'), outsideBasis: rwVal('rw-o-out'),
-        guaranteedPayments: rwVal('rw-o-gp'), distributions: rwVal('rw-o-dist'), recourse: rwVal('rw-o-rec'),
-        nonrecourse: rwVal('rw-o-nr'), qualifiedNonrecourse: rwVal('rw-o-qnr'), loanAdvances: rwVal('rw-o-adv'), loanRepayments: rwVal('rw-o-rep')
-      });
-    }).then(rwRefresh);
-  });
+  rwBindBusiness();
   rwBind('rw-save-takeover', function () {
-    rwEnsureReturn().then(function () {
-      return rwPost('/api/return-workspace/takeover', {
-        sourceYear: rwVal('rw-to-year') || '2024', aaa: rwVal('rw-to-aaa'), aep: rwVal('rw-to-aep'),
+    rwPost('/api/return-workspace/takeover', {
+        sourceYear: rwVal('rw-to-year'), aaa: rwVal('rw-to-aaa'), aep: rwVal('rw-to-aep'),
         stLoss: rwVal('rw-to-st'), ltLoss: rwVal('rw-to-lt'), pal: rwVal('rw-to-pal'),
         cash: rwVal('rw-to-cash'), retainedEarnings: rwVal('rw-to-re')
-      });
-    }).then(rwRefresh);
-  });
-  rwBind('rw-import-csv', function () {
-    var fileEl = document.getElementById('rw-csv');
-    var files = fileEl && fileEl.files ? Array.prototype.slice.call(fileEl.files) : [];
-    if (!files.length) { rwError('rw-invest-error', 'Choose one or more source CSV files first.'); return; }
-    rwError('rw-invest-error', '');
-    var chain = rwEnsureReturn();
-    files.forEach(function (f) {
-      chain = chain.then(function () { return f.text(); }).then(function (txt) {
-        return rwPost('/api/return-workspace/import-csv', { text: txt, filename: f.name, accountId: rwVal('rw-acct') || f.name, ira: rwChecked('rw-ira') });
       }).then(function (data) {
-        if (data && data.error) { rwError('rw-invest-error', f.name + ': ' + data.error); throw new Error(data.error); }
-        rwRefresh(data, 'rw-invest-error');
-      });
+      rwRefresh(data, 'rw-takeover-error');
+      if (data && data.workspace) rwError('rw-takeover-error', 'Beginning balances updated.');
     });
-    chain.catch(function (err) { rwError('rw-invest-error', err && err.message ? err.message : 'The CSV could not be imported.'); });
+  });
+  function rwReportFile(lines, sum) {
+    var info = sum.filename + ' — imported ' + sum.importedCount + ', rejected ' + sum.rejectedCount +
+      ', duplicates ' + sum.duplicateCount + ', from earlier years ' + sum.priorYearSkipped + '.';
+    if (sum.importedCount > sum.rows.length) info += ' Preview limited to ' + sum.rows.length + ' rows.';
+    if (sum.priorYearSkipped) info += ' Open the original year to review those earlier rows.';
+    if (sum.importedCount && sum.proceeds !== '0.00') info += ' Proceeds ' + rwSourceNumber(sum.proceeds,true) + '.';
+    lines.push(info);
+    rwError('rw-batch-result', lines.join('\\n'));
+  }
+  rwBind('rw-import-csv', async function () {
+    var fileEl = document.getElementById('rw-csv');
+    var files = fileEl && fileEl.files ? Array.from(fileEl.files) : [];
+    if (!files.length) { rwError('rw-invest-error', 'Choose one or more source CSV files first.'); return; }
+    var scope = gfContext(gfState.data);
+    var account = rwVal('rw-acct');
+    var ira = rwChecked('rw-ira');
+    var button = document.getElementById('rw-import-csv');
+    if (button.disabled) return;
+    button.disabled = true;
+    rwError('rw-invest-error', '');
+    rwError('rw-import-result', '');
+    rwError('rw-batch-result', '');
+    var lines = [];
+    try {
+      for (var f of files) {
+        var text = await f.text();
+        if (scope !== gfContext(gfState.data)) return;
+        var data = await rwPost('/api/return-workspace/import-csv', { text: text, filename: f.name, accountId: account, ira: ira }, scope);
+        if (scope !== gfContext(gfState.data)) return;
+        if (data.error) { rwError('rw-invest-error', f.name + ': ' + data.error); return; }
+        rwRefresh(data, 'rw-invest-error');
+        rwReportFile(lines, data.importSummary);
+      }
+      fileEl.value = '';
+    } catch (_) {
+      if (scope === gfContext(gfState.data)) rwError('rw-invest-error', 'Could not read the file. Check the batch results before retrying.');
+    } finally { button.disabled = false; }
   });
 `;
 

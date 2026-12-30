@@ -36,7 +36,7 @@ export const CPA_PRESENTATION_JS: string = [
   "    \"Export .xlsx\": \"Export Excel workbook\",\n    \"Save company profile\": \"Save company profile\",\n    \"Every mutation and access check is appended to a SHA-256 hash-chained log with seat and workstation attribution. The header indicator turns red if the chain ever fails verification.\": \"Every change and access check records who used the app and which computer they used. The indicator turns red if the recorded history has been altered.\",\n",
   "    \"Every mutation and access check is appended to a security check hash-chained log with seat and workstation attribution. The header indicator turns red if the chain ever fails verification.\": \"Every change and access check records who used the app and which computer they used. The indicator turns red if the recorded history has been altered.\",\n    \"READY\": \"Ready\",\n    \"BLOCKED\": \"Needs attention\",\n",
   "    \"VERIFIED\": \"Verified\",\n    \"Missing-Docs Blockers\": \"Missing documents\",\n    \"SHA-256 MISMATCH\": \"Document changed\",\n",
-  "    \"E-FILE PREFLIGHT: READY\": \"Ready to e-file\",\n    \"E-FILE PREFLIGHT: BLOCKED\": \"E-filing needs attention\",\n    \"Half-Year (HY) Convention\": \"Half-year convention\",\n",
+  "    \"Half-Year (HY) Convention\": \"Half-year convention\",\n",
   "    \"Mid-Quarter (MQ) Convention\": \"Mid-quarter convention\",\n    \"1120S\": \"1120-S\",\n    \"extended\": \"Extended\",\n",
   "    \"draft\": \"Draft\",\n    \"filed\": \"Filed\",\n    \"owner\": \"Owner\",\n",
   "    \"partner\": \"Partner\",\n    \"community\": \"Community\",\n    \"biweekly\": \"Biweekly\",\n",

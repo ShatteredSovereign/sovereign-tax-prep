@@ -8,6 +8,36 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Keep unreviewed Form 1040 declarations blank. Record joint mailing details and dependent rows, with separate credit review.
+- Enter rental costs by Schedule E line, keep direct costs separate and compare matching prior properties and issuers. Identify partial totals and unresolved releases.
+- Open the selected work area from Return Setup or Quick Jump. Show counts for automatic checks and scope the navigator to the active return.
+- Manage local deadline engagements, document requests and estimated extension balances. Track historical extensions separately from saved drafts.
+- Compare local packets to their saved text. Show signer status separately from filing authorization and withhold sensitive fields from the board.
+- Preview disclosure and use documents, record existing paper consent evidence, check recipient and purpose, and revoke by client.
+- Reconcile portfolio draws against property amounts, retain the selected rental for repeated asset entry and distinguish unknown draws from a confirmed zero.
+
+- Save S corporation and partnership identity separately from individual taxpayer details. Flag incomplete balance sheets, missing officer support and unresolved partner allocations.
+- Track equipment sale corrections and section 1231 loss history. Require support for the holding period and preserve an audit history when restoring an asset.
+- Edit dated workpaper rows in the selected return, form and owner. Keep earlier years read-only and retire proposals when the underlying wage box changes.
+
+- Compare saved years by source line and selected owner. Keep the beginning and ending balances on Schedule L separate from the annual comparison. Clear detached views on client changes.
+- Distinguish unknown W-2 amounts from reported zero. Review regular Schedule SE, itemized deductions, self-employed adjustments and Schedule D worksheet results. Identify draft subtotals and unsupported lines.
+- Prevent unreviewed owner gains and unreconciled depreciation overrides from silently changing next-year balances. Retain unresolved officer compensation warnings on rollover.
+- Correct asset and sale entries on the register. Track suspended rental losses by property. Review owner basis, officer compensation, retained earnings and supported nondividend distribution gains.
+
+- Reconcile custodial USD, open holdings, retirement purchases and carried losses. Review business and individual opening changes before applying them.
+- Enter received K-1s, suspended rental losses, investment income adjustments and W-2 Medicare evidence. Review year-specific tax forms and owner schedules.
+- Keep an empty workspace free of example clients and honor verified terms acceptance after restart.
+
+- Reopen saved engagements and tax years. Review a prior-year investment correction before applying changes to the next opening.
+- Edit W-2s, manual lots, staking credits and stock vestings, and review duplicate activity and Section 1256 account amounts. Separate Schedule 1 digital asset income and reflect receipt of rewards on Form 1040.
+- Retain property expenses, depreciation, asset sales, owner basis and takeover balances by year. Show workpaper proposals separately from calculated return amounts in the workbook.
+- Clear comparison panes and statement mappings when switching returns, reject delayed writes to another return and keep unresolved drafts out of computed totals. Automatic corrections of business openings and loss carryback elections remain outside this workflow.
+
+- Reconcile broker statements to account lots, show adjusted 8949 detail, separate wallet questions from income and preserve basis across saved years.
+- Link asset depreciation, sales and rental use to the return. Add shareholder stock and debt basis, owner-specific statements and opening and closing Schedule L detail.
+- Keep draft errors visible without substituting partial return totals. Opening a comparison or pop-out preserves unsupported lines.
+
 - Rebuilt Government Form sheets for Forms 1120-S, 1065, Schedules K, L, M-1, M-2, K-1, Schedule D, and Forms 7203, 4562, 4797, 8582, 6781, and 8949 as full official numbered line grids. Schedule L shows beginning and end of tax year. Lines the engine cannot fill stay on the form and are marked Unsupported.
 - Scoped the form navigator to the open return and stopped the 1120-S masthead from wrapping.
 - Stopped the What's New banner from rewriting changelog text as a JSON read error. Import and save errors now appear next to the control that failed.
@@ -96,6 +126,15 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 ## [0.1.0] - 2026-12-25
 
 ### Features
+
+- Compare saved years by source line and selected owner. Keep the beginning and ending balances on Schedule L separate from the annual comparison. Clear detached views on client changes.
+- Distinguish unknown W-2 amounts from reported zero. Review regular Schedule SE, itemized deductions, self-employed adjustments and Schedule D worksheet results. Identify draft subtotals and unsupported lines.
+- Prevent unreviewed owner gains and unreconciled depreciation overrides from silently changing next-year balances. Retain unresolved officer compensation warnings on rollover.
+- Correct asset and sale entries on the register. Track suspended rental losses by property. Review owner basis, officer compensation, retained earnings and supported nondividend distribution gains.
+
+- Reconcile custodial USD, open holdings, retirement purchases and carried losses. Review business and individual opening changes before applying them.
+- Enter received K-1s, suspended rental losses, investment income adjustments and W-2 Medicare evidence. Review year-specific tax forms and owner schedules.
+- Keep an empty workspace free of example clients and honor verified terms acceptance after restart.
 
 - Initial standalone and `sovereign.module.v1` (`sovereign.tax-prep.v1`) release.
 - Dual-mode DIY (IRS Self-Select PIN) and CPA (PTIN + EFIN + Practitioner PIN + Form 8879) filing engine.

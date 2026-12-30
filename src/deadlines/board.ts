@@ -5,6 +5,7 @@
  */
 import { fail } from '../core/errors.ts';
 import { sanitizeText } from '../core/sanitizer.ts';
+import type { ExtensionDraft } from './extensions.ts';
 import {
   daysBetween,
   parseIsoDate,
@@ -51,6 +52,11 @@ export interface DeadlineEngagement extends OwnershipChain {
   readonly stage: WorkflowStage;
   readonly checklist: readonly ChecklistItem[];
   readonly extensionFiled: boolean;
+  /** Older saves have no edits or draft. The edit count is the revision for optimistic concurrency. */
+  readonly history?: readonly { readonly at: string; readonly event: string; readonly detail: string }[];
+  readonly extensionDraft?: ExtensionDraft;
+  readonly extensionRecordedOn?: string;
+  readonly archived?: boolean;
 }
 
 /** Input for creating a tracked engagement. */
@@ -141,6 +147,14 @@ export function createEngagement(input: CreateEngagementInput): DeadlineEngageme
   };
 }
 
+const NEEDS_DOCUMENTS = new Set<WorkflowStage>(['partner_review', 'awaiting_8879', 'ready_to_efile', 'filed']);
+
+/** Also handle previously saved review rows with unresolved documents, without rewriting them on read. */
+export function reviewBlockers(engagement: DeadlineEngagement): DeadlineEngagement {
+  if (engagement.stage === 'filed' || !NEEDS_DOCUMENTS.has(engagement.stage)) return engagement;
+  return blockerCount(engagement) ? { ...engagement, stage: 'missing_docs' } : engagement;
+}
+
 /** Set the status of one checklist item; returns a new engagement. */
 export function setDocumentStatus(engagement: DeadlineEngagement, itemId: string, status: DocumentStatus): DeadlineEngagement {
   const known: readonly string[] = ['missing', 'received', 'waived'];
@@ -150,19 +164,24 @@ export function setDocumentStatus(engagement: DeadlineEngagement, itemId: string
   if (!engagement.checklist.some((item) => item.itemId === itemId)) {
     fail('INVALID_INPUT', `Checklist item not found: ${itemId}`);
   }
-  return {
+  if (engagement.stage === 'filed') fail('INVALID_INPUT', 'Reopen the filed entry before changing documents.');
+  return reviewBlockers({
     ...engagement,
     checklist: engagement.checklist.map((item) => (item.itemId === itemId ? { ...item, status } : item)),
-  };
+  });
 }
 
 /** Append a custom checklist item (initially missing). */
 export function addChecklistItem(engagement: DeadlineEngagement, label: string): DeadlineEngagement {
   if (engagement.checklist.length >= MAX_CHECKLIST) fail('INVALID_INPUT', 'Checklist item limit reached');
   const clean = cleanId(label, 'document label');
-  const itemId = slug(clean, engagement.checklist.length);
+  if (engagement.stage === 'filed') fail('INVALID_INPUT', 'Reopen the filed entry before changing documents.');
+  const ids = new Set(engagement.checklist.map(item => item.itemId));
+  let index = engagement.checklist.length;
+  while (ids.has(slug(clean, index))) index++;
+  const itemId = slug(clean, index);
   if (engagement.checklist.some((item) => item.label.toLowerCase() === clean.toLowerCase())) fail('INVALID_INPUT', `Duplicate checklist item: ${clean}`);
-  return { ...engagement, checklist: [...engagement.checklist, { itemId, label: clean, status: 'missing' }] };
+  return reviewBlockers({ ...engagement, checklist: [...engagement.checklist, { itemId, label: clean, status: 'missing' }] });
 }
 
 /** Count checklist items still missing. */
@@ -182,11 +201,8 @@ function assertTransitionAllowed(from: WorkflowStage, to: WorkflowStage): void {
 export function transitionStage(engagement: DeadlineEngagement, to: WorkflowStage): DeadlineEngagement {
   assertTransitionAllowed(engagement.stage, to);
   const blockers = blockerCount(engagement);
-  if (to === 'partner_review' && blockers > 0) {
-    fail('INVALID_INPUT', `Cannot send to partner review with ${blockers} missing document(s)`);
-  }
-  if (to === 'ready_to_efile' && engagement.stage === 'awaiting_8879') {
-    return { ...engagement, stage: to };
+  if (NEEDS_DOCUMENTS.has(to) && blockers > 0) {
+    fail('INVALID_INPUT', `Resolve ${blockers} missing document(s) before review or completion.`);
   }
   return { ...engagement, stage: to, extensionFiled: engagement.extensionFiled || to === 'extended' };
 }
@@ -234,16 +250,22 @@ function byDueThenId(a: BoardRow, b: BoardRow): number {
 export function buildDeadlineBoard(engagements: readonly DeadlineEngagement[], asOf: string): readonly BoardRow[] {
   parseIsoDate(asOf, 'asOf');
   assertBoard(engagements);
-  return engagements.map((e) => toRow(e, asOf)).sort(byDueThenId);
+  return engagements.filter(e => !e.archived).map((e) => toRow(reviewBlockers(e), asOf)).sort(byDueThenId);
 }
+
+type ReviewFilter = { readonly signingPartnerId?: string; readonly reviewerId?: string };
 
 /** Partner review queue, optionally scoped to one signing partner or reviewer. */
 export function partnerReviewQueue(
   engagements: readonly DeadlineEngagement[],
   asOf: string,
-  filter: { readonly signingPartnerId?: string; readonly reviewerId?: string } = {},
+  filter: ReviewFilter = {},
 ): readonly BoardRow[] {
-  return buildDeadlineBoard(engagements, asOf).filter((row) => {
+  return reviewQueue(buildDeadlineBoard(engagements, asOf), filter);
+}
+
+function reviewQueue(board: readonly BoardRow[], filter: ReviewFilter) {
+  return board.filter((row) => {
     if (row.stage !== 'partner_review') return false;
     if (filter.signingPartnerId !== undefined && row.signingPartnerId !== filter.signingPartnerId) return false;
     if (filter.reviewerId !== undefined && row.reviewerId !== filter.reviewerId) return false;
@@ -257,10 +279,13 @@ function isOpen(row: BoardRow): boolean {
 
 /** Bucket open returns into overdue, due within N days, later, and completed (filed). */
 export function riskBuckets(engagements: readonly DeadlineEngagement[], asOf: string, withinDays: number): RiskBuckets {
+  return risks(buildDeadlineBoard(engagements, asOf), asOf, withinDays);
+}
+
+function risks(rows: readonly BoardRow[], asOf: string, withinDays: number): RiskBuckets {
   if (!Number.isInteger(withinDays) || withinDays < 0 || withinDays > MAX_WITHIN_DAYS) {
     fail('INVALID_INPUT', `withinDays must be an integer from 0 to ${MAX_WITHIN_DAYS}; received ${String(withinDays)}`);
   }
-  const rows = buildDeadlineBoard(engagements, asOf);
   const open = rows.filter(isOpen);
   return {
     asOf,
@@ -278,10 +303,20 @@ export function missingDocumentSummary(engagements: readonly DeadlineEngagement[
   readonly totalBlockers: number;
   readonly rows: readonly BoardRow[];
 } {
-  const rows = buildDeadlineBoard(engagements, asOf).filter((r) => r.stage !== 'filed' && r.blockerCount > 0);
+  return missing(buildDeadlineBoard(engagements, asOf));
+}
+
+function missing(board: readonly BoardRow[]) {
+  const rows = board.filter(r => isOpen(r) && r.blockerCount > 0);
   return {
     engagementsWithBlockers: rows.length,
     totalBlockers: rows.reduce((sum, r) => sum + r.blockerCount, 0),
     rows,
   };
+}
+
+/** All four views refer to the same client records. Each deadline is calculated and sorted just once. */
+export function deadlineSummary(entries: readonly DeadlineEngagement[], asOf: string, withinDays: number, filter: ReviewFilter = {}) {
+  const board = buildDeadlineBoard(entries, asOf);
+  return { board, reviewQueue: reviewQueue(board, filter), buckets: risks(board, asOf, withinDays), missingSummary: missing(board) };
 }

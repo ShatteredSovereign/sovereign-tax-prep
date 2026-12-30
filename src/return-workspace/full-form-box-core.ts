@@ -5,6 +5,8 @@ import { crossFootColumns } from '../workpapers/crossfoot.ts';
 import type { GovernmentFormBox, GovernmentFormId } from '../workpapers/types.ts';
 import type { IrsCatalogLine } from '../ui/irs-form-lines.ts';
 
+export type { GovernmentFormBox } from '../workpapers/types.ts';
+
 export type AmountMap = ReadonlyMap<string, number>;
 
 /** Build one numbered form box. A null amount marks the official line unsupported. */

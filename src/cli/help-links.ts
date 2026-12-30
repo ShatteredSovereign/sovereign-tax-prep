@@ -4,6 +4,13 @@
 import { extname } from 'node:path';
 import { REPO_URL } from './update-notice.ts';
 
+/** Local update and support actions shown together in the command list. */
+export const MAINTENANCE_HELP = [
+  '  check-update [--from <version>]              Show zero-telemetry update guide + local changelog delta',
+  '  whats-new [--all] [--peek] [--json]          Show dismissible local What\'s New notes',
+  '  feedback                                     Print feedback & bug report link',
+] as const;
+
 const UNSUPPORTED_EXT_HINTS: ReadonlyMap<string, string> = new Map([
   ['.pdf', 'Unsupported .pdf input for stax. Extract text from PDFs with sovereign-pdf-extract (https://github.com/ShatteredSovereign/sovereign-pdf-extract) or convert PDF tables with sovereign-pdf-to-xlsx.'],
   ['.docx', 'Unsupported .docx input for stax. Extract OOXML documents with sovereign-ooxml-text-extract (https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract).'],

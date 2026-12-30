@@ -12,8 +12,9 @@ const LTCG_RATES = [0, 1500, 2000] as const;
 const NIIT_SINGLE = 200_000;
 const NIIT_MFJ = 250_000;
 const NIIT_MFS = 125_000;
-const SALT_CAP_DEFAULT = 10_000;
-const SALT_CAP_MFS = 5_000;
+// Schedule A line 5e. The 2026 figures are from IRS Publication 505.
+const SALT_CAP = { 2024: 10_000, 2025: 40_000, 2026: 40_400 } as const;
+const SALT_PHASE_DOWN = { 2024: null, 2025: 500_000, 2026: 505_000 } as const;
 const CAP_LOSS_DEFAULT = 3_000;
 const CAP_LOSS_MFS = 1_500;
 const QBI_RANGE_SINGLE = 50_000;
@@ -41,6 +42,11 @@ const ACTC_EARNED_FLOOR = 2_500;
 const CTC_PHASEOUT_MFJ = 400_000;
 const CORP_FLAT_RATE_BPS = 2100;
 
+
+function saltPhaseDown(year: FormPackMeta['taxYear']): number | null {
+  const limit = SALT_PHASE_DOWN[year];
+  return limit === null ? null : dollars(limit);
+}
 
 function buildBrackets(ceilings: readonly number[], rates: readonly number[]): readonly RateBracket[] {
   return rates.map((rateBps, idx) => ({
@@ -115,8 +121,9 @@ export function buildFederalTaxPack(p: FederalPackParams): FederalTaxPack {
     niitThreshold: { single: dollars(NIIT_SINGLE), mfj: dollars(NIIT_MFJ), mfs: dollars(NIIT_MFS), hoh: dollars(NIIT_SINGLE), qss: dollars(NIIT_MFJ) },
     additionalMedicareThreshold: { single: dollars(NIIT_SINGLE), mfj: dollars(NIIT_MFJ), mfs: dollars(NIIT_MFS), hoh: dollars(NIIT_SINGLE), qss: dollars(NIIT_SINGLE) },
     socialSecurityWageBaseCents: dollars(p.ssWageBase),
-    saltCapDefaultCents: dollars(SALT_CAP_DEFAULT),
-    saltCapMfsCents: dollars(SALT_CAP_MFS),
+    saltCapDefaultCents: dollars(SALT_CAP[p.meta.taxYear]),
+    saltCapMfsCents: dollars(SALT_CAP[p.meta.taxYear] / 2),
+    saltPhaseDownStartCents: saltPhaseDown(p.meta.taxYear),
     capitalLossLimitDefaultCents: dollars(CAP_LOSS_DEFAULT),
     capitalLossLimitMfsCents: dollars(CAP_LOSS_MFS),
     qbiThreshold: qbiThresholdMap(p),

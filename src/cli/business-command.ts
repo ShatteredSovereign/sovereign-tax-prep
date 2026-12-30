@@ -89,6 +89,8 @@ const OWNER_CENTS_KEYS = [
   'distributionsCents',
   'beginningStockBasisCents',
   'beginningDebtBasisCents',
+  'beginningLoanBalanceCents', 'oilGasDepletionCents', 'businessCreditReductionCents', 'stockBasisDecreaseCents',
+  'excessDepletionCents', 'creditRecaptureCents', 'stockBasisIncreaseCents',
   'capitalContributionsCents',
   'shareholderLoanAdvancesCents',
   'shareholderLoanRepaymentsCents',
@@ -127,6 +129,8 @@ function parseOwner(item: unknown, i: number, formLabel: string): OwnerShareInpu
   }
   const generalPartner = optionalBoolean(o, 'generalPartner', formLabel);
   if (generalPartner !== undefined) extra['generalPartner'] = generalPartner;
+  const openAccount = optionalBoolean(o, 'openAccountDebt', formLabel);
+  if (openAccount !== undefined) extra['openAccountDebt'] = openAccount;
   return {
     name: requireString(o, 'name', formLabel),
     tin: optionalIdentityString(o, 'tin', formLabel),
@@ -142,6 +146,11 @@ function parseOwners(raw: unknown, formLabel: string): BusinessIncomeInput['owne
 }
 
 const OPTIONAL_CENTS_KEYS = [
+  'ordinaryDispositionCents', 'businessOtherIncomeCents',
+  'rentalRealEstateCents', 'otherRentalIncomeCents', 'otherRentalExpensesCents', 'royaltiesCents',
+  'shortTermGainCents', 'longTermGainCents', 'section1231Cents', 'separateOtherIncomeCents', 'otherTaxExemptCents',
+  'section179DeductionCents', 'charitableCashCents', 'charitableNoncashCents', 'investmentInterestCents',
+  'section59eCents', 'separateOtherDeductionsCents', 'foreignTaxesCents',
   'returnsAndAllowancesCents',
   'costOfGoodsSoldCents',
   'officerCompensationCents',
@@ -168,6 +177,9 @@ function optionalCentsFields(obj: Record<string, unknown>, formLabel: string): P
 }
 
 const SCHEDULE_L_KEYS = [
+  'badDebtAllowanceCents', 'governmentObligationsCents', 'taxExemptSecuritiesCents', 'mortgageLoansCents',
+  'otherInvestmentsCents', 'depletableAssetsCents', 'accumulatedDepletionCents', 'shortTermDebtCents',
+  'nonrecourseLoansCents', 'treasuryStockCents',
   'cashCents', 'tradeNotesReceivableCents', 'inventoriesCents', 'otherCurrentAssetsCents',
   'loansToOwnersCents', 'buildingsAndDepreciableAssetsCents', 'accumulatedDepreciationCents',
   'landCents', 'intangibleAssetsCents', 'accumulatedAmortizationCents', 'otherAssetsCents',

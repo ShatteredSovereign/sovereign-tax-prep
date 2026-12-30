@@ -28,12 +28,15 @@ describe('full IRS form grids', () => {
     const ws = emptyReturnWorkspace('1120-S', 2025);
     const built = buildLiveGovernmentFormWorkstation({
       ...ws,
-      business: { ...ws.business, entityName: 'Sample S Corp', ein: '12-3456789', grossReceiptsCents: 100_00 },
+      business: { ...ws.business, entityName: 'Sample S Corp', ein: '12-3456789', grossReceiptsCents: 100_00, depletionCents: 12_50 },
     });
     const line22 = built.boxes.find((box) => box.boxId === 'f1120s:22');
     const line15 = built.boxes.find((box) => box.boxId === 'f1120s:15');
     assert.equal(line22?.unsupported, false);
-    assert.equal(line15?.unsupported, true);
+    assert.equal(line15?.columns.finalCents, 12_50);
+    assert.equal(line22?.columns.finalCents, 87_50);
+    assert.equal(built.boxes.find(box => box.boxId === 'f1120s:23a')?.unsupported, true);
+    assert.equal(built.boxes.find(box => box.boxId === 'f7203:15')?.unsupported, true);
   });
 
   it('preserves What\'s New text and summarizes a CSV import', () => {

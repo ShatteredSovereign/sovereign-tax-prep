@@ -1,6 +1,7 @@
 /**
  * Source-document views and per-box Glass-Box workpaper assembly for the Government Form workstation.
  */
+import { formatUsd } from '../core/money.ts';
 import type { Form1040Input } from '../federal/types.ts';
 import { buildRolloverWorkpaper, type RolloverSeedRow } from './rollover.ts';
 import type {
@@ -10,6 +11,20 @@ import type {
   OilGasLosInput,
   SourceDocumentView,
 } from './types.ts';
+
+function measuredRows(formBox: GovernmentFormBox): RolloverSeedRow[] {
+  const rows: RolloverSeedRow[] = formBox.drillDown.sources.map((source, index) => ({
+    rowId: source.sourceId, label: source.label, source,
+    pyCents: index === 0 ? formBox.columns.pyCents : null,
+    autoFlowCents: source.contributionCents ?? 0, origin: 'auto_flow',
+  }));
+  const remainder = formBox.columns.autoFlowCents - rows.reduce((sum, row) => sum + row.autoFlowCents, 0);
+  if (remainder) rows.push({
+    rowId: formBox.boxId + '-adjustment', label: 'Other income or return adjustments',
+    source: null, pyCents: null, autoFlowCents: remainder, origin: 'auto_flow',
+  });
+  return rows;
+}
 
 function autoFlowRowsForBox(formBox: GovernmentFormBox): RolloverSeedRow[] {
   if (formBox.drillDown.sources.length === 0) {
@@ -22,6 +37,7 @@ function autoFlowRowsForBox(formBox: GovernmentFormBox): RolloverSeedRow[] {
       origin: 'auto_flow',
     }];
   }
+  if (formBox.drillDown.sources.every(s => s.contributionCents !== undefined)) return measuredRows(formBox);
   return formBox.drillDown.sources.map((source, idx) => ({
     rowId: source.sourceId || `row-${String(idx + 1)}`,
     label: source.label,
@@ -33,12 +49,15 @@ function autoFlowRowsForBox(formBox: GovernmentFormBox): RolloverSeedRow[] {
 }
 
 /** Build the live Glass-Box workpaper for an aggregated or adjusted form box. */
-export function workpaperForBox(formBox: GovernmentFormBox): GlassBoxWorkpaper | null {
-  if (formBox.drillDown.kind !== 'workpaper' || formBox.drillDown.workpaperId === null) return null;
+export function workpaperForBox(input: GovernmentFormBox): GlassBoxWorkpaper | null {
+  if (input.drillDown.kind !== 'workpaper' || input.drillDown.workpaperId === null) return null;
+  // Schedule L uses its left column for opening balances. A linked prior return supplies PY separately.
+  const formBox = input.formId === 'f1065L' || input.formId === 'f1120sL'
+    ? { ...input, columns: { ...input.columns, pyCents: null } } : input;
   const autoFlowRows = autoFlowRowsForBox(formBox);
   const first = autoFlowRows[0];
   return buildRolloverWorkpaper({
-    workpaperId: formBox.drillDown.workpaperId,
+    workpaperId: input.drillDown.workpaperId,
     formId: formBox.formId,
     line: formBox.line,
     title: `${formBox.formId} Line ${formBox.line} — ${formBox.label}`,
@@ -61,6 +80,10 @@ function form1116SourceKind(kind: Form1116SourceLine['sourceKind']): SourceDocum
   return '1099-div';
 }
 
+function reported(value: number | undefined): string {
+  return value === undefined ? 'Not provided' : formatUsd(value);
+}
+
 function w2Views(input: Form1040Input): SourceDocumentView[] {
   return (input.w2s ?? []).map((w, idx) => ({
     sourceId: `w2-${String(idx)}`,
@@ -68,8 +91,26 @@ function w2Views(input: Form1040Input): SourceDocumentView[] {
     title: `Form W-2 — ${w.employerName}`,
     fields: [
       { label: 'Employer EIN', value: w.employerEin },
-      { label: 'Box 1 Wages', value: String(w.wagesCents) },
-      { label: 'Box 2 Federal withheld', value: String(w.federalWithheldCents) },
+      { label: 'Box 1 Wages', value: formatUsd(w.wagesCents) },
+      { label: 'Box 2 Federal withheld', value: w.federalWithholdingMissing ? 'Not provided' : formatUsd(w.federalWithheldCents) },
+      { label: 'Box 3 Social Security wages', value: w.socialSecurityWagesFromBox1 ? 'Not provided. Schedule SE uses Box 1 provisionally.' : formatUsd(w.socialSecurityWagesCents) },
+      { label: 'Box 5 Medicare wages', value: w.medicareWagesFromBox1 ? 'Not provided. Using Box 1 for the estimate.' : formatUsd(w.medicareWagesCents) },
+      { label: 'Box 6 Medicare tax withheld', value: reported(w.medicareWithheldCents) },
+      { label: 'Box 7 Social Security tips', value: reported(w.socialSecurityTipsCents) },
+    ],
+  }));
+}
+
+function scheduleCViews(input: Form1040Input): SourceDocumentView[] {
+  return (input.scheduleC ?? []).map((row, index) => ({
+    sourceId: 'schC-' + String(index),
+    kind: 'manual' as const,
+    title: 'Schedule C workpaper · ' + row.businessName,
+    fields: [
+      { label: 'Gross receipts', value: formatUsd(row.grossReceiptsCents) },
+      { label: 'Returns and allowances', value: formatUsd(row.returnsAndAllowancesCents ?? 0) },
+      { label: 'Cost of goods sold', value: formatUsd(row.costOfGoodsSoldCents ?? 0) },
+      { label: 'Operating expenses before depreciation', value: formatUsd(row.operatingExpensesCents) },
     ],
   }));
 }
@@ -79,7 +120,9 @@ function interestViews(input: Form1040Input): SourceDocumentView[] {
     sourceId: `1099int-${String(idx)}`,
     kind: '1099-int' as const,
     title: `Form 1099-INT — ${f.payerName}`,
-    fields: [{ label: 'Box 1 Interest', value: String(f.taxableInterestCents) }],
+    fields: [
+      incomeField('Box 1 Interest', f.taxableInterestCents), incomeField('Box 8 Tax-exempt interest', f.taxExemptInterestCents),
+    ],
   }));
 }
 
@@ -89,8 +132,37 @@ function dividendViews(input: Form1040Input): SourceDocumentView[] {
     kind: '1099-div' as const,
     title: `Form 1099-DIV — ${f.payerName}`,
     fields: [
-      { label: 'Box 1a Ordinary dividends', value: String(f.ordinaryDividendsCents) },
-      { label: 'Box 7 Foreign tax paid', value: String(f.foreignTaxPaidCents ?? 0) },
+      incomeField('Box 1a Ordinary dividends', f.ordinaryDividendsCents),
+      incomeField('Box 1b Qualified dividends', f.qualifiedDividendsCents),
+      incomeField('Box 7 Foreign tax paid', f.foreignTaxPaidCents),
+    ],
+  }));
+}
+
+function incomeField(label: string, cents?: number) {
+  return { label, value: formatUsd(cents ?? 0) };
+}
+
+function activityField(label: string, cents?: number, entered?: boolean) {
+  return { label, value: reported(cents || entered ? cents : undefined) };
+}
+
+function k1Views(input: Form1040Input): SourceDocumentView[] {
+  return (input.scheduleK1s ?? []).map((k, index) => ({
+    sourceId: 'schedule-k1-' + String(index),
+    kind: 'k1' as const,
+    title: 'Schedule K-1 · Form ' + k.entityType + ' · ' + k.entityName,
+    fields: [
+      activityField('Ordinary business income or loss', k.ordinaryBusinessIncomeCents, k.ordinaryReported),
+      activityField('Net rental income or loss', k.netRentalIncomeCents, k.rentalReported),
+      incomeField('Taxable interest', k.interestIncomeCents),
+      incomeField('Tax-exempt interest and exempt-interest dividends', k.taxExemptInterestCents),
+      incomeField('Ordinary dividends', k.ordinaryDividendsCents ?? k.qualifiedDividendsCents),
+      incomeField('Qualified dividends', k.qualifiedDividendsCents),
+      incomeField('Net short-term gain or loss', k.shortTermGainCents),
+      incomeField('Net long-term gain or loss', k.longTermGainCents),
+      incomeField('Net self-employment earnings', k.selfEmploymentEarningsCents),
+      incomeField('Qualified business income', k.qbiEligibleCents ?? k.ordinaryBusinessIncomeCents),
     ],
   }));
 }
@@ -102,7 +174,7 @@ function form1116Views(lines: readonly Form1116SourceLine[]): SourceDocumentView
     title: line.sourceLabel,
     fields: [
       { label: 'Country', value: line.countryCode },
-      { label: 'Foreign tax paid (cents)', value: String(line.foreignTaxPaidCents) },
+      { label: 'Foreign tax paid', value: formatUsd(line.foreignTaxPaidCents) },
     ],
   }));
 }
@@ -114,7 +186,7 @@ function oilGasViews(oilGas: readonly OilGasLosInput[]): SourceDocumentView[] {
     title: `LOS — ${los.propertyName}`,
     fields: [
       { label: 'Interest', value: los.interestKind },
-      { label: 'Gross (cents)', value: String(los.grossRoyaltyOrWorkingCents) },
+      { label: 'Gross', value: formatUsd(los.grossRoyaltyOrWorkingCents) },
     ],
   }));
 }
@@ -127,8 +199,10 @@ export function sourceViews(
 ): SourceDocumentView[] {
   return [
     ...w2Views(input),
+    ...scheduleCViews(input),
     ...interestViews(input),
     ...dividendViews(input),
+    ...k1Views(input),
     ...form1116Views(lines),
     ...oilGasViews(oilGas),
   ];

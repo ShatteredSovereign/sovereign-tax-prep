@@ -2,7 +2,6 @@
  * Supplemental Form 8995-A, Form 8582, workstation, and two-year comparison calls.
  */
 import { computeForm8995A } from '../federal/form-8995-a.ts';
-import { computeForm8582, form8582MagiCents, passiveNetIncludedInAgi } from '../federal/form-8582.ts';
 import { getFederalTaxPack } from '../tax-packs/registry.ts';
 import { buildGovernmentFormWorkstation } from '../workpapers/government-form.ts';
 import { buildTwoYearComparison } from '../packages/comparison.ts';
@@ -20,8 +19,7 @@ export function computePhase4Supplemental(mapped: Phase4MappedReturn, current: F
     netCapitalGainCents: current.qualifiedDividendsCents + Math.max(0, current.capitalGainOrLossCents),
     filingStatus: current.filingStatus, pack,
   });
-  const magi = form8582MagiCents(current.agiCents, passiveNetIncludedInAgi(mapped.form1040));
-  return { form8995A, form8582: computeForm8582(mapped.form1040, magi) };
+  return { form8995A, form8582: current.form8582 ?? null };
 }
 
 /** Build the government-form workstation for the current-year packet. */

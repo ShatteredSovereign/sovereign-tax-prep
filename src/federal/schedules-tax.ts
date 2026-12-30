@@ -14,8 +14,6 @@ const SE_NET_EARNINGS_BPS = 9235;
 const SE_SS_RATE_BPS = 1240;
 const SE_MEDICARE_RATE_BPS = 290;
 const QBI_DEDUCTION_RATE_BPS = 2000;
-const NIIT_RATE_BPS = 380;
-const ADDL_MEDICARE_RATE_BPS = 90;
 const IRS_TAX_TABLE_MAX_CENTS = dollars(100_000);
 const IRS_TAX_TABLE_50_MIN_CENTS = dollars(3_000);
 const IRS_TAX_TABLE_25_MIN_CENTS = dollars(25);
@@ -45,16 +43,21 @@ export interface QbiResult {
   readonly lossCarryforwardCents: Cents;
 }
 
+/** Schedule SE line 4a. The regular method adjusts only positive net earnings. */
+export function adjustedSeEarnings(net: Cents): Cents {
+  return net > 0 ? applyRateBps(net, SE_NET_EARNINGS_BPS) : net;
+}
+
 /** Schedule SE: 92.35% net earnings, 12.4% SS up to remaining wage base, 2.9% Medicare, 50% deduction. */
 export function computeScheduleSe(
   seIncomeCents: Cents,
   w2SocialSecurityWagesCents: Cents,
   pack: FederalTaxPack,
 ): ScheduleSeResult {
-  if (seIncomeCents < SE_FILING_THRESHOLD_CENTS) {
+  const netSeEarningsCents = adjustedSeEarnings(seIncomeCents);
+  if (netSeEarningsCents < SE_FILING_THRESHOLD_CENTS) {
     return { netSeEarningsCents: 0, socialSecurityTaxCents: 0, medicareTaxCents: 0, totalSeTaxCents: 0, deductibleHalfCents: 0 };
   }
-  const netSeEarningsCents = applyRateBps(seIncomeCents, SE_NET_EARNINGS_BPS);
   const remainingSsCap = clampMinZero(pack.socialSecurityWageBaseCents - w2SocialSecurityWagesCents);
   const ssTaxable = Math.min(netSeEarningsCents, remainingSsCap);
   const socialSecurityTaxCents = applyRateBps(ssTaxable, SE_SS_RATE_BPS);
@@ -189,24 +192,7 @@ export function computeForeignTaxCredit(params: {
   return Math.min(remaining, eligible);
 }
 
-/** Form 8960 Net Investment Income Tax: 3.8% of lesser of NII or MAGI over threshold. */
-export function computeNiit(
-  magiCents: Cents,
-  netInvestmentIncomeCents: Cents,
-  filingStatus: FilingStatus,
-  pack: FederalTaxPack,
-): Cents {
-  const excessMagi = clampMinZero(magiCents - pack.niitThreshold[filingStatus]);
-  const base = Math.min(clampMinZero(netInvestmentIncomeCents), excessMagi);
-  return applyRateBps(base, NIIT_RATE_BPS);
-}
+export { computeNiit, activeBusinessCorrection, investmentTaxLines } from './form-8960.ts';
 
-/** Form 8959 Additional Medicare Tax: 0.9% on Medicare wages + SE earnings over threshold. */
-export function computeAdditionalMedicareTax(
-  medicareWagesAndSeCents: Cents,
-  filingStatus: FilingStatus,
-  pack: FederalTaxPack,
-): Cents {
-  const excess = clampMinZero(medicareWagesAndSeCents - pack.additionalMedicareThreshold[filingStatus]);
-  return applyRateBps(excess, ADDL_MEDICARE_RATE_BPS);
-}
+export { computeAdditionalMedicareTax, computeForm8959 } from './form-8959.ts';
+export { wageReview, withholdingReview } from './wages.ts';

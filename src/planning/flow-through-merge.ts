@@ -26,20 +26,31 @@ function buildOfficerW2(entity: LinkedEntityProfile, owner: LinkedOwnerProfile, 
   };
 }
 
-function buildFlowThroughK1Input(entity: LinkedEntityProfile, owner: LinkedOwnerProfile, k1: ProFormaOwnerK1): ScheduleK1Input {
-  const ordinaryFor1040 = assertCents(k1.netOrdinaryAfter179Cents + k1.guaranteedPaymentsCents, 'ordinaryFor1040');
-  const activePassThroughSe = owner.isActiveMaterialParticipant ? clampMinZero(k1.netOrdinaryAfter179Cents) : 0;
-  const seEarnings = entity.entityType === '1065'
-    ? assertCents(k1.guaranteedPaymentsCents + activePassThroughSe, 'k1SeEarnings')
-    : 0;
-  return {
+/** Keep guaranteed service payments out of the passive activity pool, even for a passive owner. */
+function buildFlowThroughK1Inputs(entity: LinkedEntityProfile, owner: LinkedOwnerProfile, k1: ProFormaOwnerK1): ScheduleK1Input[] {
+  const passiveActivity = !owner.isActiveMaterialParticipant;
+  const guaranteed = k1.guaranteedPaymentsCents;
+  const ordinary = k1.netOrdinaryAfter179Cents;
+  const activity: ScheduleK1Input = {
     entityName: entity.entityName,
     entityEin: entity.entityEin ?? DEFAULT_ENTITY_EIN,
     entityType: entity.entityType,
-    ordinaryBusinessIncomeCents: ordinaryFor1040,
-    qbiEligibleCents: clampMinZero(k1.netOrdinaryAfter179Cents),
-    selfEmploymentEarningsCents: seEarnings,
+    passiveActivity,
+    ordinaryBusinessIncomeCents: ordinary,
+    qbiEligibleCents: clampMinZero(ordinary),
+    selfEmploymentEarningsCents: 0,
   };
+  if (entity.entityType !== '1065') return [activity];
+  if (!passiveActivity) return [{
+    ...activity,
+    ordinaryBusinessIncomeCents: assertCents(ordinary + guaranteed, 'ordinaryFor1040'),
+    selfEmploymentEarningsCents: assertCents(guaranteed + clampMinZero(ordinary), 'k1SeEarnings'),
+  }];
+  if (guaranteed === 0) return [activity];
+  return [activity, {
+    ...activity, passiveActivity: false, ordinaryBusinessIncomeCents: guaranteed,
+    qbiEligibleCents: 0, selfEmploymentEarningsCents: guaranteed,
+  }];
 }
 
 function buildLtcg1099B(entity: LinkedEntityProfile, k1: ProFormaOwnerK1): Form1099B | null {
@@ -63,13 +74,13 @@ export function mergeK1IntoOwner1040(
 ): Form1040Input {
   const base = owner.individualBaseline;
   const officerW2 = buildOfficerW2(entity, owner, k1);
-  const k1Entry = buildFlowThroughK1Input(entity, owner, k1);
+  const k1Entries = buildFlowThroughK1Inputs(entity, owner, k1);
   const ltcgEntry = buildLtcg1099B(entity, k1);
   return {
     ...base,
     taxYear: entity.taxYear,
     w2s: officerW2 ? [...(base.w2s ?? []), officerW2] : base.w2s,
-    scheduleK1s: [...(base.scheduleK1s ?? []), k1Entry],
+    scheduleK1s: [...(base.scheduleK1s ?? []), ...k1Entries],
     forms1099B: ltcgEntry ? [...(base.forms1099B ?? []), ltcgEntry] : base.forms1099B,
   };
 }

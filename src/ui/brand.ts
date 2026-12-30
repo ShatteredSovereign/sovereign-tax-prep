@@ -74,14 +74,14 @@ export const TAX_PREP_TUTORIAL_STEPS: readonly TaxPrepTutorialStep[] = [
   {
     id: 'extension-drafts',
     targetId: 'panel-deadlines',
-    title: '3. 1-Click Extension Drafts (4868 / 7004 / LA R-2868)',
-    body: 'Click "Extension Draft" on any engagement to generate a structured Form 4868, Form 7004, or Louisiana R-2868 preview with exact balance due and the mandatory payment-due notice.',
+    title: '3. Extension drafts (4868 / 7004 / LA R-2868)',
+    body: 'Select an engagement, enter the estimated tax and payments, and review the balance and due dates. Saving a draft leaves the original deadline in place. Record a filed extension separately.',
   },
   {
     id: 'esign-preflight',
     targetId: 'panel-esign',
     title: '4. Form 8879 & Engagement E-Sign Preflight',
-    body: 'Inspect zero-SaaS client e-signature packets with SHA-256 document-bound tamper verification, taxpayer/spouse slot status, and fail-closed e-file signature preflight.',
+    body: 'Compare the current document with the saved original and check which signers still need to review it. Local signature records require a separate check of filing authorization.',
   },
   {
     id: 'quick-jump',

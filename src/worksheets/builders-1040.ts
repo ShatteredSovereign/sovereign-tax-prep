@@ -58,7 +58,7 @@ function buildIncomeAndAgiWorksheets(
   },
   active: ReadonlyMap<string, GovernedOverride>,
 ): { wsLine9: CalculationWorksheet; wsLine11: CalculationWorksheet } {
-  const otherInc = (input.otherIncomeCents ?? 0) + (input.form4797OrdinaryGainLossCents ?? 0);
+  const otherInc = (input.otherIncomeCents ?? 0) + (input.form4797OrdinaryGainLossCents ?? 0) + base.scheduleFNetProfitCents;
   const totalIncComputed = upstream.wsWages.finalReturnTotalCents + upstream.wsSchedB.finalReturnTotalCents
     + base.iraDistributionsTaxableCents + upstream.wsSchedD.finalReturnTotalCents
     + upstream.wsSchedC.finalReturnTotalCents + upstream.wsSchedE.finalReturnTotalCents + otherInc;
@@ -76,8 +76,8 @@ function buildIncomeAndAgiWorksheets(
       makeWsRow(3, 'Taxable IRA / Pension Distributions', { label: 'Form 1099-R / Form 8606', refType: 'input' }, ['1099R_Taxable', base.iraDistributionsTaxableCents]),
       makeWsRow(4, 'Net Capital Gain/(Loss) (Sched D)', { label: 'Schedule D Line 16', refType: 'worksheet', targetId: 'SchedD:L16' }, ['SchedD!L16', upstream.wsSchedD.finalReturnTotalCents]),
       makeWsRow(5, 'Schedule C Net Business Profit/(Loss)', { label: 'Schedule C Line 31', refType: 'worksheet', targetId: 'SchedC:L31' }, ['SchedC!L31', upstream.wsSchedC.finalReturnTotalCents]),
-      makeWsRow(6, 'Schedule E Supplemental Income/(Loss)', { label: 'Schedule E Line 26', refType: 'worksheet', targetId: 'SchedE:L26' }, ['SchedE!L26', upstream.wsSchedE.finalReturnTotalCents]),
-      makeWsRow(7, 'Other Income & Form 4797', { label: 'Schedule 1 Part I', refType: 'input' }, ['SUM(OtherIncome, Form4797)', otherInc]),
+      makeWsRow(6, 'Schedule E Supplemental Income/(Loss)', { label: 'Schedule E Line 41', refType: 'worksheet', targetId: 'SchedE:L26' }, ['SchedE!L41', upstream.wsSchedE.finalReturnTotalCents]),
+      makeWsRow(7, 'Other Income, Farm Profit & Form 4797', { label: 'Schedule 1 Part I', refType: 'input' }, ['SUM(OtherIncome, ScheduleF, Form4797)', otherInc]),
     ],
     computedTotalCents: totalIncComputed,
     totalExcelFormula: 'SUM(E7:E13)',
@@ -115,35 +115,35 @@ function buildDeductionAndTaxableWorksheets(params: {
   readonly pack: FederalTaxPack;
   readonly wsSchedC: CalculationWorksheet;
   readonly wsLine11: CalculationWorksheet;
-  readonly halfSeTaxCents: Cents;
+  readonly base: Pick<Form1040Result, 'deductibleHalfSeTaxCents' | 'qbiDeductionCents'>;
   readonly active: ReadonlyMap<string, GovernedOverride>;
 }): {
   wsSchedA: CalculationWorksheet; wsLine12: CalculationWorksheet; wsLine13b: CalculationWorksheet;
   wsQbi: CalculationWorksheet; wsLine15: CalculationWorksheet;
 } {
-  const { input, pack, wsSchedC, wsLine11, halfSeTaxCents, active } = params;
-  const wsSchedA = buildScheduleAWorksheet(input, pack, wsLine11.finalReturnTotalCents, active);
-  const dedCalc = computeDeduction(input, wsLine11.finalReturnTotalCents, pack);
+  const { input, pack, wsSchedC, wsLine11, base, active } = params;
+  const agi = wsLine11.finalReturnTotalCents;
+  const wsSenior = buildSeniorDeductionWorksheet(computeSeniorDeduction(input, computeSeniorDeductionMagiCents(input, agi), pack), input.taxYear, active);
+  const qbi = active.get('Form8995:L15')?.valueCents ?? base.qbiDeductionCents;
+  const dedCalc = computeDeduction(input, agi, pack, sumCents([qbi, wsSenior.finalReturnTotalCents]));
+  const wsSchedA = buildScheduleAWorksheet(input.taxYear, dedCalc.itemizedDetails, active);
   const wsLine12 = finalizeWorksheet({
-    worksheetId: '1040:L12',
-    formName: 'Form 1040',
-    lineNumber: '12',
+    worksheetId: '1040:L12', formName: 'Form 1040', lineNumber: '12',
     lineLabel: 'Standard Deduction or Itemized Deductions',
     ircCitation: 'IRC §63 / Form 1040 Line 12',
-    dependsOn: ['SchedA:L17'],
+    dependsOn: [wsSchedA.worksheetId],
     rows: [
       makeWsRow(1, 'Standard Deduction (Tax Pack)', { label: `TY ${input.taxYear} Federal Tax Pack`, refType: 'tax-pack' }, ['StandardDeduction(FilingStatus)', dedCalc.standardDeductionCents]),
-      makeWsRow(2, 'Itemized Deductions (Schedule A Line 17)', { label: 'Schedule A Line 17', refType: 'worksheet', targetId: 'SchedA:L17' }, ['SchedA!L17', wsSchedA.finalReturnTotalCents]),
+      makeWsRow(2, 'Itemized deductions', { label: 'Schedule A Line ' + wsSchedA.lineNumber, refType: 'worksheet', targetId: wsSchedA.worksheetId }, ['SchedA!L' + wsSchedA.lineNumber, wsSchedA.finalReturnTotalCents]),
     ],
     computedTotalCents: Math.max(dedCalc.standardDeductionCents, wsSchedA.finalReturnTotalCents),
     totalExcelFormula: 'MAX(E7,E8)',
   }, active);
-  const wsSenior = buildSeniorDeductionWorksheet(computeSeniorDeduction(input, computeSeniorDeductionMagiCents(input, wsLine11.finalReturnTotalCents), pack), input.taxYear, active);
   const seniorLine = form1040SeniorDeductionLine(input.taxYear);
   const seniorWsId = form1040SeniorWorksheetId(input.taxYear);
 
   const wsQbi = buildQbiWorksheet(input, {
-    wsSchedC, wsAgi: wsLine11, wsDed: wsLine12, qbiReductionCents: qbiReductionCents(input, halfSeTaxCents),
+    wsSchedC, wsAgi: wsLine11, wsDed: wsLine12, qbiReductionCents: qbiReductionCents(input, base.deductibleHalfSeTaxCents),
     seniorDeductionCents: wsSenior.finalReturnTotalCents,
   }, active);
   const wsLine15 = finalizeWorksheet({
@@ -202,11 +202,12 @@ function buildTaxWorksheets(params: {
     dependsOn: ['1040:L16'],
     rows: [
       makeWsRow(1, 'Regular & LTCG Tax (Line 16)', { label: 'Form 1040 Line 16', refType: 'worksheet', targetId: '1040:L16' }, ['1040!L16', wsLine16.finalReturnTotalCents]),
-      makeWsRow(2, 'Schedule 2 Other Taxes (SE, NIIT, Addl Medicare)', { label: 'Schedule 2 Line 21', refType: 'input' }, ['SUM(SE_Tax, NIIT, AddlMed)', base.schedule2OtherTaxesCents]),
-      makeWsRow(3, 'Less: Nonrefundable Credits (CTC, Saver, FTC)', { label: 'Form 1040 Line 21', refType: 'input' }, ['-SUM(CTC, Savers, FTC)', -base.schedule3NonrefundableCreditsCents]),
+      makeWsRow(2, 'Alternative minimum tax', { label: 'Schedule 2 Line 3', refType: 'input' }, ['AMT', base.amtCents]),
+      makeWsRow(3, 'Less: Nonrefundable Credits (CTC, Saver, FTC)', { label: 'Form 1040 Line 21', refType: 'input' }, ['-SUM(CTC, Savers, FTC)', -base.childTaxCreditNonrefundableCents - base.schedule3NonrefundableCreditsCents]),
+      makeWsRow(4, 'Self-employment, investment and Medicare taxes', { label: 'Schedule 2 Line 21', refType: 'input' }, ['SUM(SE_Tax, NIIT, AddlMed)', base.schedule2OtherTaxesCents]),
     ],
-    computedTotalCents: clampMinZero(wsLine16.finalReturnTotalCents + base.schedule2OtherTaxesCents - base.schedule3NonrefundableCreditsCents),
-    totalExcelFormula: 'MAX(0,SUM(E7:E9))',
+    computedTotalCents: clampMinZero(wsLine16.finalReturnTotalCents + base.amtCents - base.childTaxCreditNonrefundableCents - base.schedule3NonrefundableCreditsCents) + base.schedule2OtherTaxesCents,
+    totalExcelFormula: 'MAX(0,SUM(E7:E9))+E10',
   }, active);
   return { wsLine16, wsLine24 };
 }
@@ -289,13 +290,13 @@ export function buildForm1040Worksheets(
   const ws4562 = buildForm4562Worksheet(input, active);
   const wsSchedC = buildScheduleCWorksheet(input, ws4562, active);
   const wsSchedB = buildScheduleBWorksheet(input, active);
-  const wsSchedD = buildScheduleDWorksheet(input, active);
-  const wsSchedE = buildScheduleEWorksheet(input, active);
+  const wsSchedD = buildScheduleDWorksheet(input, active, pack);
+  const wsSchedE = buildScheduleEWorksheet(input, active, base.scheduleENetIncomeCents);
   const wsWages = buildWagesWorksheet(input, active);
 
   const { wsLine9, wsLine11 } = buildIncomeAndAgiWorksheets(input, base, { wsWages, wsSchedB, wsSchedC, wsSchedD, wsSchedE }, active);
   const { wsSchedA, wsLine12, wsLine13b, wsQbi, wsLine15 } = buildDeductionAndTaxableWorksheets({
-    input, pack, wsSchedC, wsLine11, halfSeTaxCents: base.deductibleHalfSeTaxCents, active,
+    input, pack, wsSchedC, wsLine11, base, active,
   });
   const { wsLine16, wsLine24 } = buildTaxWorksheets({ input, base, pack, wsTaxable: wsLine15, active });
   const payments = buildPaymentWorksheets(base, wsLine24, active);

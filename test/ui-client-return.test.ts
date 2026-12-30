@@ -71,6 +71,25 @@ describe('Client Return & Tax Packet UI workstation', () => {
     }
   });
 
+  it('shows earnings and profits remaining after a dividend', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'stax-cr-distribution-'));
+    try {
+      const data = await invokeRoute('POST /api/client-return/compute', {
+        form: '1120S',
+        input: {
+          taxYear: 2025, entityName: 'Example', ein: '00-0000000', grossReceiptsCents: 0,
+          owners: [{ name: 'Owner A', tin: '000-00-0000', ownershipBps: 10_000, beginningStockBasisCents: 10000 }],
+          distributionsCents: 3000, scheduleM2: { beginningAaaCents: 0, accumulatedEarningsAndProfitsCents: 5000 },
+        },
+      }, dir);
+      const tie = data['tieOut'] as { rows: { line: string; amountCents: number }[] };
+      assert.equal(tie.rows.find((r) => r.line === 'DIV')?.amountCents, 3000);
+      assert.equal(tie.rows.find((r) => r.line === 'AE&P')?.amountCents, 2000);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('computes 1040 (Sch C/E/D/6781/8582), 1065 (Partner Basis), 1120, and rejects unsupported form', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'stax-cr-all-'));
     try {

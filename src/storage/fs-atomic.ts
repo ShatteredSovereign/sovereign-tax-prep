@@ -95,6 +95,15 @@ export function writeBytesAtomic(filePath: string, content: Uint8Array): void {
   renameSync(tmpPath, resolved);
 }
 
+/** A live return must still fit the JSON reader after replacing the previous version. */
+export function writeBoundedJsonAtomic(filePath: string, data: unknown): void {
+  const text = JSON.stringify(data, null, 2) + '\n';
+  if (Buffer.byteLength(text) > DEFAULT_MAX_FILE_BYTES) {
+    fail('INVALID_INPUT', 'This change would exceed the saved return size limit. The existing return is unchanged.');
+  }
+  writeTextAtomic(filePath, text);
+}
+
 /** Atomically write formatted JSON to disk. */
 export function writeJsonAtomic(filePath: string, data: unknown): void {
   writeTextAtomic(filePath, `${JSON.stringify(data, null, 2)}\n`);

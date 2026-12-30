@@ -94,23 +94,28 @@ function findRow(workpaper: GlassBoxWorkpaper, rowId: string): WorkpaperRow {
   return row;
 }
 
-/** Add a manual row. Auto-flow values stay zero until mapped. */
-export function addWorkpaperRow(
-  workpaper: GlassBoxWorkpaper,
-  input: { readonly rowId: string; readonly label: string; readonly pyCents?: Cents | null },
-): GlassBoxWorkpaper {
+type ManualEntry = { readonly rowId: string; readonly label: string; readonly entryDate?: string; readonly pyCents?: Cents | null };
+
+/** The same blank draft row is used for fresh entries and reloaded manual adjustments. */
+export function manualWorkpaperRow(input: ManualEntry): WorkpaperRow {
   const rowId = sanitizeText(input.rowId);
   const label = sanitizeText(input.label);
   if (rowId.length === 0 || label.length === 0) fail('INVALID_INPUT', 'New workpaper rows require rowId and label.');
-  if (workpaper.rows.some((row) => row.rowId === rowId)) fail('INVALID_INPUT', `Duplicate workpaper row "${rowId}".`);
-  const row: WorkpaperRow = {
+  return {
     rowId,
     label,
+    ...(input.entryDate ? { entryDate: input.entryDate } : {}),
     source: null,
     columns: crossFootColumns(input.pyCents ?? null, 0, null),
     status: 'active',
     origin: 'manual',
   };
+}
+
+/** Add a manual row. Auto-flow values stay zero until mapped. */
+export function addWorkpaperRow(workpaper: GlassBoxWorkpaper, input: ManualEntry): GlassBoxWorkpaper {
+  const row = manualWorkpaperRow(input);
+  if (workpaper.rows.some((item) => item.rowId === row.rowId)) fail('INVALID_INPUT', `Duplicate workpaper row "${row.rowId}".`);
   return assembleWorkpaper(workpaper, [...workpaper.rows, row]);
 }
 

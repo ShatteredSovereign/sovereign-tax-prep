@@ -6,7 +6,7 @@ import { appendFileSync, closeSync, constants as fsConstants, fstatSync, openSyn
 import { join } from 'node:path';
 import { fail } from '../../core/errors.ts';
 import { assertSafeJsonObject } from '../../core/sanitizer.ts';
-import { assertContainedPath, assertNotSymlink, ensureSafeDir, readSafeTextOrNull } from '../../storage/fs-atomic.ts';
+import { assertContainedPath, assertNotSymlink, ensureSafeDir, readSafeTextOrNull, writeTextAtomic } from '../../storage/fs-atomic.ts';
 import {
   LEDGER_GENESIS, canonicalJson, computeEntryHash,
   type Consent7216Record, type ConsentRevocation, type EngagementAcceptance, type LedgerEntry,
@@ -62,7 +62,10 @@ function verifyChain(entries: readonly LedgerEntry[]): string | undefined {
 export function loadLedger(dataDir: string): LoadedLedger {
   const path = ledgerPath(dataDir);
   const raw = readSafeTextOrNull(path, MAX_LEDGER_BYTES);
-  if (raw === null) return { entries: [], integrityOk: true };
+  return parseLedger(raw ?? '');
+}
+
+function parseLedger(raw: string): LoadedLedger {
   const lines = raw.split('\n').filter((l) => l.trim().length > 0);
   if (lines.length > MAX_LEDGER_ENTRIES) return { entries: [], integrityOk: false, integrityError: 'ledger exceeds maximum entry count' };
   const entries: LedgerEntry[] = [];
@@ -75,11 +78,35 @@ export function loadLedger(dataDir: string): LoadedLedger {
   return err === undefined ? { entries, integrityOk: true } : { entries, integrityOk: false, integrityError: err };
 }
 
+/** Bind a reviewed action to the saved ledger without exposing any other client records. */
+export function reviewedHead(ledger: LoadedLedger): string {
+  if (!ledger.integrityOk) fail('INVALID_INPUT', 'Consent ledger integrity failure. Review the saved records before continuing.');
+  return ledger.entries.at(-1)?.recordSha256 ?? LEDGER_GENESIS;
+}
+
+function priorLedger(path: string, entry: LedgerEntry, head: string) {
+  const raw = readSafeTextOrNull(path, MAX_LEDGER_BYTES) ?? '';
+  const saved = parseLedger(raw);
+  if (reviewedHead(saved) !== head || head !== entry.prevRecordSha256 || saved.entries.length + 1 !== entry.seq) {
+    fail('INVALID_INPUT', 'The consent ledger changed. Review the saved records again.');
+  }
+  return raw && !raw.endsWith('\n') ? raw + '\n' : raw;
+}
+
+function checkedAppend(path: string, entry: LedgerEntry, head: string) {
+  const text = priorLedger(path, entry, head) + canonicalJson(entry) + '\n';
+  if (entry.seq > MAX_LEDGER_ENTRIES || Buffer.byteLength(text) > MAX_LEDGER_BYTES) {
+    fail('INVALID_INPUT', 'The consent ledger has reached its size limit. The saved records are unchanged.');
+  }
+  writeTextAtomic(path, text);
+}
+
 /** Append a payload to the ledger, refusing to extend a ledger whose chain is already broken. */
 export function appendLedgerEntry(
   dataDir: string,
   payload: Consent7216Record | ConsentRevocation | EngagementAcceptance,
   displayedText?: string,
+  reviewedVersion?: string,
 ): LedgerEntry {
   // Verify the tail entry only (O(1) per append, avoiding quadratic ledger rewrites); the gate and
   // status readers verify the full chain on every read and deny on any integrity failure.
@@ -95,7 +122,8 @@ export function appendLedgerEntry(
   const entry: LedgerEntry = { ...base, recordSha256: computeEntryHash(base) };
   const path = ledgerPath(dataDir);
   assertNotSymlink(path);
-  appendFileSync(path, canonicalJson(entry) + '\n', { encoding: 'utf8', mode: 0o600 });
+  if (reviewedVersion !== undefined) checkedAppend(path, entry, reviewedVersion);
+  else appendFileSync(path, canonicalJson(entry) + '\n', { encoding: 'utf8', mode: 0o600 });
   return entry;
 }
 

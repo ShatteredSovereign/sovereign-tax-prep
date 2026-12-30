@@ -1,10 +1,19 @@
 /**
  * Federal Individual (Form 1040) & Business (1120-S, 1065, 1120) Input/Output Models.
  */
+import type { InvestmentAdjustments, ScheduleK1Input, SecurityPositions } from './investment-types.ts';
+import type { Form8582Input, Form8582Result, RentalQuestions, ScheduleEPropertyInput } from './passive-types.ts';
+export type { Form8582Input, ScheduleEPropertyInput };
+import type { Form8959Result } from './form-8959.ts';
+import type { W2Input, withholdingReview } from './wages.ts';
+export type { W2Input };
+export type { Form1099B, OpenSecurityLotInput, RetirementSale, ScheduleK1Input } from './investment-types.ts';
 import type { Cents } from '../core/money.ts';
 import type { FilingStatus, FormPackMeta, TaxYear } from '../tax-packs/types.ts';
 import type { ScheduleFInput } from './schedule-f.ts';
 import type { Form6251Input } from './form-6251.ts';
+import type { ScheduleAInput, ScheduleADetails } from './schedule-a.ts';
+export type { ScheduleAInput };
 
 /** Type `FilingMode`. */
 export type FilingMode = 'diy' | 'cpa';
@@ -37,6 +46,7 @@ export interface PaidPreparerCredentials {
 
 /** Type `TaxpayerIdentity`. */
 export interface TaxpayerIdentity {
+  readonly mailing?: import('./personal-header.ts').PersonalMailing;
   readonly firstName: string;
   readonly lastName: string;
   readonly ssn: string;
@@ -60,19 +70,6 @@ export interface DependentInput {
   readonly qualifyingChildForEitc?: boolean;
 }
 
-/** Type `W2Input`. */
-export interface W2Input {
-  readonly employerName: string;
-  readonly employerEin: string;
-  readonly wagesCents: Cents;
-  readonly federalWithheldCents: Cents;
-  readonly socialSecurityWagesCents: Cents;
-  readonly medicareWagesCents: Cents;
-  readonly stateCode?: string;
-  readonly stateWagesCents?: Cents;
-  readonly stateWithheldCents?: Cents;
-}
-
 /** Type `Form1099Int`. */
 export interface Form1099Int {
   readonly payerName: string;
@@ -93,39 +90,6 @@ export interface Form1099Div {
   readonly federalWithheldCents?: Cents;
 }
 
-/** Type `Form1099B`. */
-export interface Form1099B {
-  readonly description: string;
-  readonly dateAcquired: string;
-  readonly dateSold: string;
-  readonly proceedsCents: Cents;
-  readonly costBasisCents: Cents;
-  readonly adjustmentCents?: Cents;
-  /** IRS Form 8949 column (f) code, such as `W` (wash sale) or `D` (market discount). */
-  readonly adjustmentCode?: string;
-  /** Form 1099-B Box 1g wash-sale loss disallowed. When present, §1091 is not recomputed on this lot. */
-  readonly washSaleDisallowedCents?: Cents;
-  /** Form 1099-B Box 1f accrued market discount (IRS adjustment code `D`). */
-  readonly marketDiscountCents?: Cents;
-  readonly term: 'short' | 'long';
-  readonly basisReportedToIrs: boolean;
-  readonly quantity?: number;
-  readonly ticker?: string;
-  readonly cusip?: string;
-  readonly isin?: string;
-}
-
-/** Unsold replacement lot used for IRC §1091 wash-sale basis adjustments. */
-export interface OpenSecurityLotInput {
-  readonly description: string;
-  readonly dateAcquired: string;
-  readonly costBasisCents: Cents;
-  readonly quantity?: number;
-  readonly ticker?: string;
-  readonly cusip?: string;
-  readonly isin?: string;
-}
-
 /** Type `Form1099Nec`. */
 export interface Form1099Nec {
   readonly payerName: string;
@@ -142,22 +106,6 @@ export interface Form1099R {
   readonly federalWithheldCents?: Cents;
 }
 
-/** Type `ScheduleK1Input`. */
-export interface ScheduleK1Input {
-  readonly entityName: string;
-  readonly entityEin: string;
-  readonly entityType: '1120-S' | '1065' | '1041';
-  readonly ordinaryBusinessIncomeCents: Cents;
-  readonly netRentalIncomeCents?: Cents;
-  readonly interestIncomeCents?: Cents;
-  readonly taxExemptInterestCents?: Cents;
-  readonly qualifiedDividendsCents?: Cents;
-  readonly qbiEligibleCents?: Cents;
-  readonly selfEmploymentEarningsCents?: Cents;
-  /** When true, the K-1 is a passive activity subject to Form 8582. */
-  readonly passiveActivity?: boolean;
-}
-
 /** Type `Form5498Input`. */
 export interface Form5498Input {
   readonly trusteeName: string;
@@ -168,6 +116,7 @@ export interface Form5498Input {
 
 /** Form 4562 depreciation summary bolted in from sovereign-fixed-assets. */
 export interface FixedAssetDepreciationInput {
+  readonly propertyId?: string;
   readonly assetDescription: string;
   readonly section179Cents: Cents;
   readonly bonusDepreciationCents: Cents;
@@ -183,38 +132,25 @@ export interface ScheduleCInput {
   readonly returnsAndAllowancesCents?: Cents;
   readonly costOfGoodsSoldCents?: Cents;
   readonly operatingExpensesCents: Cents;
+  /** Keep the original workpaper alongside the total used by Schedule C. */
+  readonly expenseDetail?: {
+    readonly mealsCents: Cents;
+    readonly giftsCents: Cents;
+    readonly interestCents: Cents;
+    readonly rentCents: Cents;
+    readonly otherCents: Cents;
+    readonly nondeductibleCents: Cents;
+    readonly drawsCents: Cents;
+  };
   readonly isSstb?: boolean;
-}
-
-/** Type `ScheduleEPropertyInput`. */
-export interface ScheduleEPropertyInput {
-  readonly propertyAddress: string;
-  readonly rentsReceivedCents: Cents;
-  readonly expensesCents: Cents;
-  /** When true, the rental is a passive activity subject to Form 8582. */
-  readonly passiveActivity?: boolean;
-  /** Active participation in rental real estate; defaults to true when the rental is passive. */
-  readonly activeParticipation?: boolean;
-}
-
-/** Form 8582 optional overrides. */
-export interface Form8582Input {
-  readonly priorYearSuspendedLossCents?: Cents;
-  readonly magiCents?: Cents;
-  readonly marriedFilingSeparatelyLivedApart?: boolean;
 }
 
 /** Form 6781 Section 1256 contracts. */
 export interface Form6781Input {
+  /** Line 7. With account detail this must equal line 3 plus the signed adjustment. */
   readonly section1256GainLossCents: Cents;
-}
-
-/** Type `ScheduleAInput`. */
-export interface ScheduleAInput {
-  readonly medicalExpensesCents?: Cents;
-  readonly stateAndLocalTaxesCents?: Cents;
-  readonly mortgageInterestCents?: Cents;
-  readonly charitableContributionsCents?: Cents;
+  readonly accounts?: readonly { readonly description: string; readonly gainLossCents: Cents }[];
+  readonly adjustment?: { readonly amountCents: Cents; readonly explanation: string };
 }
 
 /** Type `Form8606Input`. */
@@ -236,7 +172,10 @@ export interface PriorYearSalyInfo {
 }
 
 /** Type `Form1040Input`. */
-export interface Form1040Input {
+export interface Form1040Input extends SecurityPositions {
+  readonly scheduleEQuestions?: RentalQuestions;
+  readonly personalHeader?: import('./personal-header.ts').PersonalHeader;
+  readonly investmentAdjustments?: InvestmentAdjustments;
   readonly taxYear: TaxYear;
   readonly filingStatus: FilingStatus;
   readonly filingMode: FilingMode;
@@ -248,8 +187,6 @@ export interface Form1040Input {
   readonly w2s?: readonly W2Input[];
   readonly forms1099Int?: readonly Form1099Int[];
   readonly forms1099Div?: readonly Form1099Div[];
-  readonly forms1099B?: readonly Form1099B[];
-  readonly openSecurityLots?: readonly OpenSecurityLotInput[];
   readonly forms1099Nec?: readonly Form1099Nec[];
   readonly forms1099R?: readonly Form1099R[];
   readonly scheduleK1s?: readonly ScheduleK1Input[];
@@ -260,10 +197,17 @@ export interface Form1040Input {
   readonly scheduleA?: ScheduleAInput;
   readonly form8606?: Form8606Input;
   readonly form8582?: Form8582Input;
+  /** Annual amounts already included in Schedule D totals, for review only. */
+  readonly specialGains?: { readonly gain28Cents?: Cents; readonly unrecapturedCents?: Cents };
   readonly form6781?: Form6781Input;
   readonly scheduleF?: ScheduleFInput; readonly form6251?: Form6251Input;
   readonly form4797OrdinaryGainLossCents?: Cents;
+  readonly form4797LongTermGainCents?: Cents;
   readonly otherIncomeCents?: Cents;
+  /** Schedule 1 line 8v portion already included in otherIncomeCents. */
+  readonly digitalAssetIncomeCents?: Cents;
+  /** Current-year receipts or dispositions, including credits still awaiting valuation. */
+  readonly reportableDigitalAssetActivity?: boolean;
   readonly foreignTaxCreditCents?: Cents;
   readonly useIrsTaxTable?: boolean;
   readonly otherAdjustmentsToIncomeCents?: Cents;
@@ -330,6 +274,7 @@ export interface Form1040Result {
   readonly agiCents: Cents;
   readonly standardDeductionCents: Cents;
   readonly itemizedDeductionCents: Cents;
+  readonly itemizedDetails?: ScheduleADetails;
   readonly deductionUsed: 'standard' | 'itemized';
   readonly deductionAmountCents: Cents;
   readonly seniorDeductionCents: Cents;
@@ -337,8 +282,14 @@ export interface Form1040Result {
   readonly taxableIncomeCents: Cents;
   readonly regularAndLtcgTaxCents: Cents;
   readonly selfEmploymentTaxCents: Cents;
+  readonly wageReview?: ReturnType<typeof withholdingReview> & {
+    readonly netSeEarningsCents: Cents;
+    readonly socialSecurityTaxCents: Cents;
+    readonly medicareTaxCents: Cents;
+  };
   readonly niitCents: Cents;
   readonly additionalMedicareTaxCents: Cents; readonly amtCents: Cents;
+  readonly form8959?: Form8959Result;
   readonly schedule2OtherTaxesCents: Cents;
   readonly totalTaxBeforeCreditsCents: Cents;
   readonly childTaxCreditNonrefundableCents: Cents;
@@ -355,6 +306,7 @@ export interface Form1040Result {
   readonly amountOwedCents: Cents;
   readonly form4562TotalDepreciationCents: Cents;
   readonly form8582DisallowedLossCents: Cents;
+  readonly form8582?: Form8582Result | null;
   readonly form6781ShortTermCents: Cents;
   readonly form6781LongTermCents: Cents;
   readonly washSaleDisallowedCents: Cents;

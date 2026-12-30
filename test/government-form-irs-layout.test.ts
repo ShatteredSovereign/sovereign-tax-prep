@@ -40,7 +40,9 @@ describe('Authentic IRS Form 1040 workstation layout', () => {
     assert.ok(html.includes('Your first name and middle initial'));
     assert.ok(html.includes('Presidential Election Campaign'));
     assert.ok(html.includes('digital asset'));
-    assert.ok(html.includes('Were born before January 2, 1961') || html.includes('born before January 2, 1961'));
+    assert.ok(html.includes('born before January 2, '));
+    assert.ok(html.includes('face.seniorCutoff'));
+    assert.ok(!html.includes('born before January 2, 1961'));
     assert.ok(html.includes('(1) First name / Last name'));
     assert.ok(html.includes('irs-pair'));
     assert.ok(html.includes('11a'));

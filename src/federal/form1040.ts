@@ -23,16 +23,17 @@ import {
   computeScheduleF,
 } from './schedules-income.ts';
 import {
-  computeAdditionalMedicareTax,
+  activeBusinessCorrection, investmentTaxLines,
+  computeForm8959,
   computeForeignTaxCredit,
-  computeNiit,
   computeQbiDeduction,
   computeRegularAndLtcgTax,
   computeScheduleSe,
+  wageReview, withholdingReview,
 } from './schedules-tax.ts';
-import { computeForm8582, form8582AgiAdjustmentCents, form8582MagiCents, passiveNetIncludedInAgi } from './form-8582.ts';
+import { computeForm8582, form8582AgiAdjustmentCents, form8582MagiCents } from './form-8582.ts';
 import { computeForm1040AmtCents } from './form-6251.ts';
-import { collectForm1040Diagnostics } from './form1040-diagnostics.ts';
+import { collectForm1040Diagnostics, pendingDependentCredits } from './form1040-diagnostics.ts';
 import { assertForm1040Input, type Form1040ValidationOptions } from './input-validation.ts';
 import type { CalculationTraceEntry, Form1040Input, Form1040Result } from './types.ts';
 
@@ -41,9 +42,9 @@ function sumField<T>(items: readonly T[] | undefined, getter: (item: T) => Cents
   return sumCents(items.map((x) => getter(x) ?? 0));
 }
 
-function sumWithholding(input: Form1040Input): Cents {
+function sumWithholding(input: Form1040Input, reportedBox2Cents: Cents): Cents {
   return (
-    sumField(input.w2s, (w) => w.federalWithheldCents) +
+    reportedBox2Cents +
     sumField(input.forms1099Int, (i) => i.federalWithheldCents) +
     sumField(input.forms1099Div, (d) => d.federalWithheldCents) +
     sumField(input.forms1099Nec, (n) => n.federalWithheldCents) +
@@ -81,6 +82,7 @@ function buildTrace(r: Omit<Form1040Result, 'trace' | 'diagnostics'>): Calculati
     ...deductionTraceLines(r),
     traceLine('15', 'Taxable income', r.taxableIncomeCents, 'Form 1040 Line 15'),
     traceLine('16', 'Tax (Ordinary + LTCG/QDIV Worksheet)', r.regularAndLtcgTaxCents, 'Form 1040 Line 16'),
+    traceLine('17', 'Tax from Schedule 2, Part I', r.amtCents, 'Schedule 2 Line 3'),
     traceLine('20', 'Schedule 3 nonrefundable credits', r.schedule3NonrefundableCreditsCents, 'Schedule 3 Part I (FTC / Savers Credit)'),
     traceLine('23', 'Other taxes from Schedule 2', r.schedule2OtherTaxesCents, 'Schedule 2 (SE, NIIT, Addl Medicare)'),
     traceLine('24', 'Total tax', r.totalTaxCents, 'Form 1040 Line 24'),
@@ -108,8 +110,7 @@ function schedule1Adjustments(input: Form1040Input, halfSeCents: Cents): {
 function computeIncomeStage(input: Form1040Input, pack: FederalTaxPack) {
   const w2s = input.w2s ?? [];
   const wagesCents = sumCents(w2s.map((w) => w.wagesCents));
-  const w2SsWages = sumCents(w2s.map((w) => w.socialSecurityWagesCents));
-  const w2MedWages = sumCents(w2s.map((w) => w.medicareWagesCents));
+  const reviewed = wageReview(w2s, pack.socialSecurityWageBaseCents, input.filingStatus);
   const schedBBase = computeScheduleB(input);
   const schedC = computeScheduleC(input);
   const schedD = computeScheduleD(input, pack, schedBBase.capitalGainDistributionsCents);
@@ -128,18 +129,19 @@ function computeIncomeStage(input: Form1040Input, pack: FederalTaxPack) {
   const totalIncomeRaw =
     wagesCents + schedB.taxableInterestCents + schedB.ordinaryDividendsCents +
     iraDistributionsTaxableCents + schedD.deductibleOn1040Cents + schedule1Raw;
-  const seResult = computeScheduleSe(schedC.netProfitCents + schedERaw.k1SeEarningsCents, w2SsWages, pack);
+  const seResult = computeScheduleSe(sumCents([schedC.netProfitCents, schedERaw.k1SeEarningsCents, schedF.netFarmProfitCents]), reviewed.wagesAndTipsCents, pack);
   const adj = schedule1Adjustments(input, seResult.deductibleHalfCents);
   const agiRaw = totalIncomeRaw - adj.schedule1AdjustmentsCents;
-  const magiCents = form8582MagiCents(agiRaw, passiveNetIncludedInAgi(input));
+  const magiCents = form8582MagiCents(input, agiRaw, seResult.deductibleHalfCents);
   const form8582 = computeForm8582(input, magiCents);
   const palAgiAdj = form8582AgiAdjustmentCents(form8582);
-  const schedE = { ...schedERaw, rentalNetCents: schedERaw.rentalNetCents + palAgiAdj, totalScheduleECents: schedERaw.totalScheduleECents + palAgiAdj };
+  const rentalAdjustment = form8582 ? form8582.rentalAdjustmentCents + form8582.k1RentalAdjustmentCents : 0;
+  const schedE = { ...schedERaw, rentalNetCents: schedERaw.rentalNetCents + rentalAdjustment, totalScheduleECents: schedERaw.totalScheduleECents + palAgiAdj };
   const schedule1AdditionalIncomeCents = schedule1Raw + palAgiAdj;
   const totalIncomeCents = totalIncomeRaw + palAgiAdj;
   const agiCents = agiRaw + palAgiAdj;
   return {
-    wagesCents, w2MedWages, schedB, schedC, schedD, schedE, schedF, f8606, form8582,
+    wagesCents, reviewed, schedB, schedC, schedD, schedE, schedF, f8606, form8582,
     iraDistributionsTaxableCents, schedule1AdditionalIncomeCents, totalIncomeCents,
     seResult, seHealthCents: adj.seHealthCents, seRetirementCents: adj.seRetirementCents,
     schedule1AdjustmentsCents: adj.schedule1AdjustmentsCents, agiCents,
@@ -151,9 +153,9 @@ function computeTaxAndCreditsStage(
   pack: FederalTaxPack,
   inc: ReturnType<typeof computeIncomeStage>,
 ) {
-  const ded = computeDeduction(input, inc.agiCents, pack);
+  const beforeLimit = computeDeduction(input, inc.agiCents, pack, null);
   const seniorDeductionCents = computeSeniorDeduction(input, computeSeniorDeductionMagiCents(input, inc.agiCents), pack);
-  const taxableBeforeQbi = clampMinZero(inc.agiCents - ded.deductionAmountCents - seniorDeductionCents);
+  const taxableBeforeQbi = clampMinZero(inc.agiCents - beforeLimit.deductionAmountCents - seniorDeductionCents);
   const netCapGain = Math.max(0, Math.min(inc.schedD.netLongTermCents, inc.schedD.combinedGainOrLossCents));
   const useIrsTaxTable = input.useIrsTaxTable ?? true;
   const qbiReductionCents = inc.seResult.deductibleHalfCents + inc.seHealthCents + inc.seRetirementCents;
@@ -169,7 +171,10 @@ function computeTaxAndCreditsStage(
     pack,
     roundToWholeDollars: useIrsTaxTable,
   });
-  const taxableIncomeCents = clampMinZero(taxableBeforeQbi - qbi.deductionCents);
+  // The 2026 Schedule A line 18 limit is applied after computing QBI.
+  const line13 = sumCents([seniorDeductionCents, qbi.deductionCents]);
+  const ded = beforeLimit.itemizedDetails ? computeDeduction(input, inc.agiCents, pack, line13) : beforeLimit;
+  const taxableIncomeCents = clampMinZero(inc.agiCents - ded.deductionAmountCents - line13);
   const regularAndLtcgTaxCents = computeRegularAndLtcgTax({
     taxableIncomeCents,
     qualifiedDividendsCents: inc.schedB.qualifiedDividendsCents,
@@ -178,20 +183,23 @@ function computeTaxAndCreditsStage(
     pack,
     useIrsTaxTable,
   });
-  const nii = inc.schedB.taxableInterestCents + inc.schedB.ordinaryDividendsCents +
-    clampMinZero(inc.schedD.deductibleOn1040Cents) + clampMinZero(inc.schedE.rentalNetCents);
-  const niitCents = computeNiit(inc.agiCents, nii, input.filingStatus, pack);
-  const additionalMedicareTaxCents = computeAdditionalMedicareTax(
-    inc.w2MedWages + inc.seResult.netSeEarningsCents,
-    input.filingStatus,
-    pack,
-  );
+  const niitCents = investmentTaxLines({
+    interest: inc.schedB.taxableInterestCents, dividends: inc.schedB.ordinaryDividendsCents,
+    scheduleC: inc.schedC.netProfitCents, scheduleE: inc.schedE.totalScheduleECents,
+    scheduleF: inc.schedF.netFarmProfitCents, activeCorrection: activeBusinessCorrection(input),
+    capital: inc.schedD.deductibleOn1040Cents, ordinarySales: input.form4797OrdinaryGainLossCents ?? 0,
+    agi: inc.agiCents, status: input.filingStatus, adjustments: input.investmentAdjustments,
+  }, pack)['17'];
+  const form8959 = computeForm8959(input.w2s ?? [], inc.seResult.netSeEarningsCents, input.filingStatus, pack);
+  const additionalMedicareTaxCents = form8959.total;
   const amtCents = computeForm1040AmtCents(input, taxableIncomeCents, regularAndLtcgTaxCents, ded);
-  const schedule2OtherTaxesCents = inc.seResult.totalSeTaxCents + niitCents + additionalMedicareTaxCents + amtCents;
-  const totalTaxBeforeCreditsCents = regularAndLtcgTaxCents + schedule2OtherTaxesCents;
-  const credits = computeCreditsStage({ input, pack, inc, totalTaxBeforeCreditsCents, nii });
+  // Part I enters line 18 before nonrefundable credits. Part II enters at line 23 after credits.
+  const line18Cents = regularAndLtcgTaxCents + amtCents;
+  const schedule2OtherTaxesCents = inc.seResult.totalSeTaxCents + niitCents + additionalMedicareTaxCents;
+  const totalTaxBeforeCreditsCents = line18Cents + schedule2OtherTaxesCents;
+  const credits = computeCreditsStage({ input, pack, inc, line18Cents });
   return {
-    ded, seniorDeductionCents, qbi, taxableIncomeCents, regularAndLtcgTaxCents, niitCents, additionalMedicareTaxCents,
+    ded, seniorDeductionCents, qbi, taxableIncomeCents, regularAndLtcgTaxCents, niitCents, additionalMedicareTaxCents, form8959,
     amtCents, schedule2OtherTaxesCents, totalTaxBeforeCreditsCents, ...credits,
   };
 }
@@ -200,17 +208,16 @@ function computeCreditsStage(p: {
   readonly input: Form1040Input;
   readonly pack: FederalTaxPack;
   readonly inc: ReturnType<typeof computeIncomeStage>;
-  readonly totalTaxBeforeCreditsCents: Cents;
-  readonly nii: Cents;
+  readonly line18Cents: Cents;
 }) {
-  const { input, pack, inc, totalTaxBeforeCreditsCents, nii } = p;
-  const earnedIncome = inc.wagesCents + clampMinZero(inc.schedC.netProfitCents + inc.schedE.k1SeEarningsCents - inc.seResult.deductibleHalfCents);
+  const { input, pack, inc, line18Cents } = p;
+  const earnedIncome = inc.wagesCents + clampMinZero(inc.schedC.netProfitCents + inc.schedE.k1SeEarningsCents + inc.schedF.netFarmProfitCents - inc.seResult.deductibleHalfCents);
   const dependents = input.dependents ?? [];
   const ctc = computeCtcAndActc({
     dependents, agiCents: inc.agiCents, earnedIncomeCents: earnedIncome,
-    taxBeforeCreditsCents: totalTaxBeforeCreditsCents, filingStatus: input.filingStatus, pack,
+    taxBeforeCreditsCents: line18Cents, filingStatus: input.filingStatus, pack,
   });
-  const taxAfterCtc = clampMinZero(totalTaxBeforeCreditsCents - ctc.nonrefundableCents);
+  const taxAfterCtc = clampMinZero(line18Cents - ctc.nonrefundableCents);
   const foreignTaxCreditCents = computeForeignTaxCredit({
     explicitCreditCents: input.foreignTaxCreditCents,
     form1099DivForeignTaxPaidCents: inc.schedB.foreignTaxPaidCents,
@@ -221,9 +228,12 @@ function computeCreditsStage(p: {
     contributionsCents: input.retirementSaverContributionsCents ?? 0, agiCents: inc.agiCents,
     filingStatus: input.filingStatus, taxRemainingCents: clampMinZero(taxAfterCtc - foreignTaxCreditCents), pack,
   });
-  const eitcCents = computeEitc({
+  const eitcCents = pendingDependentCredits(input) ? 0 : computeEitc({
     dependents, earnedIncomeCents: earnedIncome, agiCents: inc.agiCents,
-    investmentIncomeCents: nii + inc.schedB.taxExemptInterestCents, filingStatus: input.filingStatus, pack,
+    // The EIC investment-income worksheet separately floors losses.
+    investmentIncomeCents: sumCents([inc.schedB.taxableInterestCents, inc.schedB.ordinaryDividendsCents,
+      inc.schedB.taxExemptInterestCents, clampMinZero(inc.schedD.deductibleOn1040Cents), clampMinZero(inc.schedE.rentalNetCents)]),
+    filingStatus: input.filingStatus, pack,
   });
   return { ctc, foreignTaxCreditCents, saversCreditCents, eitcCents };
 }
@@ -231,6 +241,7 @@ function computeCreditsStage(p: {
 function capitalAndPassiveResultFields(inc: ReturnType<typeof computeIncomeStage>): Pick<
   Form1040Result,
   | 'form8582DisallowedLossCents'
+  | 'form8582'
   | 'form6781ShortTermCents'
   | 'form6781LongTermCents'
   | 'washSaleDisallowedCents'
@@ -239,7 +250,8 @@ function capitalAndPassiveResultFields(inc: ReturnType<typeof computeIncomeStage
   | 'marketDiscountInterestCents'
 > {
   return {
-    form8582DisallowedLossCents: inc.form8582 === null ? 0 : inc.form8582.disallowedPassiveLossCents,
+    form8582: inc.form8582,
+    form8582DisallowedLossCents: inc.form8582?.disallowedPassiveLossCents ?? 0,
     form6781ShortTermCents: inc.schedD.form6781 === null ? 0 : inc.schedD.form6781.shortTermCents,
     form6781LongTermCents: inc.schedD.form6781 === null ? 0 : inc.schedD.form6781.longTermCents,
     washSaleDisallowedCents: inc.schedD.washSaleDisallowedCents,
@@ -256,8 +268,9 @@ function assembleResult(
   tc: ReturnType<typeof computeTaxAndCreditsStage>,
 ): Omit<Form1040Result, 'trace' | 'diagnostics'> {
   const schedule3NonrefundableCreditsCents = tc.foreignTaxCreditCents + tc.saversCreditCents;
-  const totalTaxCents = clampMinZero(tc.totalTaxBeforeCreditsCents - tc.ctc.nonrefundableCents - schedule3NonrefundableCreditsCents);
-  const federalWithholdingCents = sumWithholding(input);
+  const line22 = clampMinZero(tc.regularAndLtcgTaxCents + tc.amtCents - tc.ctc.nonrefundableCents - schedule3NonrefundableCreditsCents);
+  const totalTaxCents = line22 + tc.schedule2OtherTaxesCents;
+  const federalWithholdingCents = sumCents([sumWithholding(input, inc.reviewed.reportedBox2Cents), tc.form8959.credit ?? 0]);
   const estimatedPaymentsCents = clampMinZero(input.estimatedTaxPaymentsCents ?? 0);
   const totalPaymentsCents = federalWithholdingCents + estimatedPaymentsCents + tc.ctc.refundableActcCents + tc.eitcCents;
   return {
@@ -271,11 +284,13 @@ function assembleResult(
     totalIncomeCents: inc.totalIncomeCents, deductibleHalfSeTaxCents: inc.seResult.deductibleHalfCents,
     schedule1AdjustmentsCents: inc.schedule1AdjustmentsCents, agiCents: inc.agiCents,
     standardDeductionCents: tc.ded.standardDeductionCents, itemizedDeductionCents: tc.ded.itemizedDeductionCents,
+    ...(tc.ded.itemizedDetails ? { itemizedDetails: tc.ded.itemizedDetails } : {}),
     deductionUsed: tc.ded.deductionUsed, deductionAmountCents: tc.ded.deductionAmountCents,
     seniorDeductionCents: tc.seniorDeductionCents,
     qbiDeductionCents: tc.qbi.deductionCents, taxableIncomeCents: tc.taxableIncomeCents,
     regularAndLtcgTaxCents: tc.regularAndLtcgTaxCents, selfEmploymentTaxCents: inc.seResult.totalSeTaxCents,
-    niitCents: tc.niitCents, additionalMedicareTaxCents: tc.additionalMedicareTaxCents, amtCents: tc.amtCents,
+    wageReview: { ...inc.seResult, ...withholdingReview(inc.reviewed, federalWithholdingCents, tc.form8959.credit === undefined) },
+    niitCents: tc.niitCents, additionalMedicareTaxCents: tc.additionalMedicareTaxCents, amtCents: tc.amtCents, form8959: tc.form8959,
     schedule2OtherTaxesCents: tc.schedule2OtherTaxesCents, totalTaxBeforeCreditsCents: tc.totalTaxBeforeCreditsCents,
     childTaxCreditNonrefundableCents: tc.ctc.nonrefundableCents, saversCreditCents: tc.saversCreditCents,
     foreignTaxCreditCents: tc.foreignTaxCreditCents,

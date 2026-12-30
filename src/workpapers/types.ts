@@ -6,6 +6,7 @@
 import type { Cents } from '../core/money.ts';
 import type { PreparerRole } from '../worksheets/types.ts';
 import type { ReturnFace } from './return-face.ts';
+import type { scheduleEDisplay } from './schedule-e-activity.ts';
 
 /** Left-to-right workpaper columns: PY | Auto-Flow | Override | Delta | Final. */
 export interface CrossFootColumns {
@@ -34,6 +35,8 @@ export interface SourceDocumentRef {
   readonly kind: SourceDocumentKind;
   readonly label: string;
   readonly pageHint: string;
+  /** Amount from this source for the selected line, before return-level adjustments. */
+  readonly contributionCents?: Cents;
 }
 
 /** Source document kinds the workstation can open. */
@@ -85,6 +88,7 @@ export type GovernmentFormId =
   | 'f1120sM1'
   | 'f1120sM2'
   | 'f1120sK1'
+  | 'f1125e'
   | 'f7203'
   | 'f1065'
   | 'f1065K'
@@ -106,8 +110,17 @@ export interface GovernmentFormBox {
   readonly drillDown: DrillDownTarget;
   readonly reviewBadge: boolean;
   readonly pyFlags: readonly PyVarianceFlag[];
-  /** True when the engine cannot fill this official line. */
+  /** No amount or workpaper is available for this official line. */
   readonly unsupported?: boolean;
+  /** Explanation shown next to a provisional amount or a pending entry. */
+  readonly provisionalReason?: string;
+  /** Supply a short next step when an otherwise supported field lacks evidence. */
+  readonly pending?: string;
+  /** Only supported inputs are included in this subtotal. */
+  readonly estimate?: true;
+  readonly priorEstimate?: true;
+  /** The instructions require a blank line for this return, even though the calculation is supported. */
+  readonly notApplicable?: true;
 }
 
 /** Prior-year variance flag shown beside a government-form box. */
@@ -119,7 +132,10 @@ export type WorkpaperRowStatus = 'active' | 'archived' | 'deleted';
 /** One Excel-like rollover workpaper row. */
 export interface WorkpaperRow {
   readonly rowId: string;
+  readonly sourceVersion?: number;
   readonly label: string;
+  /** Optional source date for a manually entered workpaper line. */
+  readonly entryDate?: string;
   readonly source: SourceDocumentRef | null;
   readonly columns: CrossFootColumns;
   readonly status: WorkpaperRowStatus;
@@ -129,6 +145,8 @@ export interface WorkpaperRow {
 /** Live glass-box workpaper for an aggregated or adjusted form line. */
 export interface GlassBoxWorkpaper {
   readonly workpaperId: string;
+  /** Reject edits made against an earlier source or review. */
+  readonly revision?: string;
   readonly formId: GovernmentFormId;
   readonly line: string;
   readonly title: string;
@@ -159,9 +177,11 @@ export interface WorkpaperAuditEvent {
   readonly eventId: string;
   readonly workpaperId: string;
   readonly rowId: string;
-  readonly action: 'add' | 'archive' | 'delete' | 'override';
+  readonly action: 'add' | 'archive' | 'delete' | 'override' | 'expired';
+  /** Bind an automatic row decision to its original evidence, never its display index alone. */
+  readonly sourceStamp?: string;
   readonly actor: string;
-  readonly seat: PreparerRole;
+  readonly seat: PreparerRole | 'system';
   readonly timestamp: string;
   readonly detail: string;
 }
@@ -275,6 +295,7 @@ export interface OilGasLosResult {
 
 /** Workstation snapshot served to the Government Form UI. */
 export interface GovernmentFormWorkstation {
+  readonly scheduleE?: ReturnType<typeof scheduleEDisplay>;
   readonly taxYear: number;
   readonly priorTaxYear: number;
   readonly forms: readonly GovernmentFormId[];

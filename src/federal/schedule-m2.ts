@@ -3,25 +3,26 @@
  * Other Adjustments Account (OAA), and Previously Taxed Income (PTI).
  * Distribution ordering follows IRC §1368.
  */
+import { positiveItems, negativeItems, nonnegative } from './separate-items.ts';
 import { clampMinZero, type Cents } from '../core/money.ts';
 import type { BusinessIncomeInput, ScheduleM2Result } from './business-types.ts';
 
 function separatelyStatedIncome(input: BusinessIncomeInput): Cents {
   const interest = input.separatelyStatedInterestCents ?? 0;
   const dividends = input.separatelyStatedDividendsCents ?? 0;
-  return clampMinZero(interest) + clampMinZero(dividends);
+  return clampMinZero(interest) + clampMinZero(dividends) + positiveItems(input);
 }
 
 function separatelyStatedLoss(input: BusinessIncomeInput): Cents {
   const interest = input.separatelyStatedInterestCents ?? 0;
   const dividends = input.separatelyStatedDividendsCents ?? 0;
-  return clampMinZero(-interest) + clampMinZero(-dividends);
+  return clampMinZero(-interest) + clampMinZero(-dividends) + negativeItems(input);
 }
 
 function taxExemptIncome(input: BusinessIncomeInput): Cents {
   const m2 = input.scheduleM2?.taxExemptIncomeCents;
   if (m2 !== undefined) return m2;
-  return input.separatelyStatedTaxExemptInterestCents ?? 0;
+  return (input.separatelyStatedTaxExemptInterestCents ?? 0) + (input.otherTaxExemptCents ?? 0);
 }
 
 interface AaaOps {
@@ -48,7 +49,7 @@ function computeAaaOps(input: BusinessIncomeInput, ordinaryBusinessIncomeCents: 
   const separatelyStatedIncomeCents = separatelyStatedIncome(input);
   const separatelyStatedLossCents = separatelyStatedLoss(input);
   const otherAdditionsCents = m2.otherAdditionsCents ?? 0;
-  const nondeductibleExpensesCents = input.nondeductibleExpensesCents ?? 0;
+  const nondeductibleExpensesCents = nonnegative(input.nondeductibleExpensesCents, 'Nondeductible expenses');
   const otherReductionsCents = m2.otherReductionsCents ?? 0;
   const aaaBeforeDistributionsCents =
     beginningAaaCents +
@@ -82,7 +83,8 @@ export function computeScheduleM2(
   ordinaryBusinessIncomeCents: Cents,
 ): ScheduleM2Result {
   const ops = computeAaaOps(input, ordinaryBusinessIncomeCents);
-  const ordered = orderDistributions(input, ops.aaaBeforeDistributionsCents);
+  // Distributions draw on AAA before the year's net negative adjustment.
+  const ordered = orderDistributions(input, Math.max(ops.beginningAaaCents, ops.aaaBeforeDistributionsCents));
   return {
     ...ops,
     distributionsFromAaaCents: ordered.distributionsFromAaaCents,
@@ -110,15 +112,16 @@ function orderDistributions(input: BusinessIncomeInput, aaaBeforeDistributionsCe
   readonly endingOaaCents: Cents;
   readonly accumulatedEarningsAndProfitsCents: Cents;
 } {
-  const totalDist = input.distributionsCents ?? 0;
+  const totalDist = nonnegative(input.distributionsCents, 'Distributions');
   const distributionsFromAaaCents = distributionsFromPositiveAccount(aaaBeforeDistributionsCents, totalDist);
   let remaining = totalDist - distributionsFromAaaCents;
-  const aep = m2Cents(input, 'accumulatedEarningsAndProfitsCents');
-  const dividendDistributionsCents = distributionsFromPositiveAccount(aep, remaining);
-  remaining -= dividendDistributionsCents;
+  // Default order, absent a special election. See Schedule M-2 in https://www.irs.gov/instructions/i1120s.
   const beginningPtiCents = m2Cents(input, 'beginningPtiCents');
   const distributionsFromPtiCents = distributionsFromPositiveAccount(beginningPtiCents, remaining);
   remaining -= distributionsFromPtiCents;
+  const aep = m2Cents(input, 'accumulatedEarningsAndProfitsCents');
+  const dividendDistributionsCents = distributionsFromPositiveAccount(aep, remaining);
+  remaining -= dividendDistributionsCents;
   const beginningOaaCents = m2Cents(input, 'beginningOaaCents');
   const taxExemptIncomeCents = taxExemptIncome(input);
   const taxExemptExpensesCents = m2Cents(input, 'taxExemptExpensesCents');

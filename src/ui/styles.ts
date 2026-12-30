@@ -3,6 +3,7 @@
  * Uses tabular-nums for all dollar, date, and count columns.
  */
 import { SOVEREIGN_DARK_TOKENS, SOVEREIGN_LIGHT_TOKENS } from './brand.ts';
+import { SCHEDULE_E_STYLES } from './schedule-e-client.ts';
 
 function themeVars(t: typeof SOVEREIGN_DARK_TOKENS | typeof SOVEREIGN_LIGHT_TOKENS): string {
   return [
@@ -178,7 +179,7 @@ body.govform-open .stats{display:none}
 .gov-shell{display:grid;grid-template-columns:220px minmax(0,1fr) minmax(280px,340px);gap:10px;align-items:start;min-height:720px}
 .gov-shell.gov-drawer-closed{grid-template-columns:220px minmax(0,1fr)}
 .gov-shell.gov-split{grid-template-columns:220px minmax(0,1fr) minmax(0,1fr)}
-@media(max-width:1100px){.gov-shell,.gov-shell.gov-drawer-closed,.gov-shell.gov-split{grid-template-columns:1fr}}
+@media(max-width:1100px){.gov-shell,.gov-shell.gov-drawer-closed,.gov-shell.gov-split{grid-template-columns:minmax(0,1fr);min-height:0;align-content:start}}
 .gov-nav{background:#14161c;border:1px solid #2c3140;border-radius:8px;padding:8px 6px;max-height:none;overflow:visible;position:sticky;top:8px}
 .gov-nav h2{margin:4px 8px 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9aa3b5}
 .gov-nav-group{margin:0 0 8px}
@@ -192,6 +193,8 @@ body.govform-open .stats{display:none}
 .irs-sheet{width:min(8.5in,100%);margin:0 auto 18px;background:#ffffff;color:#111111;font-family:Arial,"Helvetica Neue",Helvetica,sans-serif;border:1px solid #111111;box-shadow:0 10px 28px rgba(0,0,0,.45);padding:0.32in 0.34in 0.28in;position:relative}
 .irs-sheet,.irs-sheet *{box-sizing:border-box}
 .irs-rule{border:none;border-top:2px solid #111;margin:0 0 4px}
+.irs-sheet th,.irs-sheet label,.irs-sheet .wp-grid th{color:#273345}
+.irs-sheet th{text-transform:none;letter-spacing:normal}
 .irs-rule-thin{border:none;border-top:1px solid #111;margin:4px 0}
 .irs-mast{display:grid;grid-template-columns:118px minmax(0,1fr) 168px;gap:8px;align-items:start;padding-bottom:4px;border-bottom:2px solid #111}
 .irs-form-kicker{font-size:11px;font-weight:700}
@@ -222,6 +225,7 @@ body.govform-open .stats{display:none}
 .irs-py{background:#eef4ff;color:#1d4ed8}
 .irs-sheet.gov-nopy .irs-py{display:none}
 .irs-amt.override{background:#fff4d6}
+.irs-line .irs-amt,.irs-line .irs-py{white-space:normal;overflow-wrap:anywhere;align-self:stretch}
 .irs-line:hover .irs-amt{outline:1px solid #1d4ed8}
 .irs-foot{display:flex;justify-content:space-between;gap:8px;font-size:8px;margin-top:8px;border-top:1px solid #111;padding-top:3px}
 .irs-page-break{margin:10px auto;width:min(8.5in,100%);text-align:center;color:#d1d5db;font-size:11px;letter-spacing:.08em}
@@ -245,9 +249,37 @@ body.govform-open .stats{display:none}
 .gov-nav-expand,.gov-nav-toggle{display:none}
 @media(max-width:1100px){.gov-nav{position:relative;top:auto;max-height:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;position:relative}.gov-nav h2,.gov-nav-label{display:none}.gov-nav-group{display:contents}.gov-nav-item{width:auto;padding:4px 8px}.gov-nav-toggle{order:-1;display:inline-flex;align-items:center;margin-left:0;margin-right:8px;padding:4px 10px;border:1px solid #3b4d68;border-radius:6px;color:#e5edf8;font-size:12px;cursor:pointer}.gov-nav-expand{display:block;position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.gov-nav-expand:focus-visible+.gov-nav-toggle{outline:2px solid #8ab4f8}.gov-nav:not(:has(.gov-nav-expand:checked)) .gov-nav-item:not(.active){display:none}.gov-drawer{position:static;top:auto}}
 .gov-form-paper{background:#ffffff;color:#111111}
-.gov-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:none;overflow:visible;background:#2b2d33;padding:12px;border-radius:8px}
+.gov-shell.gov-comparing{display:none}
+.gf-periods:not(:empty){padding:6px;background:#fff;color:#1e3a8a;font-size:12px;line-height:1.4}
+.gov-drawer .sum-row strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+.gov-compare{max-width:100%;overflow-x:auto;background:var(--bg-surface);color:var(--ink-primary);padding:10px;border-radius:8px}
+.gov-compare table{width:100%;border-collapse:collapse;font-size:13px}
+.gov-compare caption{font-weight:700;text-align:left;padding:8px 0}
+.gov-compare td,.gov-compare th{padding:6px;border-bottom:1px solid var(--border);text-align:left}
+.gov-compare .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.gov-compare th[scope="row"]{white-space:nowrap}
+.gov-compare td.gf-prior{background:#eff6ff;color:#1e40af}
+.gov-compare .gf-zero,.irs-line .gf-zero-line:after{display:block;padding:1px 4px;background:#fff3c8;color:#713f12;font-size:10px;font-weight:600}
+.irs-line .gf-zero-line:after{content:"Dropped to zero"}
+.gov-compare p{color:var(--ink-secondary)}
+.gov-drawer{overflow-x:auto}
+.gov-drawer,.gov-drawer .mono,.gov-drawer .rw-review,.gov-drawer label,.gov-drawer .wp-grid th{color:#e2e8f0}
+[data-theme="light"] .btn-accent{color:white}
+[data-theme="light"] .sov-license-billing{color:#25344a;border-color:#94a3b8}
+[data-theme="light"] .sov-license-billing p{color:#334155}
+[data-theme="light"] .sov-license-billing a,[data-theme="light"] .sov-license-billing a:visited{color:#174782 !important}
 .wp-grid,.f1116-table,#gf-los table,#gf-1116 table{width:100%;border-collapse:collapse;font-size:12px}
 .wp-grid th,.wp-grid td{border:1px solid var(--border);padding:5px 6px}
+.gf-review-table{overflow:auto;max-width:100%}
+.gf-work-editor{margin-top:10px;display:grid;gap:8px;min-width:0}
+.gf-work-editor label{display:grid;gap:4px;min-width:0}
+.gf-work-editor input,.gf-work-editor select{box-sizing:border-box;width:100%;min-width:0}
+.gf-work-editor .form-grid{grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
+.gf-work-editor #gf-row-status{margin:0;color:#f8d577}
+.gf-row-choice{white-space:normal;text-align:left;overflow-wrap:anywhere}
+.gf-row-choice[aria-pressed=true]{outline:2px solid #92c5ff}
+.wp-grid tr[data-status=prior]{color:#b4d5fc}
+.wp-grid tr[data-status=deleted] td,.wp-grid tr[data-status=archived] td{color:#c1c5d2}
 .wp-grid .muted{color:var(--ink-muted);font-style:italic}
 .wp-grid .ovr-blank{color:var(--ink-muted);background:transparent}
 .wp-grid .ovr-set{background:var(--amber-soft);color:var(--amber);font-weight:700}
@@ -257,8 +289,14 @@ body.govform-open .stats{display:none}
 .map-token.mapped{border-color:var(--accent);color:var(--accent)}
 .support-sheet{background:#fff;color:#111;padding:16px;border:1px solid #111;width:min(8.5in,100%);margin:0 auto}
 .support-sheet .rw-help,.support-sheet p{color:#1f2937;font-size:13px;line-height:1.45}
+.support-sheet label,.support-sheet .mono{color:#344054}
+.support-sheet .form-grid{align-items:end}
+.support-sheet .field{min-width:0}
+.support-sheet input[type="file"],.support-sheet select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.support-sheet input[inputmode="decimal"]{text-align:right;font-variant-numeric:tabular-nums}
 .support-sheet h3{margin:0 0 6px;font-size:14px}
 .rw-group{border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin:10px 0;background:#f8fafc}
+.support-sheet .rw-error[data-saved]{color:#08603d}
 .rw-error{color:#9f1239;font-weight:700;margin-top:6px;min-height:1em}
 .irs-amt.unsupported,.irs-py.unsupported{background:#f3f4f6;color:#6b7280;font-weight:600;font-size:9px}
 .irs-l-head,.irs-l-line{display:grid;grid-template-columns:2.1rem minmax(0,1fr) 7.2rem 7.2rem;gap:4px;align-items:end}
@@ -267,6 +305,21 @@ body.govform-open .stats{display:none}
 .irs-boy-eoy .irs-py{display:block !important}
 .irs-8949-head,.irs-8949-row{display:grid;grid-template-columns:1.4fr .8fr .8fr .9fr .9fr .5fr .8fr .9fr;gap:4px;font-size:10px;border-bottom:1px solid #ddd;padding:2px 0}
 .irs-8949-head{font-weight:800}
+.irs-sales summary{cursor:pointer;padding:8px 0;border-bottom:1px solid #cbd5e1;font-size:12px}
+.irs-sales summary strong{float:right;font-variant-numeric:tabular-nums}
+.irs-8949-row,.irs-8949-head{grid-template-columns:minmax(46px,1fr) 53px 53px 72px 72px 25px 64px 72px;gap:3px}
+.irs-8949-row span:first-child,.irs-8949-head span{overflow-wrap:anywhere}
+.irs-8949-row span:nth-child(n+2),.rw-questions strong,.sum-row strong,#cr-tieout-table td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.irs-8949-head span:nth-child(n+4){text-align:right}
+.rw-questions{color:#40280a;background:#fffbeb;border-left:3px solid #d97706;padding:10px;margin:10px 0}
+.rw-questions h3,.rw-questions p,.rw-questions strong,.rw-questions span,.support-sheet .sum-row{color:inherit}
+#cr-review-opening:not(:empty),#gf-opening-warning:not(:empty),#cr-opening-warning:not(:empty){color:#40280a;background:#fffbeb;border-left:3px solid #d97706;padding:12px;margin:10px 0}
+#cr-review-opening button{margin:4px 8px 4px 0}
+#rw-batch-result{white-space:pre-line;overflow-wrap:anywhere}
+#rw-import-result th{color:#334155}
+#rw-import-result details,.irs-sales{overflow-x:auto}
+@media(max-width:800px){.irs-sheet{padding:14px 10px}.irs-8949-row,.irs-8949-head{font-size:9px}.gov-desk{padding:10px 4px}}
+
 .irs-8949-row span:nth-child(n+4){text-align:right;font-variant-numeric:tabular-nums}
 .sov-license-billing a{color:#9ec1ff !important}
 .f1116-recon{margin-top:12px;background:#fff;color:#111;border:1px solid #111;padding:10px}
@@ -274,5 +327,5 @@ body.govform-open .stats{display:none}
 
 /** Render the full stylesheet with Dark Obsidian default and Paper-Light toggle. */
 export function renderStylesheet(): string {
-  return `:root,[data-theme="dark"]{${themeVars(SOVEREIGN_DARK_TOKENS)}}[data-theme="light"]{${themeVars(SOVEREIGN_LIGHT_TOKENS)}}${LAYOUT_CSS}${GOVERNMENT_FORM_CSS}`;
+  return `:root,[data-theme="dark"]{${themeVars(SOVEREIGN_DARK_TOKENS)}}[data-theme="light"]{${themeVars(SOVEREIGN_LIGHT_TOKENS)}}${LAYOUT_CSS}${GOVERNMENT_FORM_CSS}${SCHEDULE_E_STYLES}`;
 }

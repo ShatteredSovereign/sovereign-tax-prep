@@ -22,6 +22,13 @@ const REGISTRY: ReadonlyMap<string, ProviderDescriptor> = new Map<string, Provid
   ['ollama-local', { id: 'ollama-local', recipientNames: ['Local Ollama (same machine)'], locality: 'local', offshorePossible: false }],
 ]);
 
+/** Fixed identifiers for offline checks. No socket or provider account is used. */
+export const REVIEW_HOSTS: ReadonlyMap<string, string> = new Map([
+  ['openai', 'api.openai.com'], ['anthropic', 'api.anthropic.com'], ['xai', 'api.x.ai'],
+  ['gemini', 'generativelanguage.googleapis.com'], ['openrouter', 'openrouter.ai'],
+  ['ollama-local', '127.0.0.1'], ['deterministic', '127.0.0.1'], ['named-recipient', 'paper'],
+]);
+
 /** Look up a provider descriptor; undefined for unknown ids. */
 export function lookupProvider(id: unknown): ProviderDescriptor | undefined {
   return typeof id === 'string' ? REGISTRY.get(id) : undefined;

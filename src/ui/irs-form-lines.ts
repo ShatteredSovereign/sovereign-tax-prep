@@ -36,7 +36,31 @@ export const FORM_1120S_M1_LINES: readonly IrsCatalogLine[] = catalogFromText('1
 /** Form 1120-S Schedule M-2. */
 export const FORM_1120S_M2_LINES: readonly IrsCatalogLine[] = catalogFromText('1|Balance at beginning of tax year\n2|Ordinary income from page 1, line 22\n3|Other additions\n4|Loss from page 1, line 22\n5|Other reductions\n6|Combine lines 1 through 5\n7|Distributions\n8|Balance at end of tax year. Subtract line 7 from line 6');
 
+/** Each account uses the printed M-2 rows that can have amounts in that column. */
+export const M2_ACCOUNTS = [
+  ['', '(a) AAA', '12345678'],
+  ['b', '(b) PTI', '1678'],
+  ['c', '(c) AE&P', '1678'],
+  ['d', '(d) OAA', '135678'],
+] as const;
+
+/** Preserve existing AAA line IDs while identifying the other accounts by column. */
+export const M2_ACCOUNT_LINES: readonly IrsCatalogLine[] = FORM_1120S_M2_LINES.flatMap(([line, label]) =>
+  M2_ACCOUNTS.filter(([, , rows]) => rows.includes(line)).map(([suffix, title]): IrsCatalogLine =>
+    [line + suffix, title + ' · ' + label]));
+
+/** The officer list is shown separately from these Form 1125-E amounts. */
+export const FORM_1125E_LINES: readonly IrsCatalogLine[] = [
+  ['2', 'Total compensation of officers'],
+  ['3', 'Compensation claimed on Form 1125-A or elsewhere on the return'],
+  ['4', 'Subtract line 3 from line 2. Compensation for Form 1120-S line 7'],
+];
+
 /** Schedule K-1 (Form 1120-S) boxes used on the shareholder statement. */
 const FORM_1120S_K1_LINES_A: readonly IrsCatalogLine[] = catalogFromText('1|Ordinary business income (loss)\n2|Net rental real estate income (loss)\n3|Other net rental income (loss)\n4|Interest income\n5a|Ordinary dividends\n5b|Qualified dividends\n6|Royalties\n7|Net short-term capital gain (loss)\n8a|Net long-term capital gain (loss)\n8b|Collectibles (28%) gain (loss)');
-const FORM_1120S_K1_LINES_B: readonly IrsCatalogLine[] = catalogFromText('8c|Unrecaptured section 1250 gain\n9|Net section 1231 gain (loss)\n10|Other income (loss)\n11|Section 179 deduction\n12|Other deductions\n13|Credits\n14|Schedule K-3 attached / international items\n15|Alternative minimum tax (AMT) items\n16|Items affecting shareholder basis\n17|Other information');
-export const FORM_1120S_K1_LINES: readonly IrsCatalogLine[] = [...FORM_1120S_K1_LINES_A, ...FORM_1120S_K1_LINES_B];
+const FORM_1120S_K1_LINES_B: readonly IrsCatalogLine[] = catalogFromText('8c|Unrecaptured section 1250 gain\n9|Net section 1231 gain (loss)\n10|Other income (loss)\n11|Section 179 deduction\n12-cash|Cash contributions, review deduction code\n12-property|Noncash contributions at basis, review deduction code\n12H|Investment interest expense\n12J|Section 59(e)(2) expenditures\n12-other|Other deductions, review deduction code\n13|Credits\n14|Schedule K-3 attached / international items\n15|Alternative minimum tax (AMT) items\n16A|Tax-exempt interest income\n16B|Other tax-exempt income\n16C|Nondeductible expenses\n16D|Nondividend distributions\n16E|Shareholder loan repayments\n16F|Foreign taxes paid or accrued\n17|Other information');
+export const FORM_1120S_K1_LINES: readonly IrsCatalogLine[] = [
+  ['I-begin', 'Item I · Loans from shareholder, beginning principal'],
+  ['I-end', 'Item I · Loans from shareholder, ending principal'],
+  ...FORM_1120S_K1_LINES_A, ...FORM_1120S_K1_LINES_B,
+];

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { seedDeadlineTestWorkspace } from './workspace-fixtures.ts';
 import {
   SOVEREIGN_DARK_TOKENS,
   SOVEREIGN_LIGHT_TOKENS,
@@ -86,8 +87,10 @@ describe('Flagship Local Web UI, Loopback Security, Deadlines & 8879 E-Sign', ()
     assert.ok(emptyHtml.includes('No e-signature packets recorded yet.'));
   });
 
-  it('serves CSP security headers and live workspace, extension-draft, and 8879 preflight APIs', async () => {
+  it('serves CSP security headers and live workspace, extension-draft, and 8879 preflight APIs', async (context) => {
+    context.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-04-06T14:00:00Z') });
     const dir = mkdtempSync(join(tmpdir(), 'stax-flagship-'));
+    seedDeadlineTestWorkspace(dir);
     const started = await startLocalUiServer({ dataDir: dir, port: 0, host: '127.0.0.1' });
     try {
       assert.equal(started.host, '127.0.0.1');
@@ -105,8 +108,8 @@ describe('Flagship Local Web UI, Loopback Security, Deadlines & 8879 E-Sign', ()
       assert.ok(html.includes('Bayou Fabrication LLC'));
       assert.ok(html.includes('Catherine Dupuis'));
       assert.ok(html.includes('SHA-256 VERIFIED'));
-      assert.ok(html.includes('E-FILE PREFLIGHT: READY'));
-      assert.ok(html.includes('E-FILE PREFLIGHT: BLOCKED'));
+      assert.ok(html.includes('Filing authorization needs separate review.'));
+      assert.ok(!html.includes('E-FILE PREFLIGHT: READY'));
 
       // Live GET /api/workspace with filters
       const wsRes = await fetch(`${started.url}/api/workspace?asOf=2026-04-06&withinDays=14&signingPartnerId=partner-castille&reviewerId=rev-castille`);
@@ -123,7 +126,8 @@ describe('Flagship Local Web UI, Loopback Security, Deadlines & 8879 E-Sign', ()
       assert.equal(ws.buckets.later.length, 2);
       assert.equal(ws.reviewQueue.length, 1);
       assert.equal(ws.esignPackets.length, 4);
-      assert.ok(ws.esignPackets.some((p) => p.status === 'signed' && p.preflight.ready));
+      assert.ok(ws.esignPackets.some((p) => p.status === 'signed' && !p.preflight.ready));
+      assert.doesNotMatch(JSON.stringify(ws.esignPackets), /eroPin|SelfSelectPin|certificates|documentText|deviceNote/);
       assert.ok(ws.esignPackets.some((p) => p.status === 'awaiting' && !p.preflight.ready));
       assert.ok(ws.esignPackets.some((p) => p.status === 'expired'));
       assert.ok(ws.esignPackets.some((p) => p.status === 'revoked'));
@@ -159,6 +163,9 @@ describe('Flagship Local Web UI, Loopback Security, Deadlines & 8879 E-Sign', ()
           estimatedTaxLiabilityDollars: 20_000,
           paymentsToDateDollars: 15_000,
           includeLouisiana: true,
+          louisianaReturnType: 'IT-540',
+          louisianaEstimatedTaxLiabilityDollars: '305.91',
+          louisianaPaymentsToDateDollars: '280.72',
         }),
       });
       assert.equal(extRes.status, 200);
@@ -170,6 +177,7 @@ describe('Flagship Local Web UI, Loopback Security, Deadlines & 8879 E-Sign', ()
       assert.equal(extJson.drafts[0]?.balanceDueWithExtensionCents, dollars(5_000));
       assert.ok(extJson.drafts[0]?.notices.some((n) => n.includes('NOT an extension of time to pay')));
       assert.equal(extJson.drafts[1]?.form, 'R-2868');
+      assert.equal(extJson.drafts[1]?.balanceDueWithExtensionCents, 2519);
 
       // POST /api/deadlines/extension-draft (Form 7004 for 1120S)
       const ext7004 = await fetch(`${started.url}/api/deadlines/extension-draft`, {
@@ -191,6 +199,7 @@ describe('Flagship Local Web UI, Loopback Security, Deadlines & 8879 E-Sign', ()
         packets: { packet: unknown }[];
       };
       assert.equal(pktList.packets.length, 4);
+      assert.doesNotMatch(JSON.stringify(pktList), /eroPin|SelfSelectPin|certificates|documentText|deviceNote/);
 
       const blockedPre = await fetch(`${started.url}/api/esign/preflight`, {
         method: 'POST',
@@ -206,20 +215,21 @@ describe('Flagship Local Web UI, Loopback Security, Deadlines & 8879 E-Sign', ()
           packetId: 'PKT-LIVE-1',
           documentKind: 'form_8879',
           documentBytes: docText,
-          signers: [{ role: 'taxpayer', name: 'Tyler Tolbert' }],
+          signers: [{ role: 'taxpayer', name: 'Example Signer' }],
           pins: { eroPin: '72001' },
           createdAt: '2026-04-01T10:00:00Z',
           expiresAt: '2026-04-20T23:59:59Z',
         }),
         {
           role: 'taxpayer',
-          signerName: 'Tyler Tolbert',
+          signerName: 'Example Signer',
           esignConsent: true,
           identityMethod: 'in_person',
           signedAt: '2026-04-02T10:00:00Z',
         },
       );
-      const okPre = await fetch(`${started.url}/api/esign/preflight`, {
+      // Even a valid v1 object supplied in the request does not prove a saved return's filing authorization.
+      const unbound = await fetch(`${started.url}/api/esign/preflight`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -230,8 +240,8 @@ describe('Flagship Local Web UI, Loopback Security, Deadlines & 8879 E-Sign', ()
           now: '2026-04-06T12:00:00Z',
         }),
       });
-      assert.equal(okPre.status, 200);
-      assert.equal(((await okPre.json()) as { ready: boolean }).ready, true);
+      assert.equal(unbound.status, 200);
+      assert.equal(((await unbound.json()) as { ready: boolean }).ready, false);
     } finally {
       await started.close();
       rmSync(dir, { recursive: true, force: true });
@@ -296,7 +306,7 @@ describe('Flagship Local Web UI, Loopback Security, Deadlines & 8879 E-Sign', ()
     }
   });
 
-  it('handles default workspace queries, minimal engagement creation, and corrupt workspace files cleanly over HTTP', async () => {
+  it('handles default workspace queries, incomplete engagements, and corrupt workspace files cleanly over HTTP', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'stax-edge-'));
     const started = await startLocalUiServer({ dataDir: dir, port: 0 });
     try {
@@ -315,8 +325,9 @@ describe('Flagship Local Web UI, Loopback Security, Deadlines & 8879 E-Sign', ()
           clientName: 'Minimal Client',
         }),
       });
-      assert.equal(addMinimal.status, 201);
+      assert.equal(addMinimal.status, 400);
       await addMinimal.json();
+      assert.equal(loadEngagements(dir).length, 0);
       writeFileSync(join(dir, 'deadlines.json'), '{"corrupt":true}');
       const badRoot = await fetch(`${started.url}/`);
       assert.equal(badRoot.status, 400);

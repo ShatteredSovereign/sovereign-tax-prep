@@ -64,7 +64,9 @@ function assertW2(w2: W2Input, idx: number): void {
   assertNonNegativeCents(w2.wagesCents, `${p}.wagesCents`);
   assertNonNegativeCents(w2.federalWithheldCents, `${p}.federalWithheldCents`);
   assertNonNegativeCents(w2.socialSecurityWagesCents, `${p}.socialSecurityWagesCents`);
+  assertOptionalNonNegativeCents(w2.socialSecurityTipsCents, `${p}.socialSecurityTipsCents`);
   assertNonNegativeCents(w2.medicareWagesCents, `${p}.medicareWagesCents`);
+  assertOptionalNonNegativeCents(w2.medicareWithheldCents, `${p}.medicareWithheldCents`);
   assertOptionalNonNegativeCents(w2.stateWagesCents, `${p}.stateWagesCents`);
   assertOptionalNonNegativeCents(w2.stateWithheldCents, `${p}.stateWithheldCents`);
   if (w2.stateCode !== undefined) assertUsStateCode(w2.stateCode, `${p}.stateCode`);
@@ -97,6 +99,7 @@ function assertForm1040Header(input: unknown): asserts input is Form1040Input {
 
 function assertPaymentFields(input: Form1040Input): void {
   assertOptionalNonNegativeCents(input.estimatedTaxPaymentsCents, 'estimatedTaxPaymentsCents');
+  assertOptionalNonNegativeCents(input.form4797LongTermGainCents, 'form4797LongTermGainCents');
   assertOptionalNonNegativeCents(input.stateWithheldCents, 'stateWithheldCents');
   assertOptionalNonNegativeCents(input.stateEstimatedPaymentsCents, 'stateEstimatedPaymentsCents');
   assertOptionalNonNegativeCents(input.selfEmployedHealthInsuranceCents, 'selfEmployedHealthInsuranceCents');

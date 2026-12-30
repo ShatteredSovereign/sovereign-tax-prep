@@ -43,6 +43,12 @@ export interface Consent7216Record {
   readonly documentId: string;
   readonly templateVersion: string;
   readonly displayedTextSha256: string;
+  /** Independently regenerated document, separate from the presented copy. */
+  readonly expectedTextSha256?: string;
+  /** Each required signer must affirm the actual selections offered on the document. */
+  readonly selectionItemIds?: readonly string[];
+  /** For reviewed paper records, bind declared information and purpose to the proposed recipient. */
+  readonly reviewScope?: string;
   readonly mandatoryVariant: MandatoryVariant;
   readonly medium: 'paper' | 'electronic';
   readonly signers: readonly ConsentSigner[];

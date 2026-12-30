@@ -75,7 +75,7 @@ export function coreRoutes(deps: CoreRouteDeps): readonly (readonly [string, Rou
       const record = recordTermsAcceptance(dataDir, {
         acceptedBy: readStr(body, 'acceptedBy'),
         firmOrOrganization: readStr(body, 'firmOrOrganization'),
-        accepted: Boolean(body['accepted']),
+        accepted: body['accepted'] === true,
       });
       deps.sendJson(res, HTTP_OK, record);
     }],

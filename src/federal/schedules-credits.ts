@@ -6,7 +6,8 @@
  * - Earned Income Tax Credit (EITC)
  * - Retirement Savings Contributions Credit (Form 8880 Saver's Credit)
  */
-import { applyRateBps, clampMinZero, dollars, type Cents } from '../core/money.ts';
+import { applyRateBps, clampMinZero, dollars, sumCents, type Cents } from '../core/money.ts';
+import { computeScheduleA, enteredDeductions, type ScheduleADetails } from './schedule-a.ts';
 import type { FederalTaxPack, TaxYear } from '../tax-packs/types.ts';
 import type { DependentInput, Form1040Input } from './types.ts';
 const CTC_QUALIFYING_AGE_LIMIT = 17;
@@ -18,13 +19,13 @@ const SAVERS_MAX_SINGLE_DOLLARS = 2_000;
 const SAVERS_RATE_50_BPS = 5000;
 const SAVERS_RATE_20_BPS = 2000;
 const SAVERS_RATE_10_BPS = 1000;
-const MEDICAL_AGI_FLOOR_BPS = 750;
 
 
 /** Type `DeductionResult`. */
 export interface DeductionResult {
   readonly standardDeductionCents: Cents;
   readonly itemizedDeductionCents: Cents;
+  readonly itemizedDetails?: ScheduleADetails;
   readonly deductionUsed: 'standard' | 'itemized';
   readonly deductionAmountCents: Cents;
 }
@@ -46,22 +47,25 @@ function countAgeBlindBoxes(input: Form1040Input): number {
   return count;
 }
 
-/** Operation `computeDeduction`. */
-export function computeDeduction(input: Form1040Input, agiCents: Cents, pack: FederalTaxPack): DeductionResult {
+/** Compare standard and itemized amounts. A null line 13 defers the 2026 limit until after QBI. */
+export function computeDeduction(input: Form1040Input, agiCents: Cents, pack: FederalTaxPack, line13Cents: Cents | null = 0): DeductionResult {
   const baseStd = pack.standardDeduction[input.filingStatus];
   const isMarried = input.filingStatus === 'mfj' || input.filingStatus === 'mfs' || input.filingStatus === 'qss';
   const addPerBox = isMarried ? pack.additionalStdDedMarriedCents : pack.additionalStdDedUnmarriedCents;
   const standardDeductionCents = baseStd + countAgeBlindBoxes(input) * addPerBox;
 
-  const a = input.scheduleA;
+  const a = enteredDeductions(input.scheduleA);
   if (!a) {
     return { standardDeductionCents, itemizedDeductionCents: 0, deductionUsed: 'standard', deductionAmountCents: standardDeductionCents };
   }
-  const itemizedDeductionCents = computeItemizedTotal(a, agiCents, input.filingStatus, pack);
+  const itemizedDetails = computeScheduleA(a, {
+    agiCents, magiCents: computeSeniorDeductionMagiCents(input, agiCents), status: input.filingStatus, pack, line13Cents,
+  });
+  const itemizedDeductionCents = itemizedDetails.totalCents;
   const useItemized = itemizedDeductionCents > standardDeductionCents;
   return {
     standardDeductionCents,
-    itemizedDeductionCents,
+    itemizedDeductionCents, itemizedDetails,
     deductionUsed: useItemized ? 'itemized' : 'standard',
     deductionAmountCents: useItemized ? itemizedDeductionCents : standardDeductionCents,
   };
@@ -114,10 +118,8 @@ function phasedSeniorAmountPerPerson(magiCents: Cents, filingStatus: Form1040Inp
  * Omitted exclusion fields default to $0 so existing AGI-only returns stay unchanged.
  */
 export function computeSeniorDeductionMagiCents(input: Form1040Input, agiCents: Cents): Cents {
-  return agiCents
-    + clampMinZero(input.foreignEarnedIncomeExclusionCents ?? 0)
-    + clampMinZero(input.section931ExclusionCents ?? 0)
-    + clampMinZero(input.section933ExclusionCents ?? 0);
+  return sumCents([agiCents, clampMinZero(input.foreignEarnedIncomeExclusionCents ?? 0),
+    clampMinZero(input.section931ExclusionCents ?? 0), clampMinZero(input.section933ExclusionCents ?? 0)]);
 }
 
 /**
@@ -196,11 +198,4 @@ export function computeSaversCredit(params: {
   else if (params.agiCents <= tier.rate20MaxCents) rateBps = SAVERS_RATE_20_BPS;
   else if (params.agiCents <= tier.rate10MaxCents) rateBps = SAVERS_RATE_10_BPS;
   return Math.min(params.taxRemainingCents, applyRateBps(eligible, rateBps));
-}
-
-function computeItemizedTotal(a: NonNullable<Form1040Input['scheduleA']>, agiCents: Cents, status: Form1040Input['filingStatus'], pack: FederalTaxPack): Cents {
-  const medDed = clampMinZero((a.medicalExpensesCents ?? 0) - applyRateBps(clampMinZero(agiCents), MEDICAL_AGI_FLOOR_BPS));
-  const saltCap = status === 'mfs' ? pack.saltCapMfsCents : pack.saltCapDefaultCents;
-  const saltDed = Math.min(clampMinZero(a.stateAndLocalTaxesCents ?? 0), saltCap);
-  return medDed + saltDed + clampMinZero(a.mortgageInterestCents ?? 0) + clampMinZero(a.charitableContributionsCents ?? 0);
 }

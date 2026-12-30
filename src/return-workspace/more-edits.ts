@@ -1,10 +1,15 @@
 /**
  * Additional working-return edits: owners, Schedule L, 6781, 8582, staking, RSUs, opening lots.
  */
+import { saveOpeningLot } from './opening-lots.ts';
 import { parseDollarAmountToCents } from '../core/dollars-parse.ts';
-import { sanitizeText } from '../core/sanitizer.ts';
-import type { OwnerShareInput, ScheduleLColumnInput } from '../federal/business-types.ts';
-import { readFlag, readText } from './edits.ts';
+import { contractInput, investmentEntries, type InvestmentIncomeInput } from './investment-entries.ts';
+import { BALANCE_SHEET } from '../federal/schedule-l-lines.ts';
+import { computeScheduleLColumn } from '../federal/schedule-l.ts';
+import { fail } from '../core/errors.ts';
+import { saveOwner, type OwnerDollarInput } from './owner-fields.ts';
+import type { ScheduleLColumnInput } from '../federal/business-types.ts';
+import { readFlag, readSuspendedLoss, readText } from './edits.ts';
 import type { ReturnWorkspace, WorkspaceLot } from './types.ts';
 
 function stamp(workspace: ReturnWorkspace, detail: string): ReturnWorkspace {
@@ -14,133 +19,53 @@ function stamp(workspace: ReturnWorkspace, detail: string): ReturnWorkspace {
   };
 }
 
-function ownershipBps(raw: unknown): number {
-  const pct = Number(raw);
-  if (!Number.isFinite(pct) || pct < 0) return 0;
-  return Math.round(pct * 100);
-}
-
-/** Dollar and identity fields for a shareholder or partner. */
-export interface OwnerDollarInput {
-  readonly name?: unknown;
-  readonly tin?: unknown;
-  readonly ownershipPercent?: unknown;
-  readonly stockBasis?: unknown;
-  readonly debtBasis?: unknown;
-  readonly outsideBasis?: unknown;
-  readonly contributions?: unknown;
-  readonly distributions?: unknown;
-  readonly guaranteedPayments?: unknown;
-  readonly loanAdvances?: unknown;
-  readonly loanRepayments?: unknown;
-  readonly recourse?: unknown;
-  readonly nonrecourse?: unknown;
-  readonly qualifiedNonrecourse?: unknown;
-  readonly suspendedLoss?: unknown;
-}
-
-/** Add a shareholder or partner. */
+/** Save a new or edited shareholder or partner. */
 export function addOwner(workspace: ReturnWorkspace, input: OwnerDollarInput): ReturnWorkspace {
-  const owner: OwnerShareInput = {
-    name: sanitizeText(readText(input.name, 'Owner')),
-    tin: sanitizeText(readText(input.tin)),
-    ownershipBps: ownershipBps(input.ownershipPercent),
-    beginningStockBasisCents: parseDollarAmountToCents(input.stockBasis, 'stock basis'),
-    beginningDebtBasisCents: parseDollarAmountToCents(input.debtBasis, 'debt basis'),
-    beginningOutsideBasisCents: parseDollarAmountToCents(input.outsideBasis, 'outside basis'),
-    capitalContributionsCents: parseDollarAmountToCents(input.contributions, 'contributions'),
-    distributionsCents: parseDollarAmountToCents(input.distributions, 'distributions'),
-    guaranteedPaymentsCents: parseDollarAmountToCents(input.guaranteedPayments, 'guaranteed payments'),
-    shareholderLoanAdvancesCents: parseDollarAmountToCents(input.loanAdvances, 'loan advances'),
-    shareholderLoanRepaymentsCents: parseDollarAmountToCents(input.loanRepayments, 'loan repayments'),
-    recourseLiabilitiesShareCents: parseDollarAmountToCents(input.recourse, 'recourse liabilities'),
-    nonrecourseLiabilitiesShareCents: parseDollarAmountToCents(input.nonrecourse, 'nonrecourse liabilities'),
-    qualifiedNonrecourseLiabilitiesShareCents: parseDollarAmountToCents(input.qualifiedNonrecourse, 'qualified nonrecourse'),
-    priorYearSuspendedLossCents: parseDollarAmountToCents(input.suspendedLoss, 'suspended loss'),
-  };
-  return stamp({ ...workspace, business: { ...workspace.business, owners: [...workspace.business.owners, owner] } }, 'owner');
+  return stamp(saveOwner(workspace, input), 'owner');
 }
 
 /** Beginning or ending Schedule L amounts entered in dollars. */
-export interface ScheduleLDollarInput {
-  readonly cash?: unknown;
-  readonly receivables?: unknown;
-  readonly inventories?: unknown;
-  readonly otherCurrentAssets?: unknown;
-  readonly otherLiabilities?: unknown;
-  readonly loansToOwners?: unknown;
-  readonly buildings?: unknown;
-  readonly accumDep?: unknown;
-  readonly land?: unknown;
-  readonly otherAssets?: unknown;
-  readonly accountsPayable?: unknown;
-  readonly otherCurrentLiabilities?: unknown;
-  readonly loansFromOwners?: unknown;
-  readonly mortgages?: unknown;
-  readonly capitalStock?: unknown;
-  readonly apic?: unknown;
-  readonly retainedEarnings?: unknown;
-  readonly partnersCapital?: unknown;
+export type ScheduleLDollarInput = Readonly<Record<string, unknown>>;
+
+function balanceValue(input: ScheduleLDollarInput, name: string) {
+  const raw = name === 'partnersCapital' ? input[name] ?? input['retainedEarnings'] : input[name];
+  if (raw === null) fail('INVALID_INPUT', 'Enter a dollar amount on Schedule L.');
+  if (typeof raw !== 'string') return raw;
+  if (!raw.trim()) return;
+  if (!/\d/.test(raw)) fail('INVALID_INPUT', 'Enter a dollar amount on Schedule L.');
+  return raw;
 }
 
-function scheduleLFromDollars(input: ScheduleLDollarInput): ScheduleLColumnInput {
-  return {
-    cashCents: parseDollarAmountToCents(input.cash, 'cash'),
-    tradeNotesReceivableCents: parseDollarAmountToCents(input.receivables, 'receivables'),
-    inventoriesCents: parseDollarAmountToCents(input.inventories, 'inventories'),
-    otherCurrentAssetsCents: parseDollarAmountToCents(input.otherCurrentAssets, 'other current assets'),
-    otherLiabilitiesCents: parseDollarAmountToCents(input.otherLiabilities, 'other liabilities'),
-    loansToOwnersCents: parseDollarAmountToCents(input.loansToOwners, 'loans to owners'),
-    buildingsAndDepreciableAssetsCents: parseDollarAmountToCents(input.buildings, 'buildings'),
-    accumulatedDepreciationCents: parseDollarAmountToCents(input.accumDep, 'accumulated depreciation'),
-    landCents: parseDollarAmountToCents(input.land, 'land'),
-    otherAssetsCents: parseDollarAmountToCents(input.otherAssets, 'other assets'),
-    accountsPayableCents: parseDollarAmountToCents(input.accountsPayable, 'accounts payable'),
-    otherCurrentLiabilitiesCents: parseDollarAmountToCents(input.otherCurrentLiabilities, 'other current liabilities'),
-    loansFromOwnersCents: parseDollarAmountToCents(input.loansFromOwners, 'loans from owners'),
-    mortgagesNotesBondsCents: parseDollarAmountToCents(input.mortgages, 'mortgages'),
-    capitalStockCents: parseDollarAmountToCents(input.capitalStock, 'capital stock'),
-    additionalPaidInCapitalCents: parseDollarAmountToCents(input.apic, 'APIC'),
-    retainedEarningsCents: parseDollarAmountToCents(input.retainedEarnings, 'retained earnings'),
-    partnersCapitalCents: parseDollarAmountToCents(input.partnersCapital, 'partners capital'),
-  };
-}
-
-function cents(value: number | undefined): number {
-  return value ?? 0;
-}
-
-function withScheduleLTotals(col: ScheduleLColumnInput, partnership: boolean): ScheduleLColumnInput {
-  const assets = cents(col.cashCents) + cents(col.tradeNotesReceivableCents) + cents(col.inventoriesCents)
-    + cents(col.otherCurrentAssetsCents) + cents(col.loansToOwnersCents)
-    + cents(col.buildingsAndDepreciableAssetsCents) - cents(col.accumulatedDepreciationCents)
-    + cents(col.landCents) + cents(col.otherAssetsCents);
-  const equity = partnership
-    ? cents(col.partnersCapitalCents)
-    : cents(col.capitalStockCents) + cents(col.additionalPaidInCapitalCents) + cents(col.retainedEarningsCents);
-  const liabilities = cents(col.accountsPayableCents) + cents(col.otherCurrentLiabilitiesCents)
-    + cents(col.loansFromOwnersCents) + cents(col.mortgagesNotesBondsCents) + cents(col.otherLiabilitiesCents);
-  return { ...col, totalAssetsCents: assets, totalLiabilitiesAndEquityCents: liabilities + equity };
+/** Store entered lines only. The federal calculation derives both totals from the details. */
+function scheduleLFromDollars(input: ScheduleLDollarInput, partnership: boolean): ScheduleLColumnInput {
+  const values: Partial<Record<keyof ScheduleLColumnInput, number>> = {};
+  for (const [corporate, partner, key, name] of BALANCE_SHEET) {
+    const line = partnership ? partner : corporate;
+    if (!line) continue;
+    const value = balanceValue(input, name);
+    if (value !== undefined) values[key] = parseDollarAmountToCents(value, `Schedule L line ${line}`);
+  }
+  if (!Object.keys(values).length) fail('INVALID_INPUT', 'Enter Schedule L balances. Use 0 only for a confirmed zero.');
+  computeScheduleLColumn(values, 'Schedule L');
+  return values;
 }
 
 /** Save beginning or ending Schedule L from dollar fields. */
 export function saveScheduleL(workspace: ReturnWorkspace, column: 'beginning' | 'ending', input: ScheduleLDollarInput): ReturnWorkspace {
-  const parsed = scheduleLFromDollars(input);
-  const mapped = workspace.form === '1065' && (parsed.partnersCapitalCents ?? 0) === 0
-    ? { ...parsed, partnersCapitalCents: parsed.retainedEarningsCents, retainedEarningsCents: 0 }
-    : parsed;
-  const columnInput = withScheduleLTotals(mapped, workspace.form === '1065');
+  const columnInput = scheduleLFromDollars(input, workspace.form === '1065');
   const business = column === 'beginning'
     ? { ...workspace.business, scheduleLBeginning: columnInput }
     : { ...workspace.business, scheduleLEnding: columnInput };
   return stamp({ ...workspace, business }, `Schedule L ${column}`);
 }
 
-/** Save Form 6781, Form 8582, and Schedule M-2 beginning balances. */
 /** Support amounts for Forms 6781 and 8582 and Schedule M-2. */
 export interface SupportDollarInput {
   readonly section1256?: unknown;
   readonly suspendedPal?: unknown;
+  readonly priorActiveRentals?: unknown;
+  readonly priorK1Pal?: unknown;
+  readonly livedApart?: unknown;
   readonly magi?: unknown;
   readonly otherIncome?: unknown;
   readonly beginningAaa?: unknown;
@@ -149,16 +74,84 @@ export interface SupportDollarInput {
   readonly nondeductible?: unknown;
 }
 
+type Rental = ReturnWorkspace['individual']['scheduleEProperties'][number];
+
+function allocatedLoss(input: unknown, saved: number | undefined) {
+  if (typeof input !== 'string') fail('INVALID_INPUT', 'Enter the prior loss in dollars.');
+  return readSuspendedLoss(input, saved ?? 0) || undefined;
+}
+
+interface RentalAssignment {
+  readonly rentalId?: unknown;
+  readonly amount?: unknown;
+  readonly otherAmount?: unknown;
+  readonly savedActive?: unknown;
+  readonly savedOther?: unknown;
+}
+
+function staleAssignment(fields: RentalAssignment, p: Rental) {
+  const active = p.priorActiveRentalLossCents ?? 0;
+  const other = p.priorOtherRentalLossCents ?? 0;
+  return (fields.rentalId !== undefined && fields.rentalId !== p.rentalId) ||
+    (fields.savedActive !== undefined && fields.savedActive !== active) ||
+    (fields.savedOther !== undefined && fields.savedOther !== other);
+}
+
+function priorAllocation(entry: unknown, p: Rental): Rental {
+  if (!entry || typeof entry !== 'object' || !('propertyAddress' in entry) || entry.propertyAddress !== p.propertyAddress) {
+    fail('INVALID_INPUT', 'The rentals changed. Review the property list before saving Form 8582.');
+  }
+  const fields = entry as RentalAssignment;
+  if (staleAssignment(fields, p)) {
+    fail('INVALID_INPUT', 'The property link or prior amounts changed. Review the saved rental losses.');
+  }
+  return {
+    ...p, priorActiveRentalLossCents: allocatedLoss(fields.amount, p.priorActiveRentalLossCents),
+    priorOtherRentalLossCents: allocatedLoss(fields.otherAmount === undefined ? '' : fields.otherAmount, p.priorOtherRentalLossCents),
+  };
+}
+
+function assignedRentals(ws: ReturnWorkspace, raw: unknown, total: number) {
+  const properties = ws.individual.scheduleEProperties;
+  if (raw !== undefined && (!Array.isArray(raw) || raw.length !== properties.length)) {
+    fail('INVALID_INPUT', 'Review the prior losses for each saved rental property.');
+  }
+  const selected = raw === undefined ? properties : properties.map((p, index) => priorAllocation(raw[index], p));
+  const assigned = selected.reduce((sum, p) => sum + (p.priorActiveRentalLossCents ?? 0) + (p.priorOtherRentalLossCents ?? 0), 0);
+  if (assigned > total) fail('INVALID_INPUT', 'Prior rental and K-1 losses exceed total suspended losses. Review the amounts.');
+  return selected;
+}
+
+function enteredMagi(raw: unknown, prior: number | undefined) {
+  if (raw === undefined) return prior;
+  if (typeof raw === 'string' && !raw.trim()) return undefined;
+  if (typeof raw === 'string' && !/\d/.test(raw)) fail('INVALID_INPUT', 'Enter a signed MAGI or leave it blank to calculate.');
+  return parseDollarAmountToCents(raw, 'MAGI');
+}
+
+function passiveAmounts(workspace: ReturnWorkspace, input: SupportDollarInput) {
+  const fields = [input.suspendedPal, input.magi, input.priorActiveRentals, input.priorK1Pal, input.livedApart];
+  if (fields.every(value => value === undefined)) return {};
+  const { form8582, passiveActivityLossCarryforwardCents } = workspace.individual;
+  const priorYearSuspendedLossCents = readSuspendedLoss(input.suspendedPal, passiveActivityLossCarryforwardCents);
+  const priorK1LossCents = readSuspendedLoss(input.priorK1Pal, form8582?.priorK1LossCents ?? 0);
+  const magiCents = enteredMagi(input.magi, form8582?.magiCents);
+  const marriedFilingSeparatelyLivedApart = input.livedApart === undefined
+    ? form8582?.marriedFilingSeparatelyLivedApart : readFlag(input.livedApart);
+  return {
+    passiveActivityLossCarryforwardCents: priorYearSuspendedLossCents,
+    scheduleEProperties: assignedRentals(workspace, input.priorActiveRentals, priorYearSuspendedLossCents - priorK1LossCents),
+    form8582: { ...form8582, priorYearSuspendedLossCents, priorK1LossCents, magiCents, marriedFilingSeparatelyLivedApart },
+  };
+}
+
 /** Save Form 6781, Form 8582, and Schedule M-2 beginning balances. */
 export function saveSupportAmounts(workspace: ReturnWorkspace, input: SupportDollarInput): ReturnWorkspace {
   const individual = {
     ...workspace.individual,
-    form6781: { section1256GainLossCents: parseDollarAmountToCents(input.section1256, 'Section 1256') },
-    form8582: {
-      priorYearSuspendedLossCents: parseDollarAmountToCents(input.suspendedPal, 'suspended PAL'),
-      magiCents: parseDollarAmountToCents(input.magi, 'MAGI'),
-    },
-    otherIncomeCents: parseDollarAmountToCents(input.otherIncome, 'other income'),
+    form6781: contractInput(input.section1256, workspace.individual.form6781),
+    ...passiveAmounts(workspace, input),
+    otherIncomeCents: input.otherIncome === undefined ? workspace.individual.otherIncomeCents : parseDollarAmountToCents(input.otherIncome, 'other income'),
   };
   const business = {
     ...workspace.business,
@@ -172,9 +165,10 @@ export function saveSupportAmounts(workspace: ReturnWorkspace, input: SupportDol
   return stamp({ ...workspace, individual, business }, 'support amounts');
 }
 
-/** Add an opening tax lot. */
 /** Opening lot fields entered in dollars. */
 export interface OpeningLotInput {
+  readonly editLot?: string;
+  readonly allowDuplicate?: unknown;
   readonly accountId?: unknown;
   readonly symbol?: unknown;
   readonly quantity?: unknown;
@@ -183,84 +177,44 @@ export interface OpeningLotInput {
   readonly ira?: unknown;
 }
 
+function openingBasis(raw: unknown, ira: boolean): number | null {
+  if (ira && (raw === undefined || (typeof raw === 'string' && raw.trim() === ''))) return null;
+  const value = typeof raw === 'number' ? String(raw) : readText(raw);
+  if (!/\d/.test(value)) fail('INVALID_INPUT', 'Enter the opening lot cost basis. Enter 0 for zero basis.');
+  return parseDollarAmountToCents(value, 'lot cost');
+}
+
 /** Add an opening tax lot. */
 export function addOpeningLot(workspace: ReturnWorkspace, input: OpeningLotInput): ReturnWorkspace {
+  if (input.ira !== undefined && typeof input.ira !== 'boolean') fail('INVALID_INPUT', 'Choose whether this is an IRA lot.');
   const lot: WorkspaceLot = {
-    lotId: `lot-${String(workspace.lots.length + 1)}`,
-    accountId: sanitizeText(readText(input.accountId, 'taxable')),
-    symbol: sanitizeText(readText(input.symbol)),
-    quantity: sanitizeText(readText(input.quantity, '0')),
-    dateAcquired: sanitizeText(readText(input.dateAcquired, `${String(workspace.taxYear)}-01-01`)),
-    costCents: parseDollarAmountToCents(input.cost, 'lot cost'),
+    lotId: input.editLot ?? '',
+    accountId: readText(input.accountId),
+    symbol: readText(input.symbol),
+    quantity: readText(input.quantity),
+    dateAcquired: readText(input.dateAcquired),
+    costCents: openingBasis(input.cost, input.ira === true),
     ira: readFlag(input.ira),
   };
-  return stamp({ ...workspace, lots: [...workspace.lots, lot] }, 'opening lot');
+  const allowDuplicate = readFlag(input.allowDuplicate);
+  const lots = saveOpeningLot(workspace, lot, input.editLot, allowDuplicate);
+  return stamp({ ...workspace, lots }, allowDuplicate ? 'opening lot (intentional duplicate allowed)' : 'opening lot');
 }
 
-/** Staking and RSU fields entered in dollars. */
-export interface InvestmentIncomeInput {
-  readonly stakingFmv?: unknown;
-  readonly stakingDate?: unknown;
-  readonly stakingSymbol?: unknown;
-  readonly stakingQty?: unknown;
-  readonly stakingAccount?: unknown;
-  readonly rsuFmv?: unknown;
-  readonly rsuSymbol?: unknown;
-  readonly rsuDate?: unknown;
-  readonly rsuShares?: unknown;
-  readonly rsuInW2?: unknown;
-  readonly accountId?: unknown;
-}
+export type { InvestmentIncomeInput } from './investment-entries.ts';
 
-function stakingRows(workspace: ReturnWorkspace, input: InvestmentIncomeInput): ReturnWorkspace['individual']['stakingRewards'] {
-  if (input.stakingFmv === undefined) return workspace.individual.stakingRewards;
-  return [...workspace.individual.stakingRewards, {
-    rewardId: `stake-${String(workspace.individual.stakingRewards.length + 1)}`,
-    date: sanitizeText(readText(input.stakingDate, `${String(workspace.taxYear)}-12-31`)),
-    symbol: sanitizeText(readText(input.stakingSymbol, 'TOKEN')),
-    quantity: sanitizeText(readText(input.stakingQty, '0')),
-    fmvCents: parseDollarAmountToCents(input.stakingFmv, 'staking FMV'),
-    accountId: sanitizeText(readText(input.stakingAccount, 'crypto')),
-  }];
-}
-
-function rsuRows(workspace: ReturnWorkspace, input: InvestmentIncomeInput): ReturnWorkspace['individual']['rsuVests'] {
-  if (input.rsuFmv === undefined) return workspace.individual.rsuVests;
-  return [...workspace.individual.rsuVests, {
-    vestId: `rsu-${String(workspace.individual.rsuVests.length + 1)}`,
-    symbol: sanitizeText(readText(input.rsuSymbol)),
-    vestDate: sanitizeText(readText(input.rsuDate, `${String(workspace.taxYear)}-01-01`)),
-    shares: sanitizeText(readText(input.rsuShares, '0')),
-    fmvPerShareCents: parseDollarAmountToCents(input.rsuFmv, 'RSU FMV'),
-    wagesIncludedInW2: input.rsuInW2 !== false,
-  }];
-}
-
-function incomeLots(workspace: ReturnWorkspace, input: InvestmentIncomeInput): ReturnWorkspace['lots'] {
-  const lots = [...workspace.lots];
-  if (input.stakingFmv !== undefined && readText(input.stakingSymbol) !== '') {
-    lots.push({
-      lotId: `stake-lot-${String(lots.length + 1)}`,
-      accountId: sanitizeText(readText(input.stakingAccount, 'crypto')),
-      symbol: sanitizeText(readText(input.stakingSymbol)),
-      quantity: sanitizeText(readText(input.stakingQty, '0')),
-      dateAcquired: sanitizeText(readText(input.stakingDate, `${String(workspace.taxYear)}-12-31`)),
-      costCents: parseDollarAmountToCents(input.stakingFmv, 'staking FMV'),
-      ira: false,
-    });
-  }
-  return lots;
-}
-
-/** Add staking income and an RSU vest. */
+/** Save a vest, a staking receipt and its basis, or a year-specific contracts amount. */
 export function addInvestmentIncome(workspace: ReturnWorkspace, input: InvestmentIncomeInput): ReturnWorkspace {
+  const { lots, stakingRewards, rsuVests } = investmentEntries(workspace, input);
   return stamp({
     ...workspace,
-    lots: incomeLots(workspace, input),
+    lots,
     individual: {
       ...workspace.individual,
-      stakingRewards: stakingRows(workspace, input),
-      rsuVests: rsuRows(workspace, input),
+      form6781: contractInput(input.section1256, workspace.individual.form6781),
+      filing4952: input.filing4952 === undefined ? workspace.individual.filing4952 : input.filing4952 === true,
+      stakingRewards,
+      rsuVests,
     },
   }, 'investment income');
 }
