@@ -193,9 +193,9 @@ body.govform-open .stats{display:none}
 .irs-sheet,.irs-sheet *{box-sizing:border-box}
 .irs-rule{border:none;border-top:2px solid #111;margin:0 0 4px}
 .irs-rule-thin{border:none;border-top:1px solid #111;margin:4px 0}
-.irs-mast{display:grid;grid-template-columns:92px minmax(0,1fr) 168px;gap:8px;align-items:start;padding-bottom:4px;border-bottom:2px solid #111}
+.irs-mast{display:grid;grid-template-columns:118px minmax(0,1fr) 168px;gap:8px;align-items:start;padding-bottom:4px;border-bottom:2px solid #111}
 .irs-form-kicker{font-size:11px;font-weight:700}
-.irs-form-no{font-size:34px;font-weight:800;line-height:.9;letter-spacing:-.03em}
+.irs-form-no{font-size:28px;font-weight:800;line-height:.95;letter-spacing:-.03em;white-space:nowrap}
 .irs-dept{text-align:center;font-size:11px;line-height:1.25}
 .irs-dept strong{display:block;font-size:15px;margin-top:2px}
 .irs-year{font-size:28px;font-weight:800;text-align:right;line-height:1}
@@ -256,6 +256,19 @@ body.govform-open .stats{display:none}
 .map-token{display:inline-block;margin:2px;padding:2px 6px;border:1px dashed var(--border-strong);border-radius:6px;cursor:pointer}
 .map-token.mapped{border-color:var(--accent);color:var(--accent)}
 .support-sheet{background:#fff;color:#111;padding:16px;border:1px solid #111;width:min(8.5in,100%);margin:0 auto}
+.support-sheet .rw-help,.support-sheet p{color:#1f2937;font-size:13px;line-height:1.45}
+.support-sheet h3{margin:0 0 6px;font-size:14px}
+.rw-group{border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin:10px 0;background:#f8fafc}
+.rw-error{color:#9f1239;font-weight:700;margin-top:6px;min-height:1em}
+.irs-amt.unsupported,.irs-py.unsupported{background:#f3f4f6;color:#6b7280;font-weight:600;font-size:9px}
+.irs-l-head,.irs-l-line{display:grid;grid-template-columns:2.1rem minmax(0,1fr) 7.2rem 7.2rem;gap:4px;align-items:end}
+.irs-l-head{font-size:10px;font-weight:800;margin:6px 0 2px}
+.irs-l-head span:nth-child(3),.irs-l-head span:nth-child(4){text-align:right}
+.irs-boy-eoy .irs-py{display:block !important}
+.irs-8949-head,.irs-8949-row{display:grid;grid-template-columns:1.4fr .8fr .8fr .9fr .9fr .5fr .8fr .9fr;gap:4px;font-size:10px;border-bottom:1px solid #ddd;padding:2px 0}
+.irs-8949-head{font-weight:800}
+.irs-8949-row span:nth-child(n+4){text-align:right;font-variant-numeric:tabular-nums}
+.sov-license-billing a{color:#9ec1ff !important}
 .f1116-recon{margin-top:12px;background:#fff;color:#111;border:1px solid #111;padding:10px}
 `;
 

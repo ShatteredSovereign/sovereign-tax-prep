@@ -49,17 +49,54 @@ function businessDepreciationCents(workspace: ReturnWorkspace): number {
   return total;
 }
 
+function activityWithRsuBasis(workspace: ReturnWorkspace): ReturnWorkspace['activity'] {
+  return workspace.activity.map((row) => {
+    if (!row.action.includes('RSU')) return row;
+    const vest = workspace.individual.rsuVests.find((item) => item.symbol === row.symbol && item.vestDate === row.date);
+    if (vest === undefined) return row;
+    return { ...row, costCents: vest.fmvPerShareCents };
+  });
+}
+
 function mergedLots(workspace: ReturnWorkspace): { readonly forms1099B: readonly Form1099B[]; readonly openLots: Form1040Input['openSecurityLots'] } {
-  const fifo = workspace.activity.length > 0 || workspace.lots.length > 0
-    ? runFifoLots(workspace.lots, workspace.activity)
+  const seen = new Set<string>();
+  const yearEnd = `${String(workspace.taxYear)}-12-31`;
+  const washEnd = `${String(workspace.taxYear + 1)}-01-31`;
+  const activity = activityWithRsuBasis(workspace).filter((row) => {
+    if (seen.has(row.txnId)) return false;
+    seen.add(row.txnId);
+    if (row.date <= yearEnd) return true;
+    return row.date <= washEnd && row.action.includes('BUY');
+  });
+  const fifo = activity.length > 0 || workspace.lots.length > 0
+    ? runFifoLots(workspace.lots, activity)
     : { dispositions: [], openLots: workspace.individual.openSecurityLots, remainingLots: [] };
-  const imported = workspace.individual.forms1099B;
-  const forms1099B = imported.length > 0 ? imported : fifo.dispositions;
+  const year = String(workspace.taxYear);
+  const computed = fifo.dispositions.filter((lot) => lot.dateSold.startsWith(year));
+  const forms1099B = workspace.activity.length > 0 ? computed : workspace.individual.forms1099B;
   return { forms1099B, openLots: fifo.openLots };
 }
 
 function stakingIncomeCents(workspace: ReturnWorkspace): number {
   return sumCents(workspace.individual.stakingRewards.map((row) => row.fmvCents));
+}
+
+function activityInterest(workspace: ReturnWorkspace): NonNullable<Form1040Input['forms1099Int']> {
+  const year = String(workspace.taxYear);
+  const cents = workspace.activity
+    .filter((row) => row.date.startsWith(year) && row.action.includes('INTEREST'))
+    .reduce((sum, row) => sum + Math.abs(row.proceedsCents), 0);
+  if (cents === 0) return [];
+  return [{ payerName: 'Imported interest', taxableInterestCents: cents }];
+}
+
+function activityDividends(workspace: ReturnWorkspace): NonNullable<Form1040Input['forms1099Div']> {
+  const year = String(workspace.taxYear);
+  const cents = workspace.activity
+    .filter((row) => row.date.startsWith(year) && row.action.includes('DIVIDEND') && !row.ira)
+    .reduce((sum, row) => sum + Math.abs(row.proceedsCents), 0);
+  if (cents === 0) return [];
+  return [{ payerName: 'Imported dividends', ordinaryDividendsCents: cents, qualifiedDividendsCents: 0 }];
 }
 
 /** Build Form 1040 engine input from the working return. */
@@ -76,8 +113,8 @@ export function workspaceToForm1040Input(workspace: ReturnWorkspace): Form1040In
     taxpayer: papers.taxpayer,
     ...(papers.spouse !== undefined ? { spouse: papers.spouse } : {}),
     w2s: papers.w2s,
-    forms1099Int: papers.forms1099Int,
-    forms1099Div: papers.forms1099Div,
+    forms1099Int: [...papers.forms1099Int, ...activityInterest(workspace)],
+    forms1099Div: [...papers.forms1099Div, ...activityDividends(workspace)],
     forms1099Nec: papers.forms1099Nec,
     forms1099B: lots.forms1099B,
     openSecurityLots: lots.openLots,
@@ -110,6 +147,14 @@ function ownersWithDistributions(papers: ReturnWorkspace['business']): ReturnWor
   }));
 }
 
+function detailDeductions(papers: ReturnWorkspace['business']): number {
+  const parts = [
+    papers.repairsCents, papers.badDebtsCents, papers.taxesAndLicensesCents, papers.interestExpenseCents,
+    papers.advertisingCents, papers.pensionCents, papers.employeeBenefitsCents, papers.mealsCents,
+  ];
+  return parts.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+}
+
 /** Build 1120-S / 1065 / 1120 engine input from the working return. */
 export function workspaceToBusinessInput(workspace: ReturnWorkspace): BusinessIncomeInput {
   const papers = workspace.business;
@@ -126,7 +171,7 @@ export function workspaceToBusinessInput(workspace: ReturnWorkspace): BusinessIn
     salariesAndWagesCents: papers.salariesAndWagesCents,
     rentExpenseCents: papers.rentExpenseCents,
     depreciationForm4562Cents: dep,
-    otherDeductionsCents: papers.otherDeductionsCents + (gain < 0 ? -gain : 0),
+    otherDeductionsCents: papers.otherDeductionsCents + detailDeductions(papers) + (gain < 0 ? -gain : 0),
     separatelyStatedInterestCents: papers.separatelyStatedInterestCents,
     separatelyStatedDividendsCents: papers.separatelyStatedDividendsCents,
     distributionsCents: papers.distributionsCents,

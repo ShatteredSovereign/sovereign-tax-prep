@@ -33,8 +33,8 @@ const GF_IRS_JS = `
     f1116: 'Form 1116', f4562: 'Form 4562', f4797: 'Form 4797', f6251: 'Form 6251',
     f8582: 'Form 8582', f8949: 'Form 8949', f8959: 'Form 8959', f8960: 'Form 8960',
     f8995A: 'Form 8995-A', f6781: 'Form 6781', f7203: 'Form 7203',
-    f1120s: 'Form 1120-S', f1120sK: '1120-S Schedule K', f1120sL: '1120-S Schedule L', f1120sM2: 'Schedule M-2',
-    f1065: 'Form 1065', f1065K: '1065 Schedule K', f1065L: '1065 Schedule L', partnerBasis: 'Partner Outside Basis',
+    f1120s: 'Form 1120-S', f1120sK: 'Schedule K', f1120sL: 'Schedule L', f1120sM1: 'Schedule M-1', f1120sM2: 'Schedule M-2', f1120sK1: 'Schedule K-1',
+    f1065: 'Form 1065', f1065K: 'Schedule K', f1065L: 'Schedule L', f1065M1: 'Schedule M-1', f1065M2: 'Schedule M-2', f1065K1: 'Schedule K-1', partnerBasis: 'Partner Outside Basis',
     'wp-identity': 'Identity', 'wp-w2': 'W-2 / wages', 'wp-schc': 'Schedule C workpaper', 'wp-sche': 'Schedule E workpaper',
     'wp-4562': 'Form 4562 assets', 'wp-4797': 'Form 4797 sales', 'wp-invest': 'Brokerage / crypto',
     'wp-8582': 'Form 8582 inputs', 'wp-biz': 'Business amounts', 'wp-schl': 'Schedule L workpaper',
@@ -124,12 +124,18 @@ const GF_IRS_JS = `
     });
     document.querySelectorAll('.irs-amt[data-box]').forEach(function (el) {
       var box = gfFindBox(el.getAttribute('data-box'));
-      el.textContent = box ? gfMoney(box.columns.finalCents) : '';
+      var full = !!(el.closest('[data-full-form]'));
+      el.textContent = !box ? (full ? 'Unsupported' : '') : (box.unsupported ? 'Unsupported' : gfMoney(box.columns.finalCents));
       el.classList.toggle('override', !!(box && box.reviewBadge));
+      el.classList.toggle('unsupported', !box || !!box.unsupported);
     });
     document.querySelectorAll('.irs-py[data-py]').forEach(function (el) {
       var box = gfFindBox(el.getAttribute('data-py'));
-      el.textContent = box ? gfMoney(box.columns.pyCents) : '';
+      var sheet = el.closest('.irs-sheet');
+      var boy = !!(sheet && sheet.classList.contains('irs-boy-eoy'));
+      if (!box) { el.textContent = boy || el.closest('[data-full-form]') ? 'Unsupported' : ''; return; }
+      if (box.unsupported && (box.columns.pyCents === null || box.columns.pyCents === undefined)) { el.textContent = 'Unsupported'; return; }
+      el.textContent = gfMoney(box.columns.pyCents);
     });
   }
   function gfFormHasValues(formId) {
@@ -140,9 +146,18 @@ const GF_IRS_JS = `
   function gfFormHasOverride(formId) {
     return ((gfState.data && gfState.data.boxes) || []).some(function (b) { return b.formId === formId && b.reviewBadge; });
   }
+  function gfReturnForm() {
+    return (gfState.data && (gfState.data.returnForm || (gfState.data.workspace && gfState.data.workspace.form))) || '1040';
+  }
+  function gfNavAllowed(btn) {
+    var allowed = (btn.getAttribute('data-returns') || '1040').split(' ');
+    return allowed.indexOf(gfReturnForm()) >= 0;
+  }
   function gfPaintNav() {
     document.querySelectorAll('.gov-nav-item').forEach(function (btn) {
       var id = btn.getAttribute('data-form');
+      var show = gfNavAllowed(btn);
+      btn.style.display = show ? '' : 'none';
       btn.classList.toggle('active', id === gfState.formId);
       var dot = btn.querySelector('.gov-nav-dot');
       if (!dot) return;

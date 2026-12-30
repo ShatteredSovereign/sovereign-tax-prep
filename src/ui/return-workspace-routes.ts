@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fail } from '../core/errors.ts';
 import { parseDollarAmountToCents } from '../core/dollars-parse.ts';
 import { parseActivityCsv } from '../activity/parse.ts';
+import { summarizeActivityImport } from '../activity/import-summary.ts';
 import { adaptHandoffToWorkspace } from '../handoff/return-adapter.ts';
 import { emptyReturnWorkspace } from '../return-workspace/empty.ts';
 import { computeReturnWorkspace } from '../return-workspace/compute.ts';
@@ -23,7 +24,7 @@ import {
   saveScheduleL,
   saveSupportAmounts,
 } from '../return-workspace/more-edits.ts';
-import { readText } from '../return-workspace/read.ts';
+import { readText } from '../return-workspace/edits.ts';
 import { applyPriorYearTakeover, rollForwardWorkspace } from '../return-workspace/rollover.ts';
 import { loadReturnWorkspace, saveReturnWorkspace } from '../return-workspace/store.ts';
 import type { PriorYearTakeover, ReturnFormKind, ReturnWorkspace } from '../return-workspace/types.ts';
@@ -68,11 +69,19 @@ const ACTIONS: ReadonlyMap<string, ActionFn> = new Map<string, ActionFn>([
     grossReceipts: body['grossReceipts'],
     returnsAndAllowances: body['returnsAndAllowances'],
     operatingExpenses: body['operatingExpenses'],
+    meals: body['meals'] ?? '0',
+    gifts: body['gifts'] ?? '0',
+    interest: body['interest'] ?? '0',
+    rent: body['rent'] ?? '0',
+    estimatedPayments: body['estimatedPayments'] ?? '0',
   })],
   ['schedule-e', (ws, body) => upsertScheduleEProperty(ws, {
     propertyAddress: readText(body['propertyAddress']),
     rents: body['rents'],
     expenses: body['expenses'],
+    mortgageInterest: body['mortgageInterest'] ?? '0',
+    taxesInsurance: body['taxesInsurance'] ?? '0',
+    depreciation: body['depreciation'] ?? '0',
     passive: body['passive'] !== false,
   })],
   ['w2', (ws, body) => addW2(ws, {
@@ -123,15 +132,17 @@ async function handleImportCsv(req: IncomingMessage, res: ServerResponse, dataDi
     accountId: readText(body['accountId'], 'taxable'),
     ira: body['ira'] === true,
   });
-  persist(dataDir, {
+  const next = {
     ...workspace,
     individual: {
       ...workspace.individual,
       forms1099B: parsed.lots.length > 0 ? [...workspace.individual.forms1099B, ...parsed.lots] : workspace.individual.forms1099B,
     },
-    activity: [...workspace.activity, ...parsed.activity],
+    activity: [...workspace.activity, ...parsed.activity.filter((row) => !workspace.activity.some((saved) => saved.txnId === row.txnId))],
     audit: [...workspace.audit, { at: new Date().toISOString(), actor: 'preparer', action: 'import-csv', detail: `Imported ${parsed.kind} from ${filename}.` }],
-  }, deps, res);
+  };
+  saveReturnWorkspace(dataDir, next);
+  deps.sendJson(res, HTTP_OK, { ...snapshot(next), importSummary: summarizeActivityImport(filename, parsed) });
 }
 
 async function handleHandoff(req: IncomingMessage, res: ServerResponse, dataDir: string, deps: CoreRouteDeps): Promise<void> {

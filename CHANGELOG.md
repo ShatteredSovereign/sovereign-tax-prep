@@ -8,6 +8,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Rebuilt Government Form sheets for Forms 1120-S, 1065, Schedules K, L, M-1, M-2, K-1, Schedule D, and Forms 7203, 4562, 4797, 8582, 6781, and 8949 as full official numbered line grids. Schedule L shows beginning and end of tax year. Lines the engine cannot fill stay on the form and are marked Unsupported.
+- Scoped the form navigator to the open return and stopped the 1120-S masthead from wrapping.
+- Stopped the What's New banner from rewriting changelog text as a JSON read error. Import and save errors now appear next to the control that failed.
+- Brokerage and crypto CSV import now lists imported rows, counts, proceeds, basis, gain or loss, and rejected rows.
 - Added ordinary dollar-input Government Form screens for Form 1120-S (Schedules K, L, M-2, Form 7203), Form 1065 (partner capital, §752 liabilities, outside basis), and Form 1040 workpapers for W-2, Schedule C/E, Forms 4562/4797/8582/6781, brokerage/crypto CSV import, wash-sale lots, RSUs, and staking.
 - Replaced the raw JSON / cents return-entry path with a persisted working return. Accounting tax-handoff import now lands on that same return through one adapter.
 - Added prior-year takeover and roll-forward of Schedule L, AAA, basis, and capital-loss / passive-loss carryovers.

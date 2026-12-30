@@ -3,7 +3,7 @@
  * Money is integer cents internally; the UI always shows dollars.
  */
 import type { Cents } from '../core/money.ts';
-import type { BusinessIncomeInput, OwnerShareInput, ScheduleLColumnInput, ScheduleM2Input } from '../federal/business-types.ts';
+import type { OwnerShareInput, ScheduleLColumnInput, ScheduleM2Input } from '../federal/business-types.ts';
 import type { FilingStatus, TaxYear } from '../tax-packs/types.ts';
 import type {
   FilingMode,
@@ -138,6 +138,14 @@ export interface BusinessReturnPapers {
   readonly officerCompensationCents: Cents;
   readonly salariesAndWagesCents: Cents;
   readonly rentExpenseCents: Cents;
+  readonly repairsCents?: Cents;
+  readonly badDebtsCents?: Cents;
+  readonly taxesAndLicensesCents?: Cents;
+  readonly interestExpenseCents?: Cents;
+  readonly advertisingCents?: Cents;
+  readonly pensionCents?: Cents;
+  readonly employeeBenefitsCents?: Cents;
+  readonly mealsCents?: Cents;
   readonly depreciationForm4562Cents: Cents;
   readonly otherDeductionsCents: Cents;
   readonly separatelyStatedInterestCents: Cents;
@@ -190,12 +198,6 @@ export interface ReturnWorkspace {
   readonly audit: readonly WorkspaceAuditEvent[];
 }
 
-/** Computed snapshot returned to the UI after every save. */
-export interface ReturnWorkspaceSnapshot {
-  readonly workspace: ReturnWorkspace;
-  readonly tieOut: InternalTieOut;
-}
-
 /** Honest internal check. Never a hardcoded pass. */
 export interface InternalTieOut {
   readonly form: ReturnFormKind;
@@ -216,5 +218,3 @@ export interface InternalCheck {
   readonly rightCents: Cents | null;
   readonly differenceCents: Cents | null;
 }
-
-export type { BusinessIncomeInput };

@@ -94,7 +94,36 @@ function renderSchedulesAtoCHtml(): string {
 function renderSchedulesDtoSeHtml(): string {
   return [
     sheet('schD', scheduleMast('SCHEDULE D', 'Capital Gains and Losses', '2025'), [
-      { title: 'Part III — Summary', lines: [L('schD', '7', 'Net short-term capital gain or (loss)'), L('schD', '15', 'Net long-term capital gain or (loss)'), L('schD', '16', 'Combine lines 7 and 15', true), L('schD', '21', 'Allowable capital loss')] },
+      { title: 'Part I — Short-Term Capital Gains and Losses', lines: [
+        L('schD', '1a', 'Totals for all short-term transactions reported on Form 1099-B for which basis was reported to the IRS and for which you have no adjustments'),
+        L('schD', '1b', 'Totals for all transactions reported on Form 8949 with Box A checked'),
+        L('schD', '2', 'Totals for all transactions reported on Form 8949 with Box B checked'),
+        L('schD', '3', 'Totals for all transactions reported on Form 8949 with Box C checked'),
+        L('schD', '4', 'Short-term gain from Form 6252 and short-term gain or (loss) from Forms 4684, 6781, and 8824'),
+        L('schD', '5', 'Net short-term gain or (loss) from partnerships, S corporations, estates, and trusts from Schedule(s) K-1'),
+        L('schD', '6', 'Short-term capital loss carryover'),
+        L('schD', '7', 'Net short-term capital gain or (loss). Combine lines 1a through 6', true),
+      ] },
+      { title: 'Part II — Long-Term Capital Gains and Losses', lines: [
+        L('schD', '8a', 'Totals for all long-term transactions reported on Form 1099-B for which basis was reported to the IRS and for which you have no adjustments'),
+        L('schD', '8b', 'Totals for all transactions reported on Form 8949 with Box D checked'),
+        L('schD', '9', 'Totals for all transactions reported on Form 8949 with Box E checked'),
+        L('schD', '10', 'Totals for all transactions reported on Form 8949 with Box F checked'),
+        L('schD', '11', 'Gain from Form 4797, Part I; long-term gain from Forms 2439 and 6252; and long-term gain or (loss) from Forms 4684, 6781, and 8824'),
+        L('schD', '12', 'Net long-term gain or (loss) from partnerships, S corporations, estates, and trusts from Schedule(s) K-1'),
+        L('schD', '13', 'Capital gain distributions'),
+        L('schD', '14', 'Long-term capital loss carryover'),
+        L('schD', '15', 'Net long-term capital gain or (loss). Combine lines 8a through 14', true),
+      ] },
+      { title: 'Part III — Summary', lines: [
+        L('schD', '16', 'Combine lines 7 and 15', true),
+        L('schD', '17', 'Are lines 15 and 16 both gains?'),
+        L('schD', '18', '28% rate gain'),
+        L('schD', '19', 'Unrecaptured section 1250 gain'),
+        L('schD', '20', 'Are lines 18 and 19 both zero or blank?'),
+        L('schD', '21', 'If line 16 is a loss, enter the smaller of the loss or ($3,000)'),
+        L('schD', '22', 'Qualified dividends on Form 1040 line 3a?'),
+      ] },
     ]),
     sheet('schE', scheduleMast('SCHEDULE E', 'Supplemental Income and Loss', '2025'), [
       { title: 'Part I — Income or Loss From Rental Real Estate and Royalties', lines: [L('schE', '3', 'Rents received'), L('schE', '20', 'Total expenses'), L('schE', '26', 'Total rental real estate and royalty income or (loss)', true)] },
@@ -119,20 +148,8 @@ function renderSupplementalFormsHtml(): string {
       { title: 'Part I / Part II / Part III', lines: [L('f1116', '1a', 'Gross income from sources within the country'), L('f1116', '6', 'Total deductions'), L('f1116', '8', 'Foreign taxes paid or accrued'), L('f1116', '14', 'Total foreign taxes available for credit'), L('f1116', '21', 'Limitation'), L('f1116', '24', 'Foreign tax credit', true), L('f1116', 'credit', 'Credit allowed (workpaper tie-out)', true)] },
     ]),
     '<div class="f1116-recon" data-form-sheet="f1116" style="display:none"><h3 style="margin:0 0 6px;">Unified Form 1116 FTC Reconciliation Workpaper</h3><div class="mono" style="color:#333;margin-bottom:6px;">Basket → Country (incl. RIC) → Source · PY | Auto-Flow | Override | Delta | Final · 10-year carryforwards</div><div id="gf-1116"></div></div>',
-    sheet('f4562', masthead('4562', 'Depreciation and Amortization', '2025'), [
-      { title: 'Part I / II / III', lines: [L('f4562', '12', 'Section 179 expense deduction'), L('f4562', '14', 'Special depreciation allowance'), L('f4562', '22', 'Total depreciation', true)] },
-    ]),
-    sheet('f4797', masthead('4797', 'Sales of Business Property', '2025'), [
-      { title: 'Part II — Ordinary Gains and Losses', lines: [L('f4797', '17', 'Combine lines 10 through 16. Ordinary gain or (loss)', true)] },
-    ]),
     sheet('f6251', masthead('6251', 'Alternative Minimum Tax—Individuals', '2025'), [
       { title: 'Part I / Part II', lines: [L('f6251', '4', 'Alternative minimum taxable income'), L('f6251', '11', 'Tentative minimum tax', true)] },
-    ]),
-    sheet('f8582', masthead('8582', 'Passive Activity Loss Limitations', '2025'), [
-      { title: 'Part II — Special Allowance / Allowed Loss', lines: [L('f8582', '11', 'Allowed passive loss', true)] },
-    ]),
-    sheet('f8949', masthead('8949', 'Sales and Other Dispositions of Capital Assets', '2025'), [
-      { title: 'Totals', lines: [L('f8949', 'gain', 'Net gain or (loss)', true)] },
     ]),
     sheet('f8959', masthead('8959', 'Additional Medicare Tax', '2025'), [
       { title: 'Part V', lines: [L('f8959', '18', 'Additional Medicare Tax', true)] },

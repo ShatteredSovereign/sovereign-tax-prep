@@ -30,8 +30,3 @@ export function saveReturnWorkspace(dataDir: string, workspace: ReturnWorkspace)
   writeJsonAtomic(workspacePath(dataDir), workspace);
 }
 
-/** True when a live working return is on disk. */
-export function hasLiveReturnWorkspace(dataDir: string): boolean {
-  const loaded = loadReturnWorkspace(dataDir);
-  return loaded !== null && loaded.live;
-}

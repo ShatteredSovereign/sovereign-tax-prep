@@ -1,27 +1,7 @@
 /**
- * IRS paper-sheet facsimiles for Forms 1120-S, 1065, 7203, 6781, partner basis,
- * investment activity, and prior-year takeover. Dollar workpapers open from the navigator.
+ * Dollar workpapers for the live return. Full IRS sheets are rendered separately.
  */
-import { irsLine, type IrsLineSpec } from './irs-form-html.ts';
-
-function L(formId: string, line: string, label: string, emph = false): IrsLineSpec {
-  return { line, label, boxId: `${formId}:${line}`, emph };
-}
-
-function mast(formNo: string, title: string): string {
-  return [
-    '<hr class="irs-rule" />',
-    '<div class="irs-mast">',
-    `<div><div class="irs-form-kicker">Form</div><div class="irs-form-no">${formNo}</div></div>`,
-    `<div class="irs-dept">Department of the Treasury—Internal Revenue Service<strong>${title}</strong></div>`,
-    '<div><div class="irs-year">2025</div><div class="irs-omb">OMB No. 1545-0123</div></div>',
-    '</div>',
-  ].join('');
-}
-
-function sheet(formId: string, header: string, lines: readonly IrsLineSpec[]): string {
-  return `<article class="irs-sheet" data-form-sheet="${formId}" style="display:none">${header}${lines.map(irsLine).join('')}<div class="irs-foot"><span>${formId}</span><span>2025</span></div></article>`;
-}
+import { renderFullBusinessFormsHtml, renderFullInvestmentFormsHtml } from './irs-full-forms-html.ts';
 
 function dollarField(id: string, label: string): string {
   return `<div class="field"><label for="${id}">${label}</label><input id="${id}" inputmode="decimal" placeholder="0.00" /></div>`;
@@ -31,55 +11,9 @@ function textField(id: string, label: string): string {
   return `<div class="field"><label for="${id}">${label}</label><input id="${id}" /></div>`;
 }
 
-/** Render business and investment IRS sheets plus dollar workpapers. */
+/** Render full IRS sheets plus dollar workpapers. */
 export function renderIrsBusinessAndInvestmentHtml(): string {
-  return [
-    sheet('f1120s', mast('1120-S', 'U.S. Income Tax Return for an S Corporation'), [
-      L('f1120s', '1a', 'Gross receipts or sales'), L('f1120s', '1b', 'Returns and allowances'),
-      L('f1120s', '7', 'Compensation of officers'), L('f1120s', '8', 'Salaries and wages'),
-      L('f1120s', '11', 'Rents'), L('f1120s', '14', 'Depreciation from Form 4562'),
-      L('f1120s', '19', 'Other deductions'), L('f1120s', '21', 'Ordinary business income (loss)', true),
-    ]),
-    sheet('f1120sK', mast('1120-S', 'Schedule K — Shareholders’ Pro Rata Share Items'), [
-      L('f1120sK', '1', 'Ordinary business income (loss)'), L('f1120sK', '16c', 'Nondeductible expenses'),
-      L('f1120sK', '16d', 'Distributions'),
-    ]),
-    sheet('f1120sL', mast('1120-S', 'Schedule L — Balance Sheets per Books'), [
-      L('f1120sL', '1b', 'Cash (end of year)'), L('f1120sL', '15', 'Total assets (end of year)', true),
-      L('f1120sL', '27', 'Total liabilities and shareholders’ equity', true),
-    ]),
-    sheet('f1120sM2', mast('1120-S', 'Schedule M-2 — Analysis of AAA'), [
-      L('f1120sM2', '1', 'Balance at beginning of tax year'), L('f1120sM2', '8', 'Balance at end of tax year', true),
-      L('f1120sM2', 'AEP', 'Accumulated earnings and profits'), L('f1120sM2', 'DIV', 'Dividend distributions (1099-DIV)'),
-    ]),
-    sheet('f7203', mast('7203', 'S Corporation Shareholder Stock and Debt Basis Limitations'), [
-      L('f7203', '15', 'Stock basis at end of year', true), L('f7203', '31', 'Debt basis at end of year', true),
-      L('f7203', '16d', 'Excess distribution capital gain'),
-      L('f7203', '15-1', 'Stock basis at end of year — owner 1'), L('f7203', '15-2', 'Stock basis at end of year — owner 2'),
-    ]),
-    sheet('f1065', mast('1065', 'U.S. Return of Partnership Income'), [
-      L('f1065', '1a', 'Gross receipts or sales'), L('f1065', '9', 'Salaries and wages'),
-      L('f1065', '10', 'Guaranteed payments to partners'), L('f1065', '16a', 'Depreciation'),
-      L('f1065', '22', 'Ordinary business income (loss)', true),
-    ]),
-    sheet('f1065K', mast('1065', 'Schedule K — Partners’ Distributive Share Items'), [
-      L('f1065K', '1', 'Ordinary business income (loss)'), L('f1065K', '18c', 'Nondeductible expenses'),
-      L('f1065K', '19a', 'Distributions of cash and marketable securities'),
-    ]),
-    sheet('f1065L', mast('1065', 'Schedule L — Balance Sheets per Books'), [
-      L('f1065L', '15', 'Total assets (end of year)', true), L('f1065L', '21', 'Partners’ capital accounts', true),
-    ]),
-    sheet('partnerBasis', mast('1065', 'Partner Outside Basis and §752 Liabilities'), [
-      L('partnerBasis', 'END', 'Ending outside basis', true),
-      L('partnerBasis', 'END-1', 'Ending outside basis — partner 1'),
-      L('partnerBasis', 'END-2', 'Ending outside basis — partner 2'),
-    ]),
-    sheet('f6781', mast('6781', 'Gains and Losses From Section 1256 Contracts and Straddles'), [
-      L('f6781', '8', 'Short-term capital gain or (loss) — 40%', true),
-      L('f6781', '9', 'Long-term capital gain or (loss) — 60%', true),
-    ]),
-    workpapersHtml(),
-  ].join('');
+  return `${renderFullBusinessFormsHtml()}${renderFullInvestmentFormsHtml()}${workpapersHtml()}`;
 }
 
 function identityAndIncomePapers(): string {
@@ -96,10 +30,16 @@ function identityAndIncomePapers(): string {
     '</div><button id="rw-add-w2" type="button" class="btn-accent">Add W-2</button><div id="rw-w2-list" class="mono"></div></article>',
     '<article class="support-sheet" data-form-sheet="wp-schc" style="display:none"><h2>Schedule C dollar workpaper</h2><div class="form-grid">',
     textField('rw-c-name', 'Business name'), dollarField('rw-c-gross', 'Gross receipts ($)'),
-    dollarField('rw-c-returns', 'Returns and allowances ($)'), dollarField('rw-c-exp', 'Operating expenses ($)'),
+    dollarField('rw-c-returns', 'Returns and allowances ($)'),
+    dollarField('rw-c-meals', 'Deductible meals after 50% ($)'), dollarField('rw-c-gifts', 'Deductible gifts ($)'),
+    dollarField('rw-c-int', 'Interest expense ($)'), dollarField('rw-c-rent', 'Rent expense ($)'),
+    dollarField('rw-c-exp', 'Other operating expenses ($)'),
+    dollarField('rw-c-est', 'Estimated income tax payments ($)'),
     '</div><button id="rw-save-c" type="button" class="btn-accent">Save Schedule C</button></article>',
     '<article class="support-sheet" data-form-sheet="wp-sche" style="display:none"><h2>Schedule E property workpaper</h2><div class="form-grid">',
-    textField('rw-e-addr', 'Property address'), dollarField('rw-e-rents', 'Rents received ($)'), dollarField('rw-e-exp', 'Expenses including depreciation already computed ($)'),
+    textField('rw-e-addr', 'Property address'), dollarField('rw-e-rents', 'Rents received ($)'),
+    dollarField('rw-e-mort', 'Mortgage interest ($)'), dollarField('rw-e-tax', 'Taxes and insurance ($)'),
+    dollarField('rw-e-exp', 'Other operating expenses ($)'), dollarField('rw-e-dep', 'Depreciation already computed ($)'),
     '<div class="field"><label><input id="rw-e-passive" type="checkbox" checked /> Passive activity (uncheck for STR with material participation)</label></div>',
     '</div><button id="rw-add-e" type="button" class="btn-accent">Save property</button><div id="rw-e-list" class="mono"></div></article>',
     '<article class="support-sheet" data-form-sheet="wp-4562" style="display:none"><h2>Form 4562 asset register</h2><div class="form-grid">',
@@ -115,45 +55,75 @@ function identityAndIncomePapers(): string {
   ].join('');
 }
 
-function businessAndInvestPapers(): string {
+function investPapers(): string {
   return [
     '<article class="support-sheet" data-form-sheet="wp-invest" style="display:none"><h2>Brokerage, crypto, wash sales, RSUs, staking</h2>',
-    '<p class="mono">Import source CSV files. Trades are matched FIFO within each account. Do not key hundreds of lots by hand.</p>',
-    '<div class="form-grid">',
+    '<p class="rw-help">Import the source CSV files. Trades are matched FIFO within each account. Do not key hundreds of lots by hand.</p>',
+    '<div class="rw-group"><h3>1. Import source files</h3><div class="form-grid">',
     textField('rw-acct', 'Account id'),
     '<div class="field"><label><input id="rw-ira" type="checkbox" /> Retirement account (IRA / Roth)</label></div>',
-    '<div class="field"><label>Source CSV<input id="rw-csv" type="file" accept=".csv,text/csv" /></label></div>',
+    '<div class="field"><label>Source CSV files<input id="rw-csv" type="file" accept=".csv,text/csv" multiple /></label></div>',
+    '</div><button id="rw-import-csv" type="button" class="btn-accent">Import source CSV</button>',
+    '<div id="rw-invest-error" class="rw-error" role="alert"></div>',
+    '<div id="rw-invest-status" class="rw-help"></div><div id="rw-import-result"></div></div>',
+    '<div class="rw-group"><h3>2. Opening lots</h3><p class="rw-help">Enter lots held on January 1. Cost basis is in dollars.</p><div class="form-grid">',
     textField('rw-lot-sym', 'Opening lot symbol'), textField('rw-lot-qty', 'Quantity'), textField('rw-lot-date', 'Date acquired'),
     dollarField('rw-lot-cost', 'Cost basis ($)'),
+    '</div><button id="rw-add-lot" type="button" class="btn-sm">Add opening lot</button><div id="rw-lot-error" class="rw-error" role="alert"></div></div>',
+    '<div class="rw-group"><h3>3. Section 1256 contracts (Form 6781)</h3><p class="rw-help">Enter the combined realized and year-end mark-to-market gain or loss. Equity options stay on Form 8949.</p><div class="form-grid">',
     dollarField('rw-1256', 'Section 1256 net gain or (loss) ($)'),
-    textField('rw-stake-sym', 'Staking symbol'), dollarField('rw-stake-fmv', 'Staking FMV ($)'),
-    textField('rw-rsu-sym', 'RSU symbol'), dollarField('rw-rsu-fmv', 'RSU FMV per share ($)'), textField('rw-rsu-sh', 'RSU shares'),
-    '</div>',
-    '<div class="actions"><button id="rw-import-csv" type="button" class="btn-accent">Import source CSV</button>',
-    '<button id="rw-add-lot" type="button" class="btn-sm">Add opening lot</button>',
-    '<button id="rw-save-invest" type="button" class="btn-sm">Save 6781 / staking / RSU</button></div>',
-    '<div id="rw-invest-status" class="mono"></div></article>',
+    '</div></div>',
+    '<div class="rw-group"><h3>4. Staking rewards</h3><p class="rw-help">Enter each reward’s fair market value on the credit date. That amount is ordinary income and the lot’s cost basis.</p><div class="form-grid">',
+    textField('rw-stake-sym', 'Staking symbol'), textField('rw-stake-date', 'Credit date'), textField('rw-stake-qty', 'Units credited'),
+    dollarField('rw-stake-fmv', 'Receipt FMV ($)'),
+    '</div></div>',
+    '<div class="rw-group"><h3>5. RSU vestings</h3><p class="rw-help">Enter the vest-date fair market value. Shares withheld for tax are not delivered. Net shares take that FMV as basis.</p><div class="form-grid">',
+    textField('rw-rsu-sym', 'RSU symbol'), textField('rw-rsu-date', 'Vest date'), dollarField('rw-rsu-fmv', 'RSU FMV per share ($)'),
+    textField('rw-rsu-sh', 'Gross shares vested'), textField('rw-rsu-net', 'Net shares delivered'),
+    '</div><button id="rw-save-invest" type="button" class="btn-sm">Save 6781 / staking / RSU</button>',
+    '<div id="rw-invest-save-error" class="rw-error" role="alert"></div></div></article>',
+  ].join('');
+}
+
+function businessAndInvestPapers(): string {
+  return [
+    investPapers(),
     '<article class="support-sheet" data-form-sheet="wp-8582" style="display:none"><h2>Form 8582</h2><div class="form-grid">',
     dollarField('rw-magi', 'MAGI ($)'), dollarField('rw-pal', 'Prior-year suspended passive loss ($)'),
     '</div><button id="rw-save-8582" type="button" class="btn-accent">Save Form 8582</button></article>',
-    '<article class="support-sheet" data-form-sheet="wp-biz" style="display:none"><h2>Business income and deductions (dollars)</h2><div class="form-grid">',
+    '<article class="support-sheet" data-form-sheet="wp-biz" style="display:none"><h2>Business income and deductions (dollars)</h2>',
+    '<p class="rw-help">Enter each Form 1120-S or Form 1065 deduction on its own line. Amounts are dollars, not cents.</p><div class="form-grid">',
     dollarField('rw-b-gross', 'Gross receipts ($)'), dollarField('rw-b-returns', 'Returns and allowances ($)'),
+    dollarField('rw-b-cogs', 'Cost of goods sold ($)'),
     dollarField('rw-b-off', 'Officer compensation ($)'), dollarField('rw-b-wages', 'Salaries and wages ($)'),
-    dollarField('rw-b-rent', 'Rent ($)'), dollarField('rw-b-dep', 'Depreciation override ($, leave 0 to use Form 4562)'),
+    dollarField('rw-b-repairs', 'Repairs and maintenance ($)'), dollarField('rw-b-bad', 'Bad debts ($)'),
+    dollarField('rw-b-rent', 'Rent ($)'), dollarField('rw-b-tax', 'Taxes and licenses ($)'),
+    dollarField('rw-b-int', 'Interest ($)'), dollarField('rw-b-dep', 'Depreciation override ($, leave 0 to use Form 4562)'),
+    dollarField('rw-b-adv', 'Advertising ($)'), dollarField('rw-b-pension', 'Pension and profit-sharing ($)'),
+    dollarField('rw-b-benefits', 'Employee benefit programs ($)'),
+    dollarField('rw-b-meals', 'Deductible meals after 50% ($)'),
     dollarField('rw-b-other', 'Other deductions ($)'), dollarField('rw-b-nd', 'Nondeductible expenses ($)'),
     dollarField('rw-b-dist', 'Distributions ($)'), dollarField('rw-b-aaa', 'Beginning AAA ($)'), dollarField('rw-b-aep', 'Beginning AE&amp;P ($)'),
-    '</div><button id="rw-save-biz" type="button" class="btn-accent">Save business amounts</button></article>',
+    dollarField('rw-b-book', 'Net income (loss) per books ($)'),
+    dollarField('rw-b-sint', 'Separately stated interest ($)'), dollarField('rw-b-sdiv', 'Separately stated dividends ($)'),
+    '</div><button id="rw-save-biz" type="button" class="btn-accent">Save business amounts</button>',
+    '<div id="rw-biz-error" class="rw-error" role="alert"></div></article>',
     '<article class="support-sheet" data-form-sheet="wp-schl" style="display:none"><h2>Schedule L dollar workpaper</h2>',
-    '<p class="mono">Enter beginning and ending balances in dollars. The internal check reports whether assets equal liabilities and equity.</p>',
+    '<p class="rw-help">Enter beginning and ending balances in dollars. The internal check reports whether assets equal liabilities and equity.</p>',
     '<div class="form-grid">',
     '<div class="field"><label for="rw-l-col">Column</label><select id="rw-l-col"><option value="beginning">Beginning of year</option><option value="ending">End of year</option></select></div>',
-    dollarField('rw-l-cash', 'Cash ($)'), dollarField('rw-l-bldg', 'Buildings and depreciable assets ($)'),
+    dollarField('rw-l-cash', 'Cash ($)'), dollarField('rw-l-ar', 'Trade notes and accounts receivable ($)'),
+    dollarField('rw-l-inv', 'Inventories ($)'), dollarField('rw-l-oca', 'Other current assets ($)'),
+    dollarField('rw-l-lto', 'Loans to shareholders / partners ($)'),
+    dollarField('rw-l-bldg', 'Buildings and depreciable assets ($)'),
     dollarField('rw-l-accum', 'Accumulated depreciation ($)'), dollarField('rw-l-land', 'Land ($)'),
     dollarField('rw-l-oa', 'Other assets ($)'), dollarField('rw-l-ap', 'Accounts payable ($)'),
     dollarField('rw-l-ocl', 'Other current liabilities ($)'), dollarField('rw-l-loan', 'Loans from owners ($)'),
-    dollarField('rw-l-mtg', 'Mortgages, notes, bonds ($)'), dollarField('rw-l-stock', 'Capital stock ($)'),
+    dollarField('rw-l-mtg', 'Mortgages, notes, bonds ($)'), dollarField('rw-l-oliab', 'Other liabilities ($)'),
+    dollarField('rw-l-stock', 'Capital stock ($)'),
     dollarField('rw-l-apic', 'Additional paid-in capital ($)'), dollarField('rw-l-re', 'Retained earnings / partners capital ($)'),
-    '</div><button id="rw-save-l" type="button" class="btn-accent">Save Schedule L column</button></article>',
+    '</div><button id="rw-save-l" type="button" class="btn-accent">Save Schedule L column</button>',
+    '<div id="rw-l-error" class="rw-error" role="alert"></div></article>',
     '<article class="support-sheet" data-form-sheet="wp-owner" style="display:none"><h2>Shareholder / partner basis</h2><div class="form-grid">',
     textField('rw-o-name', 'Name'), textField('rw-o-tin', 'TIN'), textField('rw-o-pct', 'Ownership percent'),
     dollarField('rw-o-stock', 'Beginning stock basis ($)'), dollarField('rw-o-debt', 'Beginning debt basis ($)'),

@@ -16,6 +16,10 @@ export const GF_LOAD_JS = `
     if (stmt && !stmt.value) stmt.value = gfState.data.sampleStatement || '';
     if (gfState.data.tieOut && typeof rwPaintTieOut === 'function') rwPaintTieOut(gfState.data.tieOut);
     if (gfState.data.workspace && typeof rwPaintLists === 'function') rwPaintLists(gfState.data.workspace);
+    if (typeof gfPaint8949 === 'function') gfPaint8949();
+    var openForm = gfState.data.returnForm === '1120-S' ? 'f1120s' : gfState.data.returnForm === '1065' ? 'f1065' : gfState.formId;
+    if (gfState.data.returnForm && gfState.formId === '1040' && gfState.data.returnForm !== '1040') gfShowForm(openForm);
+    else if (typeof gfPaintNav === 'function') gfPaintNav();
   }
   function gfLoad() {
     return gfPost('/api/govform/workstation', {}).then(function (data) { gfState.data = data; gfPaint(); });
@@ -84,3 +88,31 @@ export const GF_LOAD_JS = `
   }
   gfBindChrome();
 `;
+
+/** Return the workstation load script used by the local Web UI. */
+export function governmentFormLoadScript(): string {
+  return GF_LOAD_JS;
+}
+
+const SHARED_FORMS = new Set(['f4562', 'f4797', 'wp-identity', 'wp-4562', 'wp-4797', 'wp-takeover', 'wp-tieout', 'cpa-queue']);
+
+function businessFormOwner(formId: string): string | null {
+  if (formId.startsWith('f1120s') || formId === 'f7203') return '1120-S';
+  if (formId.startsWith('f1065') || formId === 'partnerBasis') return '1065';
+  return null;
+}
+
+/** True when a form id belongs on the open return. */
+export function formBelongsToReturn(formId: string, returnForm: string): boolean {
+  if (SHARED_FORMS.has(formId) || formId.startsWith('wp-')) return true;
+  const owner = businessFormOwner(formId);
+  if (owner !== null) return owner === returnForm;
+  return returnForm === '1040';
+}
+
+/** Default form opened for a return type. */
+export function defaultFormForReturn(returnForm: string): string {
+  if (returnForm === '1120-S') return 'f1120s';
+  if (returnForm === '1065') return 'f1065';
+  return '1040';
+}

@@ -23,8 +23,9 @@ function escapeHtml(value: string): string {
 
 const INLINE_STYLE =
   '.sov-license-billing{margin:12px 16px 16px;padding:10px 12px;border:1px solid currentColor;' +
-  'border-radius:6px;font-size:12px;opacity:.88}.sov-license-billing-links{display:flex;flex-wrap:wrap;' +
-  'gap:12px;margin:6px 0}.sov-license-billing p{margin:4px 0 0;opacity:.85}';
+  'border-radius:6px;font-size:12px;color:#e8eef8}.sov-license-billing-links{display:flex;flex-wrap:wrap;' +
+  'gap:12px;margin:6px 0}.sov-license-billing a{color:#9ec1ff;text-decoration:underline}.sov-license-billing a:visited{color:#c4b5fd}' +
+  '.sov-license-billing p{margin:4px 0 0;color:#d5deea}';
 
 /** Renders the License & Billing panel with strictly user-initiated external links. */
 export function renderBillingPanel(appSlug: string, mode: BillingPanelCspMode = 'inline'): string {
